@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Pinch
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -272,31 +274,58 @@ private val APP_GUIDE_TOPICS = listOf(
         proTip = "Your profile name, avatar, and watch stats stay 100% local on your phone with no account or sign-in required."
     ),
     GuideTopic(
-        id = "themes_hw_decoder",
-        title = "Themes & Hardware Decoder Controls",
-        summary = "Personalize accent colors and tune hardware or software video decoding",
+        id = "dynamic_color_themes",
+        title = "Dynamic Color Theme Picker & System Size",
+        summary = "Customize primary accent colors with Material You, 8 presets, or Custom HSV sliders",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Palette,
         steps = listOf(
-            "Go to the Setting tab to switch between Dark, Light, and System Default themes and pick from 6 Accent Color presets.",
-            "Under Hardware Acceleration & Decoder, choose Automatic, Hardware, or Software decoding depending on your device.",
-            "Enable Decoder Fallback and Frame-Rate Matching for smooth playback across high-bitrate 1080p and 4K files."
+            "Go to Setting -> Appearance to switch between Light, Dark, and System Default theme modes with a Live Theme Preview card.",
+            "On Android 12+, toggle System Dynamic Color (Material You) to automatically match FAZA Player's accent palette to your device wallpaper.",
+            "Pick from 8 curated Accent Presets (including FAZA Crimson, Electric Indigo, Emerald Pulse, Royal Violet, and Neon Magenta) or tap the rainbow Custom swatch.",
+            "Inside the Custom Primary Color Studio, fine-tune Hue, Vibrancy, and Tone sliders, pick a Quick Shade, or tap Reset Default anytime."
         ),
-        proTip = "If an unusual video format stutters on your device, switching Decoder Mode to Software Decoding solves most codec issues."
+        proTip = "FAZA Player uses Android's System Default typography scale, automatically adapting text sizes to your phone's System Font & Display Size settings."
+    ),
+    GuideTopic(
+        id = "hw_decoder_controls",
+        title = "Hardware & Software Video Decoding",
+        summary = "Tune GPU hardware acceleration, software fallback, and display frame-rate matching",
+        category = GuideCategory.SETTINGS,
+        icon = Icons.Rounded.DeveloperBoard,
+        steps = listOf(
+            "Open Setting -> HW Settings to select Automatic, Hardware Decoding, or Software Decoding.",
+            "Keep Automatic Software Fallback enabled so unsupported video profiles play smoothly without errors.",
+            "Toggle Tunneled Video Playback and Match Display Frame Rate for smoother 1080p and 4K playback on compatible displays."
+        ),
+        proTip = "If an unusual video format stutters on your device, switching Decoder Mode to Software Decoding resolves most codec issues."
     ),
     GuideTopic(
         id = "github_updates_privacy",
-        title = "Automatic GitHub Updates & Privacy Policy",
-        summary = "Get notified of new releases, download APKs directly in-app, and view Privacy & Policy",
+        title = "Auto Updates, What's New, Privacy & License",
+        summary = "Download official GitHub releases in-app and read Privacy Policy & Apache 2.0 License",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.SystemUpdate,
         steps = listOf(
             "FAZA Player automatically checks official GitHub releases on launch, network reconnect, and when returning to the app.",
-            "When a newer release is published, a New Update Available popup appears with release notes — tap Download Now to download the APK directly inside the app with live progress.",
-            "Once downloaded, tap Open Downloads to open your Downloads folder and tap the APK file to update, or tap Check Update inside About & Update anytime to check manually.",
-            "Tap Privacy & Policy inside About & Update to read the official FAZA Player Privacy Policy directly in the built-in web viewer."
+            "When a newer release is published, tap Download Now in the Update Available popup to download the APK directly inside the app with live progress, then tap Open Downloads to install.",
+            "After updating to a new version, What's New opens automatically once with the full changelog — and you can revisit it anytime in About & Update -> What's New.",
+            "Inside About & Update, open Privacy & Policy to read the official policy in the built-in web viewer, or open License (Apache 2.0) to view the open-source license terms."
         ),
         proTip = "Tap Background during an in-app update download to keep watching videos while Android finishes downloading in the notification bar."
+    ),
+    GuideTopic(
+        id = "support_upi_community",
+        title = "Support New Updates via UPI & Contact",
+        summary = "Help fund faster updates via UPI QR / ID or Buy Me A Coffee, and reach developer support",
+        category = GuideCategory.SETTINGS,
+        icon = Icons.Rounded.QrCode2,
+        steps = listOf(
+            "Open Setting -> About & Update and tap Support Updates via UPI to view the official Google Pay QR code and UPI ID (rajbirsinghrx-1@okaxis).",
+            "Tap Copy UPI ID for one-tap clipboard copy, or tap Pay with UPI App to open Google Pay, PhonePe, Paytm, BHIM, or any installed UPI app directly.",
+            "You can also support development globally through Buy Me A Coffee or reach out via Gmail, GitHub, Telegram, Instagram, and Facebook under Contact Us."
+        ),
+        proTip = "All support is 100% voluntary — FAZA Player remains completely ad-free and private for every user."
     )
 )
 

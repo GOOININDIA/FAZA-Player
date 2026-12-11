@@ -1,0 +1,19 @@
+# Ignore compiled Android debug/release APK & AAB binaries in repository root & build folders
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Build outputs & Gradle/Kotlin caches
+build/
+app/build/
+.build-outputs/
+.gradle/
+.kotlin/
+
+# Local environment & machine-specific files
+local.properties
+.env
+.idea/
+*.iml
+.DS_Store

@@ -68,6 +68,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.DecoderMode
 import com.example.data.model.HwSettings
 import com.example.data.model.ThemeMode
+import com.example.ui.components.DynamicColorThemePicker
 import com.example.ui.components.SettingsToggleRow
 
 private enum class SettingsGroup {
@@ -80,6 +81,8 @@ fun SettingsScreen(
     settings: AppSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetAccentPreset: (AccentPreset) -> Unit,
+    onSetDynamicWallpaperAccent: (Boolean) -> Unit,
+    onSetCustomAccentColor: (Long) -> Unit,
     onUpdateHwSettings: (HwSettings) -> Unit,
     onOpenPlayerUiSettings: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -128,7 +131,7 @@ fun SettingsScreen(
             val isExpanded = expandedGroup == SettingsGroup.APPEARANCE
             ExpandableSettingsGroupCard(
                 title = "Appearance",
-                subtitle = "${settings.themeMode.label} • ${settings.accentPreset.displayName}",
+                subtitle = "${settings.themeMode.label} • ${settings.activeAccentSummary()}",
                 icon = Icons.Rounded.Palette,
                 badgeText = "Theme",
                 expanded = isExpanded,
@@ -199,57 +202,14 @@ fun SettingsScreen(
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
-                    Text(
-                        text = "Accent Color",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    DynamicColorThemePicker(
+                        accentPreset = settings.accentPreset,
+                        accentColorSource = settings.accentColorSource,
+                        customAccentArgb = settings.customAccentArgb,
+                        onSelectPreset = onSetAccentPreset,
+                        onToggleDynamicWallpaper = onSetDynamicWallpaperAccent,
+                        onSelectCustomAccent = onSetCustomAccentColor
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(AccentPreset.entries) { preset ->
-                            val selected = settings.accentPreset == preset
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clickable { onSetAccentPreset(preset) }
-                                    .testTag("accent_color_${preset.name.lowercase()}")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(preset.seedColor)
-                                        .border(
-                                            width = if (selected) 3.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.onSurface
-                                            else Color.White.copy(alpha = 0.25f),
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Selected accent",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = preset.displayName.substringBefore(" "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

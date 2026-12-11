@@ -82,6 +82,8 @@ class MusicPlaybackService : MediaSessionService() {
             if (!isPlaying) {
                 resumeFadeJob?.cancel()
                 resumeFadeJob = null
+                monitorJob?.cancel()
+                monitorJob = null
                 breakMonitorJob?.cancel()
                 breakMonitorJob = null
             } else {
@@ -441,12 +443,13 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     private fun ensureMonitorRunning() {
+        if (crossfadeDurationMs <= 0L || primaryPlayer?.isPlaying != true) return
         if (monitorJob?.isActive == true) return
         monitorJob = serviceScope.launch {
-            while (crossfadeDurationMs > 0L) {
+            while (crossfadeDurationMs > 0L && primaryPlayer?.isPlaying == true) {
                 delay(MONITOR_POLL_MS)
-                val primary = primaryPlayer ?: continue
-                val deck = crossfadeDeckPlayer ?: continue
+                val primary = primaryPlayer ?: break
+                val deck = crossfadeDeckPlayer ?: break
                 if (isCrossfading || !primary.isPlaying) continue
 
                 val duration = primary.duration

@@ -20,6 +20,7 @@ class UpdateRepository {
         const val GITHUB_REPO_SLUG = "$GITHUB_OWNER/$GITHUB_REPO"
         const val OFFICIAL_GITHUB_REPO = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
         const val OFFICIAL_GITHUB_RELEASES = "$OFFICIAL_GITHUB_REPO/releases"
+        const val OFFICIAL_GITHUB_LATEST_RELEASE = "$OFFICIAL_GITHUB_REPO/releases/latest"
 
         private const val RELEASES_LIST_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases?per_page=10"
@@ -28,10 +29,20 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 10, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.0 (BETA) → v1.2 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 11, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.0 (BETA) → v1.3 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
+            ReleaseHighlight(
+                title = "System Default Display & Text Size",
+                description = "Updated app-wide typography to Android's System Default scale so text and UI sizes automatically match your device's system font and display size settings.",
+                category = "Display"
+            ),
+            ReleaseHighlight(
+                title = "Apache License 2.0 In-App Viewer",
+                description = "Added a dedicated License (Apache 2.0) screen inside About & Update with full open-source terms and a direct link to the official Apache 2.0 license.",
+                category = "License"
+            ),
             ReleaseHighlight(
                 title = "Compact Floating Continue Playing Button",
                 description = "Added a compact circular FAZA button at the bottom-right of Home to resume your last watched video from its exact saved position or reopen the active player.",
@@ -108,23 +119,23 @@ class UpdateRepository {
         val checkedAt = System.currentTimeMillis()
 
         try {
-            // 1. Fetch release history from GitHub Releases API (captures both stable & pre-releases)
-            val releases = fetchGitHubReleases(currentName)
-            val runningPreRelease = isPreReleaseTag(currentName)
-            val eligiblePool = if (runningPreRelease) {
-                releases
-            } else {
-                releases.filter { !it.isPreRelease }.ifEmpty { releases }
+            // 1. Fetch the official Latest release from GitHub (/releases/latest) first.
+            // If the repository only has pre-releases, fall back to the single newest release.
+            val officialLatest = fetchSingleLatestRelease(currentName)
+            val resolvedLatest = officialLatest ?: run {
+                val releases = fetchGitHubReleases(currentName)
+                val runningPreRelease = isPreReleaseTag(currentName)
+                val eligiblePool = if (runningPreRelease) {
+                    releases
+                } else {
+                    releases.filter { !it.isPreRelease }.ifEmpty { releases }
+                }
+                eligiblePool.maxWithOrNull { a, b ->
+                    compareSemanticVersions(a.versionName, b.versionName)
+                }
             }
-            val highestFromList = eligiblePool.maxWithOrNull { a, b ->
-                compareSemanticVersions(a.versionName, b.versionName)
-            }
-
-            // If /releases returned empty, also try /releases/latest directly in case of pagination/filter quirks
-            val resolvedLatest = highestFromList ?: fetchSingleLatestRelease(currentName)
 
             if (resolvedLatest != null) {
-                val allReleases = if (releases.isNotEmpty()) releases else listOf(resolvedLatest)
                 val isNewer = compareSemanticVersions(resolvedLatest.versionName, currentName) > 0
                 val latestLabel = formatVersionLabel(resolvedLatest.versionName)
                 val currentLabel = formatVersionLabel(currentName)
@@ -148,7 +159,7 @@ class UpdateRepository {
                     },
                     repositoryName = GITHUB_REPO_SLUG,
                     lastCheckedMillis = checkedAt,
-                    recentReleases = allReleases
+                    recentReleases = listOf(resolvedLatest)
                 )
             }
 
@@ -191,7 +202,7 @@ class UpdateRepository {
                 releaseTitle = "FAZA Player $currentLabel",
                 releaseDate = CURRENT_RELEASE_DATE,
                 releaseNotes = currentVersionHighlights.joinToString("\n") { "• ${it.title}: ${it.description}" },
-                releaseUrl = OFFICIAL_GITHUB_RELEASES,
+                releaseUrl = OFFICIAL_GITHUB_LATEST_RELEASE,
                 isUpdateAvailable = false,
                 isError = false,
                 statusMessage = "You are up to date with FAZA Player $currentLabel. No newer GitHub release is published yet.",
@@ -207,7 +218,7 @@ class UpdateRepository {
                 releaseTitle = "FAZA Player $currentLabel",
                 releaseDate = CURRENT_RELEASE_DATE,
                 releaseNotes = currentVersionHighlights.joinToString("\n") { "• ${it.title}: ${it.description}" },
-                releaseUrl = OFFICIAL_GITHUB_RELEASES,
+                releaseUrl = OFFICIAL_GITHUB_LATEST_RELEASE,
                 isUpdateAvailable = false,
                 isError = true,
                 statusMessage = "Could not reach GitHub right now. Check your internet connection and try again.",
@@ -280,7 +291,10 @@ class UpdateRepository {
                 val asset = assets.optJSONObject(i) ?: continue
                 val assetName = asset.optString("name", "").trim()
                 val downloadUrl = asset.optString("browser_download_url", "").trim()
-                if (assetName.endsWith(".apk", ignoreCase = true) && isTrustedGitHubDownloadUrl(downloadUrl)) {
+                if (assetName.endsWith(".apk", ignoreCase = true) &&
+                    !assetName.contains("debug", ignoreCase = true) &&
+                    isTrustedGitHubDownloadUrl(downloadUrl)
+                ) {
                     apkAssetName = assetName
                     apkDownloadUrl = downloadUrl
                     apkSizeBytes = asset.optLong("size", 0L)
@@ -320,7 +334,9 @@ class UpdateRepository {
                 val item = items.optJSONObject(i) ?: continue
                 if (item.optString("type") != "file") continue
                 val name = item.optString("name", "").trim()
-                if (!name.endsWith(".apk", ignoreCase = true)) continue
+                if (!name.endsWith(".apk", ignoreCase = true) ||
+                    name.contains("debug", ignoreCase = true)
+                ) continue
 
                 val extractedVersion = extractVersionFromApkName(name) ?: continue
                 val htmlUrl = sanitizeGitHubUrl(item.optString("html_url", ""), OFFICIAL_GITHUB_REPO)

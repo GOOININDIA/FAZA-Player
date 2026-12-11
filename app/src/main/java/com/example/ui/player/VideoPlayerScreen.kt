@@ -79,6 +79,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -164,7 +165,10 @@ import com.example.util.BreakTimerCommandType
 import com.example.util.BreakTimerNotificationManager
 import com.example.util.BreakTimerSource
 import com.example.viewmodel.PlaybackSession
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -192,9 +196,11 @@ fun VideoPlayerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     val activity = remember(context) { context.findActivity() }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val latestIsMiniPlayer by rememberUpdatedState(isMiniPlayer)
+    val latestOnRecordProgress by rememberUpdatedState(onRecordProgress)
 
     var currentIndex by remember(session) {
         mutableIntStateOf(session.startIndex.coerceIn(0, (session.playlist.size - 1).coerceAtLeast(0)))
@@ -202,11 +208,11 @@ fun VideoPlayerScreen(
     val currentVideo = session.playlist.getOrNull(currentIndex)
     val nextVideo = session.playlist.getOrNull(currentIndex + 1)
 
-    var isPlaying by remember { mutableStateOf(true) }
-    var playWhenReady by remember { mutableStateOf(true) }
-    var isBuffering by remember { mutableStateOf(false) }
-    var currentPositionMs by remember { mutableLongStateOf(session.resumePositionMs) }
-    var durationMs by remember { mutableLongStateOf(currentVideo?.durationMs ?: 0L) }
+    var isPlaying by remember(session) { mutableStateOf(true) }
+    var playWhenReady by remember(session) { mutableStateOf(true) }
+    var isBuffering by remember(session) { mutableStateOf(false) }
+    var currentPositionMs by remember(session) { mutableLongStateOf(session.resumePositionMs) }
+    var durationMs by remember(session) { mutableLongStateOf(currentVideo?.durationMs ?: 0L) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var showSpeedOverlay by remember { mutableStateOf(false) }
     var extraVolumeEnabled by remember { mutableStateOf(false) }
@@ -439,12 +445,20 @@ fun VideoPlayerScreen(
     val customSubtitlePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        val activeVideo = session.playlist.getOrNull(currentIndex)
+        val activeIdx = currentIndex
+        val activeVideo = session.playlist.getOrNull(activeIdx)
         if (uri != null && activeVideo != null) {
-            val fileName = resolveSubtitleDisplayName(context, uri)
-            val mimeType = inferSubtitleMimeType(fileName, context.contentResolver.getType(uri))
-            val cachedFile = copySubtitleToCache(context, uri, fileName)
-            if (cachedFile != null) {
+            coroutineScope.launch {
+                val prepared = withContext(Dispatchers.IO) {
+                    val fileName = resolveSubtitleDisplayName(context, uri)
+                    val mimeType = inferSubtitleMimeType(fileName, context.contentResolver.getType(uri))
+                    val cachedFile = copySubtitleToCache(context, uri, fileName)
+                    if (cachedFile != null) Triple(fileName, mimeType, cachedFile) else null
+                } ?: return@launch
+
+                val (fileName, mimeType, cachedFile) = prepared
+                if (currentIndex != activeIdx) return@launch
+
                 val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(cachedFile))
                     .setMimeType(mimeType)
                     .setLabel(fileName.substringBeforeLast('.').ifBlank { fileName })
@@ -462,8 +476,8 @@ fun VideoPlayerScreen(
                     .setSubtitleConfigurations(list.toList())
                     .build()
 
-                exoPlayer.replaceMediaItem(currentIndex, updatedItem)
-                exoPlayer.seekTo(currentIndex, resumePos)
+                exoPlayer.replaceMediaItem(activeIdx, updatedItem)
+                exoPlayer.seekTo(activeIdx, resumePos)
                 exoPlayer.setPlaybackSpeed(playbackSpeed)
                 exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                     .buildUpon()
@@ -537,7 +551,7 @@ fun VideoPlayerScreen(
                     }
                     val active = session.playlist.getOrNull(currentIndex)
                     if (active != null) {
-                        onRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
+                        latestOnRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
                     }
                 }
                 else -> Unit
@@ -574,7 +588,7 @@ fun VideoPlayerScreen(
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val prevVideo = session.playlist.getOrNull(currentIndex)
                 if (prevVideo != null) {
-                    onRecordProgress(prevVideo, exoPlayer.currentPosition, durationMs)
+                    latestOnRecordProgress(prevVideo, lastPolledPositionMs, durationMs)
                 }
                 val newIdx = exoPlayer.currentMediaItemIndex
                 if (newIdx in session.playlist.indices) {
@@ -645,7 +659,7 @@ fun VideoPlayerScreen(
         onDispose {
             val active = session.playlist.getOrNull(currentIndex)
             if (active != null) {
-                onRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
+                latestOnRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
             }
             BreakTimerNotificationManager.cancelBreakNotification(context)
             exoPlayer.removeListener(listener)
@@ -681,19 +695,20 @@ fun VideoPlayerScreen(
     // Smooth playback position polling + Recurring / Single-Shot Automatic Break Timer engine
     LaunchedEffect(exoPlayer, breakSettings, currentIndex, isBreakActive) {
         while (true) {
-            delay(400L)
+            val pollStepMs = if (exoPlayer.isPlaying) 400L else 900L
+            delay(pollStepMs)
             if (!isBreakActive && !isHorizontalScrubbing) {
                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val dur = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET }
                     ?: currentVideo?.durationMs ?: 0L
                 val previousPos = lastPolledPositionMs
-                currentPositionMs = pos
-                if (dur > 0L) durationMs = dur
+                if (currentPositionMs != pos) currentPositionMs = pos
+                if (dur > 0L && durationMs != dur) durationMs = dur
 
                 val videoId = currentVideo?.id
                 if (videoId != null && exoPlayer.isPlaying && breakSettings.enabled) {
                     if (breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL) {
-                        accumulatedWatchMs += 400L
+                        accumulatedWatchMs += pollStepMs
                         val targetIntervalMs = if (snoozeNextBreakIntervalMs > 0L) {
                             snoozeNextBreakIntervalMs
                         } else {
@@ -995,8 +1010,13 @@ fun VideoPlayerScreen(
             },
             update = { view ->
                 if (view.player !== exoPlayer) view.player = exoPlayer
-                view.resizeMode = activeResizeMode.toMedia3ResizeMode()
-                view.subtitleView?.visibility = View.GONE
+                val targetResize = activeResizeMode.toMedia3ResizeMode()
+                if (view.resizeMode != targetResize) {
+                    view.resizeMode = targetResize
+                }
+                if (view.subtitleView?.visibility != View.GONE) {
+                    view.subtitleView?.visibility = View.GONE
+                }
             },
             onRelease = { view ->
                 view.player = null
@@ -1035,6 +1055,7 @@ fun VideoPlayerScreen(
         }
         val shouldShowSubtitles = subtitlesEnabled && !isMiniPlayer && !isBreakActive
         val renderedCues = if (shouldShowSubtitles) activeSubtitleCues else emptyList()
+        val lastAppliedSubtitleState = remember { arrayOfNulls<Any>(4) }
 
         AndroidView(
             modifier = Modifier
@@ -1056,12 +1077,28 @@ fun VideoPlayerScreen(
                     applySubtitleStyle(this, selectedSubtitleStyle, subtitleTextSizeSp)
                     setCues(renderedCues)
                     visibility = if (shouldShowSubtitles) View.VISIBLE else View.GONE
+                    lastAppliedSubtitleState[0] = selectedSubtitleStyle
+                    lastAppliedSubtitleState[1] = subtitleTextSizeSp
+                    lastAppliedSubtitleState[2] = renderedCues
+                    lastAppliedSubtitleState[3] = shouldShowSubtitles
                 }
             },
             update = { view ->
-                applySubtitleStyle(view, selectedSubtitleStyle, subtitleTextSizeSp)
-                view.setCues(renderedCues)
-                view.visibility = if (shouldShowSubtitles) View.VISIBLE else View.GONE
+                if (lastAppliedSubtitleState[0] != selectedSubtitleStyle ||
+                    lastAppliedSubtitleState[1] != subtitleTextSizeSp
+                ) {
+                    applySubtitleStyle(view, selectedSubtitleStyle, subtitleTextSizeSp)
+                    lastAppliedSubtitleState[0] = selectedSubtitleStyle
+                    lastAppliedSubtitleState[1] = subtitleTextSizeSp
+                }
+                if (lastAppliedSubtitleState[2] !== renderedCues) {
+                    view.setCues(renderedCues)
+                    lastAppliedSubtitleState[2] = renderedCues
+                }
+                if (lastAppliedSubtitleState[3] != shouldShowSubtitles) {
+                    view.visibility = if (shouldShowSubtitles) View.VISIBLE else View.GONE
+                    lastAppliedSubtitleState[3] = shouldShowSubtitles
+                }
             }
         )
 

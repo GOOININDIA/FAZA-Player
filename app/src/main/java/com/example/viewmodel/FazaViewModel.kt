@@ -51,6 +51,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TAG = "FazaViewModel"
 
@@ -140,14 +141,20 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private var lastSuccessfulUpdateCheckMs = 0L
     private var lastPopupShownVersion: String? = null
     private var downloadPollJob: Job? = null
+    private val isCheckingUpdateAtomic = AtomicBoolean(false)
+    private var lastRecordedProgressUri: String? = null
+    private var lastRecordedProgressAtMs: Long = 0L
 
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            val wasOffline = !_isOnline.value
             _isOnline.value = true
-            checkForUpdatesIfStale(forceIfNeverChecked = true)
+            if (wasOffline) {
+                checkForUpdatesIfStale(forceIfNeverChecked = true)
+            }
         }
 
         override fun onLost(network: Network) {
@@ -156,8 +163,9 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val wasOffline = !_isOnline.value
             _isOnline.value = online
-            if (online) {
+            if (online && wasOffline) {
                 checkForUpdatesIfStale(forceIfNeverChecked = true)
             }
         }
@@ -356,8 +364,25 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun recordPlaybackProgress(video: VideoItem, positionMs: Long, durationMs: Long) {
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
             val existing = historyDao.getByUri(video.uriString)
             val safeDuration = if (durationMs > 0L) durationMs else video.durationMs
+            val safePosition = positionMs.coerceAtLeast(0L).let { pos ->
+                if (pos == 0L && existing != null && existing.lastPositionMs > 0L) {
+                    existing.lastPositionMs
+                } else {
+                    pos
+                }
+            }
+            val isDuplicateRecentSave = lastRecordedProgressUri == video.uriString &&
+                (now - lastRecordedProgressAtMs) < 10_000L
+            lastRecordedProgressUri = video.uriString
+            lastRecordedProgressAtMs = now
+            val nextPlayCount = when {
+                existing == null -> 1
+                isDuplicateRecentSave -> existing.playCount
+                else -> existing.playCount + 1
+            }
             historyDao.upsert(
                 PlaybackHistoryEntity(
                     uriString = video.uriString,
@@ -365,9 +390,9 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                     displayName = video.displayName,
                     folderName = video.folderName,
                     durationMs = safeDuration,
-                    lastPositionMs = positionMs.coerceAtLeast(0L),
-                    lastPlayedAtMs = System.currentTimeMillis(),
-                    playCount = (existing?.playCount ?: 0) + 1,
+                    lastPositionMs = safePosition,
+                    lastPlayedAtMs = now,
+                    playCount = nextPlayCount,
                     sizeBytes = video.sizeBytes
                 )
             )
@@ -466,6 +491,14 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAccentPreset(preset: AccentPreset) {
         viewModelScope.launch { settingsStore.setAccentPreset(preset) }
+    }
+
+    fun setDynamicWallpaperAccent(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setDynamicWallpaperAccent(enabled) }
+    }
+
+    fun setCustomAccentColor(argb: Long) {
+        viewModelScope.launch { settingsStore.setCustomAccentColor(argb) }
     }
 
     fun setProfileName(name: String) {
@@ -572,7 +605,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdates(showPopupIfAvailable: Boolean = false) {
-        if (_isCheckingUpdate.value) return
+        if (!isCheckingUpdateAtomic.compareAndSet(false, true)) return
         viewModelScope.launch {
             _isCheckingUpdate.value = true
             try {
@@ -589,6 +622,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 _isCheckingUpdate.value = false
+                isCheckingUpdateAtomic.set(false)
             }
         }
     }

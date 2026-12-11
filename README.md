@@ -1,152 +1,292 @@
 <div align="center">
-  <img src="Logo.png" alt="FAZA Player Logo" width="108" />
 
-  <h1>FAZA Player</h1>
+<br />
 
-  <p>
-    <strong>A modern, privacy-first local video &amp; music player for Android with pro-grade controls, 5-band audio equalizer, timestamp bookmarks, built-in tools, and automatic GitHub updates.</strong>
-  </p>
+<img src="Logo.png" alt="FAZA Player Logo" width="116" />
 
-  <p>
-    <img src="https://img.shields.io/badge/Version-v1.2%20(BETA)-e91e63?style=for-the-badge" alt="Version v1.2 (BETA)" />
-    <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+" />
-    <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin & Jetpack Compose" />
-    <img src="https://img.shields.io/badge/Privacy-100%25%20Local%20%7C%20No%20Ads-00BFA5?style=for-the-badge" alt="100% Local & No Ads" />
-    <img src="https://img.shields.io/badge/License-Private%20%2F%20All%20Rights%20Reserved-FF6F00?style=for-the-badge" alt="Private License - All Rights Reserved" />
-  </p>
+<h1>FAZA Player</h1>
 
-  <p>
-    <a href="https://github.com/GOOININDIA/FAZA-Player/releases">Download Latest APK</a> •
-    <a href="#app-preview">App Preview</a> •
-    <a href="#installation-guide">Installation Guide</a> •
-    <a href="#key-features">Features</a> •
-    <a href="https://gooinindia.github.io/FAZA-Player/">Privacy Policy</a> •
-    <a href="#private-license">Private License</a> •
-    <a href="#support--contact">Support &amp; Contact</a>
-  </p>
+<p>
+  <strong>Privacy-first local video &amp; music player for Android</strong><br />
+  <sub>Pro-grade playback gestures · 5-band audio equalizer · Timestamp bookmarks · Built-in utilities · Automatic GitHub updates</sub>
+</p>
+
+<br />
+
+<p>
+  <a href="https://github.com/GOOININDIA/FAZA-Player/releases">
+    <img src="https://img.shields.io/badge/Download_APK-v1.3_(BETA)-E91E63?style=for-the-badge&logo=android&logoColor=white" alt="Download v1.3 BETA APK" />
+  </a>
+  <a href="https://gooinindia.github.io/FAZA-Player/">
+    <img src="https://img.shields.io/badge/Privacy_Policy-100%25_Local-00BFA5?style=for-the-badge&logo=shield&logoColor=white" alt="Privacy Policy" />
+  </a>
+  <a href="https://buymeacoffee.com/FGa6Tc98UN">
+    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000" alt="Buy Me a Coffee" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-1F2937?style=flat-square&logo=android&logoColor=3DDC84" alt="Android 7.0+" />
+  <img src="https://img.shields.io/badge/Built_With-Kotlin_%26_Jetpack_Compose-1F2937?style=flat-square&logo=kotlin&logoColor=7F52FF" alt="Kotlin & Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Engine-Media3_ExoPlayer_%2B_FFmpeg-1F2937?style=flat-square" alt="Media3 ExoPlayer + FFmpeg" />
+  <img src="https://img.shields.io/badge/Ads_%26_Tracking-Zero-1F2937?style=flat-square&color=10B981" alt="Zero Ads & Tracking" />
+  <img src="https://img.shields.io/badge/License-Apache_2.0-1F2937?style=flat-square&labelColor=1F2937&color=2563EB" alt="Apache License 2.0" />
+</p>
+
+<br />
+
+<p>
+  <a href="#app-preview">App Preview</a> &nbsp;·&nbsp;
+  <a href="#whats-new-in-v13-beta">What's New</a> &nbsp;·&nbsp;
+  <a href="#feature-overview">Features</a> &nbsp;·&nbsp;
+  <a href="#quick-playback-gestures">Gestures</a> &nbsp;·&nbsp;
+  <a href="#installation-guide">Install Guide</a> &nbsp;·&nbsp;
+  <a href="#privacy-security--apache-20-license">Privacy &amp; License</a> &nbsp;·&nbsp;
+  <a href="#support--contact">Contact</a>
+</p>
+
 </div>
+
+---
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <strong>Cinema Playback</strong><br />
+      <sub>Media3 ExoPlayer + FFmpeg with HW/SW decoding &amp; floating PiP</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>5-Band EQ &amp; 200% Boost</strong><br />
+      <sub>Live video &amp; music equalizer with Bass Boost &amp; 7 sound profiles</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>Music &amp; Daily Tools</strong><br />
+      <sub>Offline music player, multi-calendar, EMI, GST, Age &amp; Calc widgets</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>100% Local Privacy</strong><br />
+      <sub>No account, no ads, no tracking — your media stays on device</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## App Preview
 
-<p align="center">
-  <img src="01_preview.jpg" alt="FAZA Player App Preview 1" width="175" />
-  <img src="02_preview.jpg" alt="FAZA Player App Preview 2" width="175" />
-  <img src="03_preview.jpg" alt="FAZA Player App Preview 3" width="175" />
-  <img src="04_preview.jpg" alt="FAZA Player App Preview 4" width="175" />
-  <img src="05_preview.jpg" alt="FAZA Player App Preview 5" width="175" />
-</p>
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="01_preview.jpg" alt="FAZA Player Preview 1" width="168" />
+      </td>
+      <td align="center">
+        <img src="02_preview.jpg" alt="FAZA Player Preview 2" width="168" />
+      </td>
+      <td align="center">
+        <img src="03_preview.jpg" alt="FAZA Player Preview 3" width="168" />
+      </td>
+      <td align="center">
+        <img src="04_preview.jpg" alt="FAZA Player Preview 4" width="168" />
+      </td>
+      <td align="center">
+        <img src="05_preview.jpg" alt="FAZA Player Preview 5" width="168" />
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
-## Key Features
+## What's New in `v1.3 (BETA)`
 
-### Video Player & Library
-- **Automatic Video Folder Discovery & SAF Support** — Deduplicated device folder scanning via Android MediaStore plus persistent custom folder pinning via Storage Access Framework (SAF) and direct single-file playback.
-- **Floating Continue Playing Button** — Compact circular FAZA button on the Home screen that immediately resumes your last played video from its exact saved timestamp (even after restarting the app) or reopens the active mini-player.
-- **Media3 ExoPlayer + FFmpeg Audio Decoding** — Broad codec compatibility with **Automatic**, **Hardware**, and **Software** decoder modes, decoder fallback, and frame-rate matching.
-- **Precision Touch Gestures & Speed Controls** — Swipe left for brightness, swipe right for volume (with up to **200% software boost**), horizontal scrub, stackable double-tap `-10s / +10s`, hold-to-play **2x**, pinch-to-zoom, aspect ratio cycling (`Fit / Fill / Zoom`), screen lock, and draggable floating Picture-in-Picture mini-player.
-- **Video Audio Equalizer Overlay** — Real-time 5-band equalizer (`60Hz–14kHz`) with Bass Boost (`0%–100%`) and presets (**Flat**, **Bass Boost**, **Vocal**, **Cinema**, **Night Mode**, **Crisp Treble**, and **Custom**).
-- **Subtitles & Multi-Audio Tracks** — Switch embedded audio languages, import external `.srt` / `.vtt` / `.ass` subtitle files, and choose from 5 subtitle styling presets.
-- **Timestamp Bookmarks** — Save exact video moments with custom notes, see bookmark ticks directly on the seek bar, jump with `Prev Mark / Next Mark`, and browse all bookmarks globally from **More Options → Video Bookmarks**.
-- **Player UI & Overlays Studio + Break Timer** — Customize permanent on-screen badges (Now Playing, Channel Name/PNG Logo, Running Time, Next Video) and set recurring eye-rest break reminders with notification actions.
+> [!NOTE]
+> Highlights upgraded from **`v1.0 (BETA)` → `v1.3 (BETA)`** — also shown automatically in-app after updating under **Setting → About & Update → What's New**.
 
-### Music, Built-in Tools & Automatic Updates
-- **Local Music Player & Online Music** — Full offline music player with 5-band Music EQ, Bass Boost, Crossfade (`0–12s`), Skip Silence, Sleep Timer, playlists, persistent mini-player, and Home Screen Widget, plus quick launch for YouTube Music.
-- **Built-in Tools & Utilities** — Multi-Calendar (English & Bangla with observances), Normal Calculator, EMI Calculator (with optional IRR), GST Calculator (CGST/SGST/IGST), Age Calculator, and a Quick-Launch Home Screen Widget.
-- **Automatic GitHub Releases & Direct In-App Download** — Automatically checks `GOOININDIA/FAZA-Player` for newer versions and downloads the release APK directly inside the app with live progress and one-tap **Open Downloads**.
-- **100% Local Privacy** — No account or login required, zero third-party ads, and an in-app **Privacy & Policy** web viewer inside **About & Update**.
+| Update | What Improved |
+| :--- | :--- |
+| **System Default Display & Text Size** | Uses Android's native System Default typography scale across the entire app, automatically adapting to your device's system font and display size settings. |
+| **Compact Floating Continue Playing** | Sleek circular FAZA button on Home immediately resumes your last video from its exact saved timestamp or reopens the active mini-player. |
+| **Auto GitHub Updates & Direct Download** | Automatically checks `GOOININDIA/FAZA-Player` releases and downloads release APKs directly in-app with live progress and one-tap **Open Downloads**. |
+| **Built-in Privacy & License Viewer** | Read the official **Privacy & Policy** via a crash-safe in-app web viewer and view the **Apache 2.0 License** directly inside **About & Update**. |
+| **Cleaner Home UI & Updated Guide** | Streamlined Home screen without clutter, clean version display, updated **Application Guide**, and Video Equalizer & stability refinements. |
 
 ---
 
-## Installation Guide
-
-Download the latest APK file (`FAZA-Player-v1.2-BETA.apk`) from the [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases) page (or directly from the repository root), then follow these steps on your Android device:
-
-### Step 1: Open the Downloaded APK with Package Installer
-Open your **Download** folder in your phone's file manager, tap the downloaded **`FAZA-Player-v1.2-BETA.apk`** file, and select **Package installer** if Android prompts *"Open with"*.
-
-*(If prompted to allow installing unknown apps from your file manager or browser, toggle **Allow from this source** once.)*
-
-<p align="center">
-  <img src="01_installationguide.jpg" alt="Step 1: Open APK with Package Installer" width="260" />
-</p>
-
-### Step 2: Tap "Install"
-When Android displays the **FAZA Player — Install this app?** confirmation dialog, tap **Install**.
-
-<p align="center">
-  <img src="02_installationguide.jpg" alt="Step 2: Tap Install" width="260" />
-</p>
-
-### Step 3 & Step 4: If Google Play Protect Asks to Scan
-Because FAZA Player BETA is distributed directly via GitHub rather than the Google Play Store, Google Play Protect may display **"App scan recommended"**.
-1. Tap **More details** to expand the installation options (or tap **Scan app** if you prefer Google to scan it first).
-2. Tap **Install without scanning** to continue installing FAZA Player.
+## Feature Overview
 
 <table>
   <tr>
-    <td align="center">
-      <strong>Step 3: Tap "More details"</strong><br /><br />
-      <img src="03_installationguide.jpg" alt="Step 3: Tap More details on Play Protect prompt" width="250" />
+    <td valign="top" width="50%">
+      <h3>Video Engine &amp; Smart Library</h3>
+      <ul>
+        <li><strong>Automatic Folder Discovery &amp; SAF:</strong> Deduplicated MediaStore scanning, persistent custom folder pinning, and direct single-file playback.</li>
+        <li><strong>Floating Continue Playing:</strong> Instant one-tap resume from your exact saved position, even after restarting the app.</li>
+        <li><strong>Media3 ExoPlayer + FFmpeg:</strong> Automatic, Hardware, and Software decoder modes with fallback and frame-rate matching.</li>
+        <li><strong>Draggable PiP Mini-Player:</strong> Keep watching in a floating window while browsing your library.</li>
+      </ul>
     </td>
-    <td align="center">
-      <strong>Step 4: Tap "Install without scanning"</strong><br /><br />
-      <img src="04_installationguide.jpg" alt="Step 4: Tap Install without scanning" width="250" />
+    <td valign="top" width="50%">
+      <h3>Pro Playback, Audio &amp; Bookmarks</h3>
+      <ul>
+        <li><strong>5-Band Video Equalizer:</strong> Real-time <code>60Hz–14kHz</code> EQ, Bass Boost (<code>0%–100%</code>), and 7 presets (<em>Flat, Bass Boost, Vocal, Cinema, Night Mode, Crisp Treble, Custom</em>).</li>
+        <li><strong>200% Software Volume Boost:</strong> Amplify quiet audio tracks smoothly right from gestures or the Extra Volume sheet.</li>
+        <li><strong>Multi-Audio &amp; Subtitles:</strong> Switch audio languages, load external <code>.srt / .vtt / .ass</code> files, and pick from 5 subtitle styles.</li>
+        <li><strong>Timestamp Bookmarks:</strong> Save labeled moments with seek-bar markers, jump via <code>Prev / Next Mark</code>, and browse globally.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <h3>Personalization &amp; Mindful Breaks</h3>
+      <ul>
+        <li><strong>Player UI &amp; Overlays Studio:</strong> Customize live on-screen badges including Now Playing, Channel Name / PNG Logo, Running Time, and Next Video.</li>
+        <li><strong>Automatic Break Timer:</strong> Recurring eye-rest reminders that pause playback automatically with <em>Resume Now</em> &amp; <em>Snooze +5m</em> notification controls.</li>
+        <li><strong>Aspect Ratio &amp; Screen Lock:</strong> Cycle <code>Fit / Fill / Zoom</code>, pinch-to-zoom smoothly, or lock touch input cleanly.</li>
+      </ul>
+    </td>
+    <td valign="top" width="50%">
+      <h3>Offline Music, Tools &amp; Auto Updates</h3>
+      <ul>
+        <li><strong>Local &amp; Online Music:</strong> Offline music player with 5-band Music EQ, Bass Boost, Crossfade (<code>0–12s</code>), Skip Silence, Sleep Timer, playlists, and Home Screen Widget — plus quick YouTube Music launch.</li>
+        <li><strong>Built-in Utilities:</strong> English &amp; Bangla Multi-Calendar, Normal Calculator, EMI Calculator (with optional IRR), GST Calculator (CGST/SGST/IGST), Age Calculator, and a Quick-Launch Home Widget.</li>
+        <li><strong>Direct GitHub APK Updates:</strong> Automatic release checks with in-app download progress.</li>
+      </ul>
     </td>
   </tr>
 </table>
-
-### Step 5: Installation Complete — Tap "OPEN"
-Once Android finishes installing **FAZA Player**, tap **OPEN** to launch the app and grant media access to start watching your videos!
-
-<p align="center">
-  <img src="05_installationguide.jpg" alt="Step 5: Installation Success - Tap Open" width="260" />
-</p>
 
 ---
 
 ## Quick Playback Gestures
 
-| Gesture | Action |
-| :--- | :--- |
-| **Swipe Up / Down (Left Side)** | Adjust screen brightness |
-| **Swipe Up / Down (Right Side)** | Adjust volume (up to 200% boost when enabled) |
-| **Swipe Left / Right** | Precision timeline seek |
-| **Double-Tap Left / Right** | Jump `-10s` / `+10s` (stackable) |
-| **Press & Hold Screen** | Temporary `2x` fast playback |
-| **Pinch Screen** | Smooth zoom in / fit |
+| Gesture | Screen Area | Action |
+| :--- | :---: | :--- |
+| **Swipe Up / Down** | Left Side | Adjust screen brightness |
+| **Swipe Up / Down** | Right Side | Adjust volume (up to **200%** boost when enabled) |
+| **Swipe Left / Right** | Anywhere | Precision timeline scrub / seek |
+| **Double-Tap** | Left / Right | Stackable `-10s` / `+10s` jump |
+| **Press & Hold** | Anywhere | Temporary `2×` fast playback |
+| **Pinch In / Out** | Anywhere | Smooth zoom in / fit to screen |
 
 ---
 
-## Privacy Policy
+## Installation Guide
 
-FAZA Player keeps your media, watch progress, bookmarks, playlists, and profile completely local on your device. Read the full official Privacy Policy here:
+> [!TIP]
+> Download **`FAZA-Player-v1.3-BETA.apk`** from [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases), then follow the visual steps below. If prompted to allow unknown apps from your file manager or browser, toggle **Allow from this source** once.
 
-- **Online Privacy Policy:** [https://gooinindia.github.io/FAZA-Player/](https://gooinindia.github.io/FAZA-Player/)
-- **In-App:** Open **Setting → About & Update → Privacy & Policy**
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <strong>Step 1 — Open APK with Package Installer</strong><br />
+      <sub>Open <strong>Downloads</strong>, tap <code>FAZA-Player-v1.3-BETA.apk</code>, and choose <strong>Package installer</strong>.</sub><br /><br />
+      <img src="01_installationguide.jpg" alt="Step 1: Open APK with Package Installer" width="240" />
+    </td>
+    <td align="center" valign="top" width="50%">
+      <strong>Step 2 — Tap "Install"</strong><br />
+      <sub>When Android asks <em>"Install this app?"</em> for <strong>FAZA Player</strong>, tap <strong>Install</strong>.</sub><br /><br />
+      <img src="02_installationguide.jpg" alt="Step 2: Tap Install" width="240" />
+    </td>
+  </tr>
+</table>
+
+> [!IMPORTANT]
+> **Google Play Protect Prompt:** Because FAZA Player BETA is distributed directly through GitHub instead of the Google Play Store, Play Protect may show *"App scan recommended"*. Tap **More details** → **Install without scanning** (or tap **Scan app** if you prefer Google to scan it first).
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <strong>Step 3 — Tap "More details"</strong><br />
+      <sub>Expand the Play Protect options dialog.</sub><br /><br />
+      <img src="03_installationguide.jpg" alt="Step 3: Tap More details on Play Protect prompt" width="240" />
+    </td>
+    <td align="center" valign="top" width="50%">
+      <strong>Step 4 — Tap "Install without scanning"</strong><br />
+      <sub>Proceed with installing the official GitHub APK.</sub><br /><br />
+      <img src="04_installationguide.jpg" alt="Step 4: Tap Install without scanning" width="240" />
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <strong>Step 5 — Installation Complete — Tap "OPEN"</strong><br />
+        <sub>Launch <strong>FAZA Player</strong>, grant media access, and enjoy your videos &amp; music!</sub><br /><br />
+        <img src="05_installationguide.jpg" alt="Step 5: Installation Success - Tap Open" width="240" />
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
-## Private License
+## Privacy, Security & Apache 2.0 License
 
-**FAZA Player** (`apk.faza.go`) is proprietary software licensed under a **Private Software License (All Rights Reserved)** — Copyright © 2026 **Gooin India Pvt. Ltd. / Mr. Rajbir Singh**.
-
-- **Permitted Use:** End users may download and install official unmodified APK releases solely for personal, non-commercial use on their own Android devices.
-- **Strictly Prohibited Without Written Permission:** Copying, mirroring, redistributing, modifying, rebranding, reverse engineering, or commercially exploiting the source code, APK binaries, or branding.
-- **Third-Party Libraries:** Bundled open-source libraries (Kotlin, Jetpack Compose, AndroidX, Room, Media3 / ExoPlayer) remain governed by their respective open-source licenses.
-- **Full License Terms:** Read the complete [`LICENSE`](LICENSE) file in this repository or open **Setting → About & Update → Private License** inside the app.
+<table>
+  <tr>
+    <td valign="top" width="50%">
+      <h3>Privacy &amp; Security Policy</h3>
+      <p>
+        FAZA Player keeps your videos, music, playback progress, bookmarks, playlists, and profile <strong>100% local on your device</strong> with zero ads and zero tracking SDKs.
+      </p>
+      <ul>
+        <li><strong>Online Policy:</strong> <a href="https://gooinindia.github.io/FAZA-Player/">gooinindia.github.io/FAZA-Player</a></li>
+        <li><strong>Repository Document:</strong> <a href="SECURITY.md">SECURITY.md</a></li>
+        <li><strong>In-App:</strong> <em>Setting → About &amp; Update → Privacy &amp; Policy</em></li>
+      </ul>
+    </td>
+    <td valign="top" width="50%">
+      <h3>Apache License 2.0</h3>
+      <p>
+        <strong>FAZA Player</strong> (<code>apk.faza.go</code>) is licensed under the <strong>Apache License, Version 2.0</strong> — Copyright © 2026 <strong>Gooin India Pvt. Ltd. / Mr. Rajbir Singh</strong>.
+      </p>
+      <ul>
+        <li><strong>Permissions:</strong> Commercial use, modification, distribution, patent use, and private use.</li>
+        <li><strong>Conditions:</strong> Include the original license &amp; copyright notice and state significant changes.</li>
+        <li><strong>Full Terms:</strong> Read <a href="LICENSE">LICENSE</a>, visit <a href="https://www.apache.org/licenses/LICENSE-2.0">apache.org/licenses/LICENSE-2.0</a>, or open <em>Setting → About &amp; Update → License</em>.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Support & Contact
 
-Built with pride in India by **Mr. Rajbir Singh** (**Gooin India Pvt. Ltd.**).
+<div align="center">
 
-- **Email:** [heyrajbir.me@gmail.com](mailto:heyrajbir.me@gmail.com)
-- **GitHub:** [https://github.com/GOOININDIA/FAZA-Player](https://github.com/GOOININDIA/FAZA-Player)
-- **Telegram:** [https://t.me/fazaplayer](https://t.me/fazaplayer)
-- **Instagram:** [@heyrajbir_](https://www.instagram.com/heyrajbir_?bqrl=cTVuYXdqc2lpenVz)
-- **Facebook:** [facebook.com/share/1Dh3nV7AC8](https://www.facebook.com/share/1Dh3nV7AC8/)
-- **Support Development:** [Buy Me a Coffee](https://buymeacoffee.com/FGa6Tc98UN)
+<p>
+  <a href="mailto:heyrajbir.me@gmail.com">
+    <img src="https://img.shields.io/badge/Gmail-heyrajbir.me%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail" />
+  </a>
+  <a href="https://github.com/GOOININDIA/FAZA-Player">
+    <img src="https://img.shields.io/badge/GitHub-GOOININDIA-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
+  </a>
+  <a href="https://t.me/fazaplayer">
+    <img src="https://img.shields.io/badge/Telegram-@fazaplayer-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram" />
+  </a>
+</p>
+
+<p>
+  <a href="https://www.instagram.com/heyrajbir_?bqrl=cTVuYXdqc2lpenVz">
+    <img src="https://img.shields.io/badge/Instagram-@heyrajbir__-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram" />
+  </a>
+  <a href="https://www.facebook.com/share/1Dh3nV7AC8/">
+    <img src="https://img.shields.io/badge/Facebook-Follow-1877F2?style=for-the-badge&logo=facebook&logoColor=white" alt="Facebook" />
+  </a>
+  <a href="https://buymeacoffee.com/FGa6Tc98UN">
+    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support_Dev-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000" alt="Buy Me a Coffee" />
+  </a>
+</p>
+
+<br />
+
+<p>
+  <strong>Made with pride in India 🇮🇳</strong><br />
+  <sub>Developed by <strong>Mr. Rajbir Singh</strong> · <strong>Gooin India Pvt. Ltd.</strong> · Licensed under <a href="LICENSE">Apache License 2.0</a></sub>
+</p>
+
+</div>

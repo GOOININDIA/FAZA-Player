@@ -31,13 +31,17 @@ import com.example.music.MusicSortOption
 import com.example.music.MusicTrack
 import com.example.util.AndroidCompatHelper
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -85,6 +89,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _playbackState = MutableStateFlow(MusicPlaybackState())
     val playbackState: StateFlow<MusicPlaybackState> = _playbackState.asStateFlow()
 
+    val hasActiveTrack: StateFlow<Boolean> = _playbackState
+        .map { it.hasActiveTrack }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
+        )
+
+    val isMusicPlaying: StateFlow<Boolean> = _playbackState
+        .map { it.isPlaying }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
+        )
+
     val songs: StateFlow<List<MusicTrack>> = combine(
         _allSongs,
         _pickedSongs,
@@ -121,11 +143,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
             MusicSortOption.DATE -> filtered.sortedByDescending { it.dateAddedSeconds }
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     val albums: StateFlow<List<MusicAlbumGroup>> = combine(songs, _sortOption) { trackList, sort ->
         val grouped = trackList.groupBy { it.album.lowercase() }
@@ -149,11 +173,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 grp.tracks.maxOfOrNull { it.dateAddedSeconds } ?: 0L
             }
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     val folders: StateFlow<List<MusicFolderGroup>> = combine(songs, _sortOption) { trackList, sort ->
         val grouped = trackList.groupBy { it.folderPath.lowercase() }
@@ -172,22 +198,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
             else -> folderList.sortedBy { it.name.lowercase() }
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     val totalSongCount: StateFlow<Int> = combine(_allSongs, _pickedSongs) { scanned, picked ->
         val uris = HashSet<String>(scanned.size + picked.size)
         scanned.forEach { uris.add(it.uriString) }
         picked.forEach { uris.add(it.uriString) }
         uris.size
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = 0
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0
+        )
 
     val recentSongs: StateFlow<List<MusicTrack>> = musicDao.observeRecentSongs()
         .map { entities -> entities.map { it.toMusicTrack() } }
@@ -218,34 +248,36 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
-    private var pendingControllerAction: ((MediaController) -> Unit)? = null
+    private val pendingControllerActions = mutableListOf<(MediaController) -> Unit>()
+    private val _isPollingActive = MutableStateFlow(false)
     private var hasScannedOnce = false
     private var lastRecordedRecentUri: String? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            syncPlaybackState()
+            _isPollingActive.value = isPlaying
+            syncPlaybackState(includeQueue = false)
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            syncPlaybackState()
+            syncPlaybackState(includeQueue = false)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            syncPlaybackState()
+            syncPlaybackState(includeQueue = false)
             mediaItem?.toMusicTrackOrNull()?.let { recordRecentTrack(it) }
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-            syncPlaybackState()
+            syncPlaybackState(includeQueue = false)
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
-            syncPlaybackState()
+            syncPlaybackState(includeQueue = false)
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            syncPlaybackState()
+            syncPlaybackState(includeQueue = true)
         }
     }
 
@@ -273,10 +305,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 val controller = runCatching { future.get() }.getOrNull() ?: return@addListener
                 mediaController = controller
                 controller.addListener(playerListener)
-                syncPlaybackState()
-                pendingControllerAction?.let { action ->
-                    pendingControllerAction = null
-                    action(controller)
+                _isPollingActive.value = controller.isPlaying
+                syncPlaybackState(includeQueue = true)
+                if (pendingControllerActions.isNotEmpty()) {
+                    val queued = pendingControllerActions.toList()
+                    pendingControllerActions.clear()
+                    queued.forEach { action -> action(controller) }
                 }
             },
             ContextCompat.getMainExecutor(appContext)
@@ -285,21 +319,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startPositionPolling() {
         viewModelScope.launch {
-            while (true) {
-                delay(350L)
-                val controller = mediaController ?: continue
-                if (controller.mediaItemCount > 0) {
-                    val pos = controller.currentPosition.coerceAtLeast(0L)
-                    val dur = controller.duration.takeIf { it > 0L && it != C.TIME_UNSET }
-                        ?: _playbackState.value.currentTrack?.durationMs
-                        ?: 0L
-                    val current = _playbackState.value
-                    if (current.positionMs != pos || current.durationMs != dur || current.isPlaying != controller.isPlaying) {
-                        _playbackState.value = current.copy(
-                            isPlaying = controller.isPlaying,
-                            positionMs = pos,
-                            durationMs = dur
-                        )
+            _isPollingActive.collectLatest { playing ->
+                if (!playing) return@collectLatest
+                while (true) {
+                    delay(500L)
+                    val controller = mediaController ?: break
+                    if (controller.mediaItemCount > 0 && controller.isPlaying) {
+                        val pos = controller.currentPosition.coerceAtLeast(0L)
+                        val dur = controller.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+                            ?: _playbackState.value.currentTrack?.durationMs
+                            ?: 0L
+                        val current = _playbackState.value
+                        if (current.positionMs != pos || current.durationMs != dur || !current.isPlaying) {
+                            _playbackState.value = current.copy(
+                                isPlaying = true,
+                                positionMs = pos,
+                                durationMs = dur
+                            )
+                        }
+                    } else {
+                        break
                     }
                 }
             }
@@ -311,7 +350,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (controller != null) {
             action(controller)
         } else {
-            pendingControllerAction = action
+            pendingControllerActions.add(action)
             if (controllerFuture == null) connectController()
         }
     }
@@ -576,17 +615,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun syncPlaybackState() {
+    private fun syncPlaybackState(includeQueue: Boolean = false) {
         val controller = mediaController ?: return
         val count = controller.mediaItemCount
         if (count == 0) {
+            _isPollingActive.value = false
             _playbackState.value = MusicPlaybackState()
             return
         }
 
-        val queue = ArrayList<MusicTrack>(count)
-        for (i in 0 until count) {
-            controller.getMediaItemAt(i).toMusicTrackOrNull()?.let { queue.add(it) }
+        val existingQueue = _playbackState.value.queue
+        val queue = if (includeQueue || existingQueue.size != count) {
+            ArrayList<MusicTrack>(count).apply {
+                for (i in 0 until count) {
+                    controller.getMediaItemAt(i).toMusicTrackOrNull()?.let { add(it) }
+                }
+            }
+        } else {
+            existingQueue
         }
         val idx = controller.currentMediaItemIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0))
         val currentTrack = controller.currentMediaItem?.toMusicTrackOrNull() ?: queue.getOrNull(idx)

@@ -2,7 +2,9 @@ package com.example.ui.components
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import java.io.File
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -83,10 +85,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import coil.ImageLoader
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
+import coil.size.Precision
 import com.example.R
 import com.example.data.model.MainTab
 import com.example.data.model.RunningTimeTheme
@@ -98,11 +104,25 @@ object FazaImageLoader {
 
     fun get(context: Context): ImageLoader {
         return instance ?: synchronized(this) {
-            instance ?: ImageLoader.Builder(context.applicationContext)
+            val appCtx = context.applicationContext
+            instance ?: ImageLoader.Builder(appCtx)
                 .components {
                     add(VideoFrameDecoder.Factory())
                 }
-                .crossfade(true)
+                .memoryCache {
+                    MemoryCache.Builder(appCtx)
+                        .maxSizePercent(0.20)
+                        .build()
+                }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(File(appCtx.cacheDir, "faza_thumb_cache"))
+                        .maxSizeBytes(50L * 1024L * 1024L)
+                        .build()
+                }
+                .allowRgb565(true)
+                .respectCacheHeaders(false)
+                .crossfade(150)
                 .build()
                 .also { instance = it }
         }
@@ -150,80 +170,50 @@ fun VideoThumbnail(
     val context = LocalContext.current
     val imageLoader = remember(context) { FazaImageLoader.get(context) }
 
-    if (uriString.isNullOrBlank()) {
-        Box(
-            modifier = modifier.background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                    )
+    Box(
+        modifier = modifier.background(
+            Brush.linearGradient(
+                listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                 )
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Movie,
+            )
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Movie,
+            contentDescription = if (uriString.isNullOrBlank()) contentDescription else null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            modifier = Modifier.size(26.dp)
+        )
+
+        if (!uriString.isNullOrBlank()) {
+            val request = remember(context, uriString) {
+                val cacheKey = "vthumb_${uriString.hashCode()}_${uriString.length}"
+                ImageRequest.Builder(context)
+                    .data(Uri.parse(uriString))
+                    .videoFrameMillis(1500)
+                    .size(320, 200)
+                    .precision(Precision.INEXACT)
+                    .bitmapConfig(Bitmap.Config.RGB_565)
+                    .memoryCacheKey(cacheKey)
+                    .diskCacheKey(cacheKey)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .crossfade(150)
+                    .build()
+            }
+
+            AsyncImage(
+                model = request,
+                imageLoader = imageLoader,
                 contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(30.dp)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
         }
-        return
     }
-
-    val request = remember(uriString) {
-        ImageRequest.Builder(context)
-            .data(Uri.parse(uriString))
-            .videoFrameMillis(1500)
-            .crossfade(true)
-            .build()
-    }
-
-    SubcomposeAsyncImage(
-        model = request,
-        imageLoader = imageLoader,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-        loading = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Movie,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        },
-        error = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Movie,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-        }
-    )
 }
 
 @Composable
@@ -422,10 +412,7 @@ fun FloatingBottomNavBar(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = tab.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 12.5.sp,
-                                        letterSpacing = 0.15.sp
-                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = contentColor,
                                     maxLines = 1,

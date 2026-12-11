@@ -22,9 +22,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.FazaLogoBadge
-import com.example.ui.components.openEmailIntent
+import com.example.ui.components.openExternalUrl
+
+private const val APACHE_LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 
 private data class LicenseClause(
     val number: String,
@@ -54,59 +56,57 @@ private data class LicenseClause(
     val bullets: List<String> = emptyList()
 )
 
-private val fazaPrivateLicenseClauses = listOf(
+private val apacheLicenseClauses = listOf(
     LicenseClause(
         number = "1",
-        title = "Ownership & Intellectual Property",
-        body = "This software, including all source code, compiled APK packages, user interface designs, layouts, graphics, icons, logos, branding (\"FAZA Player\"), text, documentation, and associated assets (collectively, the \"Software\"), is the exclusive proprietary property of Gooin India Pvt. Ltd. and Mr. Rajbir Singh (the \"Licensor\"). All rights not expressly granted under this License are strictly reserved by the Licensor."
+        title = "Copyright Notice",
+        body = "Copyright 2026 Gooin India Pvt. Ltd. / Mr. Rajbir Singh. Licensed under the Apache License, Version 2.0 (the \"License\"); you may not use this application or its source code except in compliance with the License."
     ),
     LicenseClause(
         number = "2",
-        title = "Limited End-User License (Personal Use Only)",
-        body = "The Licensor grants end users a limited, revocable, non-exclusive, non-transferable, non-sublicensable license to download, install, and run official unmodified APK releases of FAZA Player—obtained solely from authorized distribution channels (such as the official GitHub Releases page)—strictly for personal, non-commercial use on Android devices owned or controlled by the user. This License does not grant any right to use, copy, modify, publish, or redistribute the source code."
+        title = "Grant of Copyright License",
+        body = "Subject to the terms and conditions of the Apache License 2.0, each Contributor grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form."
     ),
     LicenseClause(
         number = "3",
-        title = "Strict Restrictions",
-        body = "Without explicit prior written permission from the Licensor, you may NOT:",
-        bullets = listOf(
-            "Copy, reproduce, mirror, host, upload, or redistribute the Software (source code or compiled APK binaries) on any website, app store, repository, Telegram channel, or third-party platform.",
-            "Modify, adapt, translate, rebrand, repackage, white-label, or create derivative works based on any part of the Software.",
-            "Sell, rent, lease, lend, sublicense, or commercially exploit the Software or any portion thereof.",
-            "Decompile, disassemble, reverse engineer, tamper with, or attempt to extract proprietary logic, signing certificates, or assets from the Software, except where expressly permitted by applicable law.",
-            "Remove, alter, or obscure any copyright notice, brand name, logo, privacy policy link, or attribution contained in the Software.",
-            "Use the source code or assets to train machine learning models or build competing software products."
-        )
+        title = "Grant of Patent License",
+        body = "Each Contributor grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, limited to patent claims necessarily infringed by their Contribution(s). Patent licenses terminate if You institute patent litigation alleging infringement by the Work."
     ),
     LicenseClause(
         number = "4",
-        title = "Third-Party Open-Source Libraries",
-        body = "FAZA Player incorporates certain third-party open-source libraries (such as Kotlin, Jetpack Compose, AndroidX, Room, and AndroidX Media3 / ExoPlayer). Those third-party components remain subject to their respective open-source licenses (such as the Apache License 2.0). Nothing in this License limits your rights under, or grants you rights that supersede, the licenses of those third-party libraries."
+        title = "Redistribution Conditions",
+        body = "You may reproduce and distribute copies of the Work or Derivative Works in any medium, with or without modifications, provided that You meet the following conditions:",
+        bullets = listOf(
+            "Give any other recipients of the Work or Derivative Works a copy of the Apache License 2.0.",
+            "Cause any modified files to carry prominent notices stating that You changed the files.",
+            "Retain, in the Source form of any Derivative Works You distribute, all copyright, patent, trademark, and attribution notices from the original Work.",
+            "If a NOTICE text file is included with the Work, distribute a readable copy of its attribution notices with any Derivative Works."
+        )
     ),
     LicenseClause(
         number = "5",
-        title = "No Warranty (\"As Is\")",
-        body = "The Software is provided \"AS IS\" and \"AS AVAILABLE\", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, title, and non-infringement. BETA releases may contain bugs or incomplete features and are used at your own risk."
+        title = "Submission of Contributions",
+        body = "Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in FAZA Player to the Licensor shall be under the terms and conditions of the Apache License, Version 2.0, without any additional terms or conditions."
     ),
     LicenseClause(
         number = "6",
-        title = "Limitation of Liability",
-        body = "To the maximum extent permitted by applicable law, in no event shall the Licensor (Gooin India Pvt. Ltd. or Mr. Rajbir Singh) be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including loss of data, media, device functionality, or profits) arising out of or in connection with the use or inability to use the Software."
+        title = "Trademarks",
+        body = "The Apache License 2.0 does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor (including the \"FAZA Player\" brand and logo), except as required for reasonable and customary use in describing the origin of the Work."
     ),
     LicenseClause(
         number = "7",
-        title = "Termination",
-        body = "This License is effective until terminated. Your rights under this License will terminate automatically without notice if you fail to comply with any of its terms. Upon termination, you must cease all use of the Software and destroy all copies in your possession or control."
+        title = "Disclaimer of Warranty",
+        body = "Unless required by applicable law or agreed to in writing, software distributed under the Apache License 2.0 is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including title, non-infringement, merchantability, or fitness for a particular purpose."
     ),
     LicenseClause(
         number = "8",
-        title = "Governing Law",
-        body = "This License shall be governed by and construed in accordance with the laws of India, without regard to conflict-of-law principles."
+        title = "Limitation of Liability",
+        body = "In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, shall any Contributor be liable to You for any direct, indirect, special, incidental, or consequential damages arising as a result of this License or out of the use or inability to use the Work."
     ),
     LicenseClause(
         number = "9",
-        title = "Licensing Inquiries & Permissions",
-        body = "For commercial licensing, enterprise distribution, partnerships, or written permission requests, please contact Mr. Rajbir Singh at Gooin India Pvt. Ltd. via email at heyrajbir.me@gmail.com."
+        title = "Accepting Warranty or Additional Liability",
+        body = "While redistributing the Work or Derivative Works, You may choose to offer and charge a fee for support, warranty, or indemnity obligations consistent with this License, solely on Your own behalf and responsibility without binding any other Contributor."
     )
 )
 
@@ -186,7 +186,7 @@ fun PrivateLicenseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lock,
+                                    imageVector = Icons.Rounded.VerifiedUser,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
@@ -204,19 +204,19 @@ fun PrivateLicenseScreen(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
+                        LicenseMetaRow("License", "Apache License, Version 2.0")
+                        Spacer(modifier = Modifier.height(6.dp))
                         LicenseMetaRow("Copyright", "© 2026 Gooin India Pvt. Ltd.")
                         Spacer(modifier = Modifier.height(6.dp))
                         LicenseMetaRow("Author", stringResource(R.string.developer_name))
                         Spacer(modifier = Modifier.height(6.dp))
                         LicenseMetaRow("Package ID", BuildConfig.APPLICATION_ID)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LicenseMetaRow("License Type", "Proprietary / Private")
                     }
                 }
             }
 
             itemsIndexed(
-                items = fazaPrivateLicenseClauses,
+                items = apacheLicenseClauses,
                 key = { _, clause -> "clause_${clause.number}" }
             ) { _, clause ->
                 Surface(
@@ -294,7 +294,7 @@ fun PrivateLicenseScreen(
                 }
             }
 
-            item(key = "license_contact_cta") {
+            item(key = "license_official_cta") {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
@@ -329,13 +329,7 @@ fun PrivateLicenseScreen(
                             textAlign = TextAlign.Center
                         )
                         Button(
-                            onClick = {
-                                openEmailIntent(
-                                    context = context,
-                                    email = FazaContactLinks.GMAIL,
-                                    subject = "FAZA Player — Private License Inquiry"
-                                )
-                            },
+                            onClick = { openExternalUrl(context, APACHE_LICENSE_URL) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -343,7 +337,7 @@ fun PrivateLicenseScreen(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Email,
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -105,6 +107,8 @@ object FazaContactLinks {
     const val GITHUB = "https://github.com/GOOININDIA"
     const val BUY_ME_A_COFFEE = "https://buymeacoffee.com/FGa6Tc98UN"
     const val PRIVACY_POLICY = "https://gooinindia.github.io/FAZA-Player/"
+    const val UPI_ID = "rajbirsinghrx-1@okaxis"
+    const val UPI_PAYEE_NAME = "Rajbir Singh"
 }
 
 @Composable
@@ -117,6 +121,7 @@ fun AboutUpdateScreen(
     var showApplicationGuide by rememberSaveable { mutableStateOf(false) }
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     var showPrivateLicense by rememberSaveable { mutableStateOf(false) }
+    var showSupportUpi by rememberSaveable { mutableStateOf(false) }
 
     if (showApplicationGuide) {
         ApplicationGuideScreen(onBack = { showApplicationGuide = false })
@@ -133,6 +138,11 @@ fun AboutUpdateScreen(
 
     if (showPrivateLicense) {
         PrivateLicenseScreen(onBack = { showPrivateLicense = false })
+        return
+    }
+
+    if (showSupportUpi) {
+        SupportUpiScreen(onBack = { showSupportUpi = false })
         return
     }
 
@@ -343,6 +353,75 @@ fun AboutUpdateScreen(
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Support via UPI Banner Card (Help bring new updates)
+            item(key = "upi_support_banner") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSupportUpi = true }
+                        .testTag("about_upi_support_card"),
+                    shape = RoundedCornerShape(22.dp),
+                    color = IndiaGreen.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, IndiaGreen.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(IndiaGreen),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.QrCode2,
+                                contentDescription = stringResource(R.string.upi_support_title),
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.upi_support_card_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.upi_support_card_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = FazaContactLinks.UPI_ID,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = { copyUpiIdToClipboard(context, FazaContactLinks.UPI_ID) },
+                            modifier = Modifier.testTag("about_upi_copy_quick_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.upi_copy_action),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -837,7 +916,12 @@ fun CheckUpdateScreen(
                 )
             }
             IconButton(
-                onClick = { openExternalUrl(context, UpdateRepository.OFFICIAL_GITHUB_RELEASES) },
+                onClick = {
+                    openExternalUrl(
+                        context,
+                        updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
+                    )
+                },
                 modifier = Modifier.testTag("update_open_github_repo_button")
             ) {
                 Icon(
@@ -1065,7 +1149,7 @@ fun CheckUpdateScreen(
                                 onClick = {
                                     openExternalUrl(
                                         context,
-                                        updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_RELEASES
+                                        updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
                                     )
                                 },
                                 modifier = Modifier
@@ -1087,8 +1171,9 @@ fun CheckUpdateScreen(
                 }
             }
 
-            // Live Release Notes fetched from GitHub
-            if (updateInfo != null && !updateInfo.isError && updateInfo.recentReleases.isNotEmpty()) {
+            // Live Latest Release fetched from GitHub
+            val latestRelease = updateInfo?.recentReleases?.firstOrNull()
+            if (updateInfo != null && !updateInfo.isError && latestRelease != null) {
                 item(key = "github_release_notes") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -1135,21 +1220,23 @@ fun CheckUpdateScreen(
                     )
                 }
 
-                items(
-                    items = updateInfo.recentReleases,
-                    key = { release -> "gh_rel_${release.versionName}_${release.releaseDate}" }
-                ) { release ->
+                item(key = "gh_latest_release_${latestRelease.versionName}_${latestRelease.releaseDate}") {
                     GitHubReleaseRowCard(
-                        release = release,
-                        isInstalled = formatVersionTag(release.versionName)
+                        release = latestRelease,
+                        isInstalled = formatVersionTag(latestRelease.versionName)
                             .equals(formatVersionTag(BuildConfig.VERSION_NAME), ignoreCase = true),
-                        onOpenRelease = { openExternalUrl(context, release.releaseUrl) },
+                        isLatest = true,
+                        onOpenRelease = { openExternalUrl(context, latestRelease.releaseUrl) },
                         onDownloadApk = {
-                            val directUrl = release.apkDownloadUrl
+                            val directUrl = latestRelease.apkDownloadUrl
                             if (directUrl != null) {
-                                onStartDirectDownload(directUrl, release.apkAssetName, release.versionName)
+                                onStartDirectDownload(
+                                    directUrl,
+                                    latestRelease.apkAssetName,
+                                    latestRelease.versionName
+                                )
                             } else {
-                                openExternalUrl(context, release.releaseUrl)
+                                openExternalUrl(context, latestRelease.releaseUrl)
                             }
                         }
                     )
@@ -1207,6 +1294,7 @@ fun CheckUpdateScreen(
 private fun GitHubReleaseRowCard(
     release: GitHubReleaseEntry,
     isInstalled: Boolean,
+    isLatest: Boolean = false,
     onOpenRelease: () -> Unit,
     onDownloadApk: () -> Unit
 ) {
@@ -1238,6 +1326,20 @@ private fun GitHubReleaseRowCard(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
+                }
+                if (isLatest) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.github_update_latest_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 if (isInstalled) {
                     Surface(
@@ -1686,25 +1788,10 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
             FazaLogoBadge(size = 44.dp, withCardBackdrop = true)
         },
         title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "What's New in ${formatVersionTag(BuildConfig.VERSION_NAME)}",
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = UpdateRepository.CHANGELOG_RANGE_LABEL,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
+            Text(
+                text = "What's New in ${formatVersionTag(BuildConfig.VERSION_NAME)}",
+                textAlign = TextAlign.Center
+            )
         },
         text = {
             LazyColumn(

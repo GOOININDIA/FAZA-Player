@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -124,7 +125,9 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-        handleIncomingIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         setContent {
             FazaPlayerRoot(
@@ -178,9 +181,6 @@ private fun FazaPlayerRoot(
     val settings by fazaViewModel.settings.collectAsStateWithLifecycle()
     val folders by fazaViewModel.folders.collectAsStateWithLifecycle()
     val recentVideos by fazaViewModel.recentVideos.collectAsStateWithLifecycle()
-    val allBookmarks by fazaViewModel.allBookmarks.collectAsStateWithLifecycle()
-    val watchedCount by fazaViewModel.watchedCount.collectAsStateWithLifecycle()
-    val totalWatchedMs by fazaViewModel.totalWatchedMs.collectAsStateWithLifecycle()
     val isScanning by fazaViewModel.isScanning.collectAsStateWithLifecycle()
     val hasVideoPermission by fazaViewModel.hasVideoPermission.collectAsStateWithLifecycle()
     val activeSession by fazaViewModel.activeSession.collectAsStateWithLifecycle()
@@ -191,19 +191,9 @@ private fun FazaPlayerRoot(
     val apkDownloadState by fazaViewModel.apkDownloadState.collectAsStateWithLifecycle()
     val showWhatsNewDialog by fazaViewModel.showWhatsNewDialog.collectAsStateWithLifecycle()
 
-    val musicSongs by musicViewModel.songs.collectAsStateWithLifecycle()
-    val musicAlbums by musicViewModel.albums.collectAsStateWithLifecycle()
-    val musicFolders by musicViewModel.folders.collectAsStateWithLifecycle()
     val musicTotalCount by musicViewModel.totalSongCount.collectAsStateWithLifecycle()
-    val musicRecentSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
-    val musicPlaylists by musicViewModel.playlists.collectAsStateWithLifecycle()
-    val musicIsScanning by musicViewModel.isScanning.collectAsStateWithLifecycle()
-    val musicHasPermission by musicViewModel.hasAudioPermission.collectAsStateWithLifecycle()
-    val musicSearchQuery by musicViewModel.searchQuery.collectAsStateWithLifecycle()
-    val musicSortOption by musicViewModel.sortOption.collectAsStateWithLifecycle()
-    val musicSettings by musicViewModel.musicSettings.collectAsStateWithLifecycle()
-    val musicSleepTimerRemainingSec by musicViewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
-    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
+    val hasActiveMusicTrack by musicViewModel.hasActiveTrack.collectAsStateWithLifecycle()
+    val isMusicPlaying by musicViewModel.isMusicPlaying.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var activeSubPage by rememberSaveable { mutableStateOf(SettingsSubPage.NONE) }
@@ -270,7 +260,9 @@ private fun FazaPlayerRoot(
 
     FazaPlayerTheme(
         themeMode = settings.themeMode,
-        accentPreset = settings.accentPreset
+        accentPreset = settings.accentPreset,
+        accentColorSource = settings.accentColorSource,
+        customAccentArgb = settings.customAccentArgb
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -291,50 +283,19 @@ private fun FazaPlayerRoot(
                 // Settings, Local Music & About Sub-Screens
                 activeSubPage != SettingsSubPage.NONE -> {
                     when (activeSubPage) {
-                        SettingsSubPage.LOCAL_MUSIC -> LocalMusicScreen(
-                            songs = musicSongs,
-                            albums = musicAlbums,
-                            folders = musicFolders,
-                            totalSongCount = musicTotalCount,
-                            recentSongs = musicRecentSongs,
-                            playlists = musicPlaylists,
-                            isScanning = musicIsScanning,
-                            hasAudioPermission = musicHasPermission,
-                            searchQuery = musicSearchQuery,
-                            sortOption = musicSortOption,
-                            musicSettings = musicSettings,
-                            sleepTimerRemainingSeconds = musicSleepTimerRemainingSec,
-                            playbackState = musicPlaybackState,
-                            onRefreshScan = { musicViewModel.refreshPermissionAndScan(force = true) },
-                            onPickAudioFile = musicViewModel::addPickedAudioFile,
-                            onSearchQueryChange = musicViewModel::updateSearchQuery,
-                            onSelectSortOption = musicViewModel::setSortOption,
-                            onUpdateMusicSettings = musicViewModel::updateMusicSettings,
-                            onSetSleepTimerMinutes = musicViewModel::setSleepTimerMinutes,
-                            onResetMusicSettings = musicViewModel::resetMusicSettings,
-                            onPlayQueue = musicViewModel::playQueue,
-                            onPlayNext = musicViewModel::playNextInQueue,
-                            onTogglePlayPause = musicViewModel::togglePlayPause,
-                            onSkipNext = musicViewModel::skipNext,
-                            onCloseMiniPlayer = musicViewModel::stopAndClearMiniPlayer,
+                        SettingsSubPage.LOCAL_MUSIC -> LocalMusicScreenHost(
+                            musicViewModel = musicViewModel,
                             onExpandNowPlaying = { showMusicNowPlayingSheet = true },
-                            onClearRecentSongs = musicViewModel::clearRecentSongs,
-                            onCreatePlaylist = musicViewModel::createPlaylist,
-                            onDeletePlaylist = musicViewModel::deletePlaylist,
-                            onAddSongToPlaylist = musicViewModel::addSongToPlaylist,
-                            onRemoveSongFromPlaylist = musicViewModel::removeSongFromPlaylist,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
-                        SettingsSubPage.BOOKMARKS -> BookmarksScreen(
-                            bookmarks = allBookmarks,
+                        SettingsSubPage.BOOKMARKS -> BookmarksScreenHost(
+                            fazaViewModel = fazaViewModel,
                             onPlayBookmark = { bookmark ->
                                 isVideoMiniPlayer = false
                                 activeSubPage = SettingsSubPage.NONE
                                 fazaViewModel.playBookmark(bookmark)
                             },
-                            onRenameBookmark = fazaViewModel::renameVideoBookmark,
-                            onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
@@ -394,7 +355,7 @@ private fun FazaPlayerRoot(
                                 if (!AppUpdateDownloader.openDownloadsFolder(context)) {
                                     openExternalUrl(
                                         context,
-                                        updateInfo?.releaseUrl ?: com.example.data.repository.UpdateRepository.OFFICIAL_GITHUB_RELEASES
+                                        updateInfo?.releaseUrl ?: com.example.data.repository.UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
                                     )
                                 }
                             },
@@ -422,9 +383,9 @@ private fun FazaPlayerRoot(
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        val bottomPadding = PaddingValues(
-                            bottom = if (musicPlaybackState.hasActiveTrack) 174.dp else 98.dp
-                        )
+                        val bottomPadding = remember(hasActiveMusicTrack) {
+                            PaddingValues(bottom = if (hasActiveMusicTrack) 174.dp else 98.dp)
+                        }
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
@@ -452,7 +413,7 @@ private fun FazaPlayerRoot(
                                         activeSubPage = SettingsSubPage.LOCAL_MUSIC
                                     },
                                     localMusicSongCount = musicTotalCount,
-                                    isMusicPlaying = musicPlaybackState.isPlaying,
+                                    isMusicPlaying = isMusicPlaying,
                                     openMusicSheetTrigger = homeOpenMusicSheetTrigger,
                                     onConsumeMusicSheetTrigger = { homeOpenMusicSheetTrigger = 0 },
                                     onOpenSlideBar = { showHomeSlideBar = true },
@@ -478,14 +439,10 @@ private fun FazaPlayerRoot(
                                     bottomContentPadding = bottomPadding
                                 )
 
-                                MainTab.ME -> MeScreen(
+                                MainTab.ME -> MeScreenHost(
+                                    fazaViewModel = fazaViewModel,
                                     profile = settings.profile,
-                                    watchedCount = watchedCount,
                                     folderCount = folders.size,
-                                    totalWatchedMs = totalWatchedMs,
-                                    onSaveProfileName = fazaViewModel::setProfileName,
-                                    onSelectProfilePhoto = fazaViewModel::saveProfilePhoto,
-                                    onRemoveProfilePhoto = fazaViewModel::removeProfilePhoto,
                                     onOpenSlideBar = { showHomeSlideBar = true },
                                     bottomContentPadding = bottomPadding
                                 )
@@ -494,6 +451,8 @@ private fun FazaPlayerRoot(
                                     settings = settings,
                                     onSetThemeMode = fazaViewModel::setThemeMode,
                                     onSetAccentPreset = fazaViewModel::setAccentPreset,
+                                    onSetDynamicWallpaperAccent = fazaViewModel::setDynamicWallpaperAccent,
+                                    onSetCustomAccentColor = fazaViewModel::setCustomAccentColor,
                                     onUpdateHwSettings = fazaViewModel::updateHwSettings,
                                     onOpenPlayerUiSettings = {
                                         playerUiInitialTabIndex = 0
@@ -505,22 +464,23 @@ private fun FazaPlayerRoot(
                             }
                         }
 
-                        // Persistent Mini-Player docked smoothly above FloatingBottomNavBar across all tabs
-                        MusicMiniPlayerBar(
-                            playbackState = musicPlaybackState,
-                            onExpand = { showMusicNowPlayingSheet = true },
-                            onTogglePlayPause = musicViewModel::togglePlayPause,
-                            onSkipNext = musicViewModel::skipNext,
-                            onClose = musicViewModel::stopAndClearMiniPlayer,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(bottom = 86.dp)
-                        )
+                        // Persistent Mini-Player isolated in its own leaf composable so 500ms position updates never recompose tabs
+                        if (hasActiveMusicTrack) {
+                            MusicMiniPlayerHost(
+                                musicViewModel = musicViewModel,
+                                onExpand = { showMusicNowPlayingSheet = true },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = 86.dp)
+                            )
+                        }
 
+                        val currentTargetTab by remember(tabs) {
+                            derivedStateOf { tabs[pagerState.targetPage] }
+                        }
                         FloatingBottomNavBar(
-                            selectedTab = tabs[pagerState.targetPage],
-                            selectionProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+                            selectedTab = currentTargetTab,
                             onSelectTab = { tab ->
                                 selectedTab = tab
                                 coroutineScope.launch {
@@ -538,18 +498,19 @@ private fun FazaPlayerRoot(
                             onDismiss = { showHomeSlideBar = false },
                             drawerTestTag = "home_slide_bar_drawer"
                         ) {
+                            val drawerBookmarks by fazaViewModel.allBookmarks.collectAsStateWithLifecycle()
                             SlideBarSectionHeader(title = stringResource(R.string.slide_bar_section_library))
 
                             SlideBarOptionRow(
                                 title = stringResource(R.string.slide_bar_music_title),
                                 subtitle = stringResource(R.string.slide_bar_music_subtitle),
-                                icon = if (musicPlaybackState.isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.LibraryMusic,
+                                icon = if (isMusicPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.LibraryMusic,
                                 badgeText = when {
-                                    musicPlaybackState.isPlaying -> "Playing"
+                                    isMusicPlaying -> "Playing"
                                     musicTotalCount > 0 -> "$musicTotalCount"
                                     else -> null
                                 },
-                                highlighted = musicPlaybackState.isPlaying,
+                                highlighted = isMusicPlaying,
                                 onClick = {
                                     showHomeSlideBar = false
                                     homeOpenMusicSheetTrigger++
@@ -567,7 +528,7 @@ private fun FazaPlayerRoot(
                                 title = stringResource(R.string.slide_bar_bookmarks_title),
                                 subtitle = stringResource(R.string.slide_bar_bookmarks_subtitle),
                                 icon = Icons.Rounded.Bookmarks,
-                                badgeText = if (allBookmarks.isNotEmpty()) "${allBookmarks.size}" else null,
+                                badgeText = if (drawerBookmarks.isNotEmpty()) "${drawerBookmarks.size}" else null,
                                 onClick = {
                                     showHomeSlideBar = false
                                     activeSubPage = SettingsSubPage.BOOKMARKS
@@ -786,23 +747,12 @@ private fun FazaPlayerRoot(
 
                 // Active Media3 Video Player (Fullscreen OR Draggable Floating Corner Mini-Player)
                 if (activeSession != null) {
-                    VideoPlayerScreen(
+                    VideoPlayerHost(
+                        fazaViewModel = fazaViewModel,
                         session = activeSession!!,
-                        playerUi = settings.playerUi,
-                        breakSettings = settings.breakSettings,
-                        hwSettings = settings.hwSettings,
+                        settings = settings,
                         isMiniPlayer = isVideoMiniPlayer,
                         onSetMiniPlayer = { isVideoMiniPlayer = it },
-                        gestureTutorialCompleted = settings.gestureTutorialCompleted,
-                        onCompleteGestureTutorial = fazaViewModel::completeGestureTutorial,
-                        videoBookmarks = allBookmarks,
-                        onAddBookmark = fazaViewModel::addVideoBookmark,
-                        onRenameBookmark = fazaViewModel::renameVideoBookmark,
-                        onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
-                        videoEqualizer = settings.videoEqualizer,
-                        onUpdateVideoEqualizer = fazaViewModel::updateVideoEqualizer,
-                        onRecordProgress = fazaViewModel::recordPlaybackProgress,
-                        onSelectSubtitleStyle = fazaViewModel::setSubtitleStyle,
                         onClose = {
                             isVideoMiniPlayer = false
                             fazaViewModel.closePlayer()
@@ -850,17 +800,11 @@ private fun FazaPlayerRoot(
                 WhatsNewDialog(onDismiss = fazaViewModel::dismissWhatsNew)
             }
 
-            // Expanded Local Music Now Playing Sheet (accessible from Mini-Player across tabs)
-            if (showMusicNowPlayingSheet && musicPlaybackState.hasActiveTrack && (activeSession == null || isVideoMiniPlayer)) {
-                MusicNowPlayingSheet(
-                    playbackState = musicPlaybackState,
+            // Expanded Local Music Now Playing Sheet (isolated leaf host)
+            if (showMusicNowPlayingSheet && hasActiveMusicTrack && (activeSession == null || isVideoMiniPlayer)) {
+                MusicNowPlayingHost(
+                    musicViewModel = musicViewModel,
                     onDismiss = { showMusicNowPlayingSheet = false },
-                    onTogglePlayPause = musicViewModel::togglePlayPause,
-                    onSkipPrevious = musicViewModel::skipPrevious,
-                    onSkipNext = musicViewModel::skipNext,
-                    onSeekTo = musicViewModel::seekTo,
-                    onToggleShuffle = musicViewModel::toggleShuffle,
-                    onCycleRepeat = musicViewModel::cycleRepeatMode,
                     onAddToPlaylist = {
                         showMusicNowPlayingSheet = false
                         activeSubPage = SettingsSubPage.LOCAL_MUSIC
@@ -869,4 +813,167 @@ private fun FazaPlayerRoot(
             }
         }
     }
+}
+
+@Composable
+private fun LocalMusicScreenHost(
+    musicViewModel: MusicViewModel,
+    onExpandNowPlaying: () -> Unit,
+    onBack: () -> Unit
+) {
+    val musicSongs by musicViewModel.songs.collectAsStateWithLifecycle()
+    val musicAlbums by musicViewModel.albums.collectAsStateWithLifecycle()
+    val musicFolders by musicViewModel.folders.collectAsStateWithLifecycle()
+    val musicTotalCount by musicViewModel.totalSongCount.collectAsStateWithLifecycle()
+    val musicRecentSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
+    val musicPlaylists by musicViewModel.playlists.collectAsStateWithLifecycle()
+    val musicIsScanning by musicViewModel.isScanning.collectAsStateWithLifecycle()
+    val musicHasPermission by musicViewModel.hasAudioPermission.collectAsStateWithLifecycle()
+    val musicSearchQuery by musicViewModel.searchQuery.collectAsStateWithLifecycle()
+    val musicSortOption by musicViewModel.sortOption.collectAsStateWithLifecycle()
+    val musicSettings by musicViewModel.musicSettings.collectAsStateWithLifecycle()
+    val musicSleepTimerRemainingSec by musicViewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
+    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
+
+    LocalMusicScreen(
+        songs = musicSongs,
+        albums = musicAlbums,
+        folders = musicFolders,
+        totalSongCount = musicTotalCount,
+        recentSongs = musicRecentSongs,
+        playlists = musicPlaylists,
+        isScanning = musicIsScanning,
+        hasAudioPermission = musicHasPermission,
+        searchQuery = musicSearchQuery,
+        sortOption = musicSortOption,
+        musicSettings = musicSettings,
+        sleepTimerRemainingSeconds = musicSleepTimerRemainingSec,
+        playbackState = musicPlaybackState,
+        onRefreshScan = { musicViewModel.refreshPermissionAndScan(force = true) },
+        onPickAudioFile = musicViewModel::addPickedAudioFile,
+        onSearchQueryChange = musicViewModel::updateSearchQuery,
+        onSelectSortOption = musicViewModel::setSortOption,
+        onUpdateMusicSettings = musicViewModel::updateMusicSettings,
+        onSetSleepTimerMinutes = musicViewModel::setSleepTimerMinutes,
+        onResetMusicSettings = musicViewModel::resetMusicSettings,
+        onPlayQueue = musicViewModel::playQueue,
+        onPlayNext = musicViewModel::playNextInQueue,
+        onTogglePlayPause = musicViewModel::togglePlayPause,
+        onSkipNext = musicViewModel::skipNext,
+        onCloseMiniPlayer = musicViewModel::stopAndClearMiniPlayer,
+        onExpandNowPlaying = onExpandNowPlaying,
+        onClearRecentSongs = musicViewModel::clearRecentSongs,
+        onCreatePlaylist = musicViewModel::createPlaylist,
+        onDeletePlaylist = musicViewModel::deletePlaylist,
+        onAddSongToPlaylist = musicViewModel::addSongToPlaylist,
+        onRemoveSongFromPlaylist = musicViewModel::removeSongFromPlaylist,
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun BookmarksScreenHost(
+    fazaViewModel: FazaViewModel,
+    onPlayBookmark: (com.example.data.local.VideoBookmarkEntity) -> Unit,
+    onBack: () -> Unit
+) {
+    val allBookmarks by fazaViewModel.allBookmarks.collectAsStateWithLifecycle()
+    BookmarksScreen(
+        bookmarks = allBookmarks,
+        onPlayBookmark = onPlayBookmark,
+        onRenameBookmark = fazaViewModel::renameVideoBookmark,
+        onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun MeScreenHost(
+    fazaViewModel: FazaViewModel,
+    profile: com.example.data.model.UserProfile,
+    folderCount: Int,
+    onOpenSlideBar: () -> Unit,
+    bottomContentPadding: PaddingValues
+) {
+    val watchedCount by fazaViewModel.watchedCount.collectAsStateWithLifecycle()
+    val totalWatchedMs by fazaViewModel.totalWatchedMs.collectAsStateWithLifecycle()
+    MeScreen(
+        profile = profile,
+        watchedCount = watchedCount,
+        folderCount = folderCount,
+        totalWatchedMs = totalWatchedMs,
+        onSaveProfileName = fazaViewModel::setProfileName,
+        onSelectProfilePhoto = fazaViewModel::saveProfilePhoto,
+        onRemoveProfilePhoto = fazaViewModel::removeProfilePhoto,
+        onOpenSlideBar = onOpenSlideBar,
+        bottomContentPadding = bottomContentPadding
+    )
+}
+
+@Composable
+private fun MusicMiniPlayerHost(
+    musicViewModel: MusicViewModel,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
+    MusicMiniPlayerBar(
+        playbackState = musicPlaybackState,
+        onExpand = onExpand,
+        onTogglePlayPause = musicViewModel::togglePlayPause,
+        onSkipNext = musicViewModel::skipNext,
+        onClose = musicViewModel::stopAndClearMiniPlayer,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun MusicNowPlayingHost(
+    musicViewModel: MusicViewModel,
+    onDismiss: () -> Unit,
+    onAddToPlaylist: () -> Unit
+) {
+    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
+    MusicNowPlayingSheet(
+        playbackState = musicPlaybackState,
+        onDismiss = onDismiss,
+        onTogglePlayPause = musicViewModel::togglePlayPause,
+        onSkipPrevious = musicViewModel::skipPrevious,
+        onSkipNext = musicViewModel::skipNext,
+        onSeekTo = musicViewModel::seekTo,
+        onToggleShuffle = musicViewModel::toggleShuffle,
+        onCycleRepeat = musicViewModel::cycleRepeatMode,
+        onAddToPlaylist = { onAddToPlaylist() }
+    )
+}
+
+@Composable
+private fun VideoPlayerHost(
+    fazaViewModel: FazaViewModel,
+    session: com.example.viewmodel.PlaybackSession,
+    settings: com.example.data.model.AppSettings,
+    isMiniPlayer: Boolean,
+    onSetMiniPlayer: (Boolean) -> Unit,
+    onClose: () -> Unit
+) {
+    val allBookmarks by fazaViewModel.allBookmarks.collectAsStateWithLifecycle()
+    VideoPlayerScreen(
+        session = session,
+        playerUi = settings.playerUi,
+        breakSettings = settings.breakSettings,
+        hwSettings = settings.hwSettings,
+        isMiniPlayer = isMiniPlayer,
+        onSetMiniPlayer = onSetMiniPlayer,
+        gestureTutorialCompleted = settings.gestureTutorialCompleted,
+        onCompleteGestureTutorial = fazaViewModel::completeGestureTutorial,
+        videoBookmarks = allBookmarks,
+        onAddBookmark = fazaViewModel::addVideoBookmark,
+        onRenameBookmark = fazaViewModel::renameVideoBookmark,
+        onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
+        videoEqualizer = settings.videoEqualizer,
+        onUpdateVideoEqualizer = fazaViewModel::updateVideoEqualizer,
+        onRecordProgress = fazaViewModel::recordPlaybackProgress,
+        onSelectSubtitleStyle = fazaViewModel::setSubtitleStyle,
+        onClose = onClose
+    )
 }

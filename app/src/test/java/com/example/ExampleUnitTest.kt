@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.model.BreakSettings
+import com.example.data.model.BreakTriggerMode
 import com.example.data.repository.UpdateRepository
 import com.example.ui.components.formatDuration
 import com.example.ui.player.shouldShowNextVideoOverlay
@@ -17,6 +18,7 @@ class ExampleUnitTest {
         val settings = BreakSettings(
             enabled = true,
             durationSeconds = 10,
+            triggerMode = BreakTriggerMode.VIDEO_PERCENTAGE,
             useCustomTimestamp = false,
             positionPercent = 50
         )
@@ -37,6 +39,7 @@ class ExampleUnitTest {
     fun customBreakTimestampClampedSafely() {
         val settings = BreakSettings(
             enabled = true,
+            triggerMode = BreakTriggerMode.CUSTOM_TIMESTAMP,
             useCustomTimestamp = true,
             customTimestampSeconds = 600
         )

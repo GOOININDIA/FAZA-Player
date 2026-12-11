@@ -151,7 +151,9 @@ fun MeScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        val avatarFile = profile.avatarPath?.let { File(it) }?.takeIf { it.exists() }
+                        val avatarFile = remember(profile.avatarPath) {
+                            profile.avatarPath?.let { File(it) }?.takeIf { it.exists() }
+                        }
                         Surface(
                             modifier = Modifier.size(98.dp),
                             shape = CircleShape,

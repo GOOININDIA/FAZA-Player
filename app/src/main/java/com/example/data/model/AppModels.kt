@@ -77,7 +77,27 @@ enum class AccentPreset(
         AccentCoralLight,
         Color(0xFF6B0B24),
         Color(0xFFFFE4E6)
+    ),
+    ROYAL_VIOLET(
+        "Royal Violet",
+        Color(0xFF8B5CF6),
+        Color(0xFFC4B5FD),
+        Color(0xFF3B1D7A),
+        Color(0xFFEDE9FE)
+    ),
+    NEON_MAGENTA(
+        "Neon Magenta",
+        Color(0xFFD946EF),
+        Color(0xFFF0ABFC),
+        Color(0xFF581069),
+        Color(0xFFFAE8FF)
     )
+}
+
+enum class AccentColorSource(val label: String) {
+    PRESET("Preset"),
+    DYNAMIC_WALLPAPER("Material You"),
+    CUSTOM("Custom")
 }
 
 enum class DecoderMode(val label: String, val subtitle: String) {
@@ -345,6 +365,8 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentPreset: AccentPreset = AccentPreset.FAZA_CRIMSON,
+    val accentColorSource: AccentColorSource = AccentColorSource.PRESET,
+    val customAccentArgb: Long = 0xFFE11D48L,
     val profile: UserProfile = UserProfile(),
     val playerUi: PlayerUiSettings = PlayerUiSettings(),
     val breakSettings: BreakSettings = BreakSettings(),
@@ -354,7 +376,13 @@ data class AppSettings(
     val lastSeenWhatsNewVersionCode: Int = 0,
     val profileCalendarFilter: CalendarFilterType = CalendarFilterType.ALL,
     val gestureTutorialCompleted: Boolean = false
-)
+) {
+    fun activeAccentSummary(): String = when (accentColorSource) {
+        AccentColorSource.DYNAMIC_WALLPAPER -> "Dynamic Wallpaper"
+        AccentColorSource.CUSTOM -> "Custom (#%06X)".format(customAccentArgb and 0xFFFFFFL)
+        AccentColorSource.PRESET -> accentPreset.displayName
+    }
+}
 
 data class VideoItem(
     val id: String,

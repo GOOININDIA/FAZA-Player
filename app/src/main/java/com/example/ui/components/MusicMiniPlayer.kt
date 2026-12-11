@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.R
 import com.example.music.MusicPlaybackState
 import com.example.music.MusicRepeatMode
@@ -91,6 +93,11 @@ fun MusicArtworkThumb(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val imageLoader = remember(context) { FazaImageLoader.get(context) }
+    val targetPx = remember(density, size) {
+        with(density) { size.roundToPx().coerceIn(64, 512) }
+    }
     val shape = RoundedCornerShape(cornerRadius)
     val placeholderBrush = Brush.linearGradient(
         colors = listOf(
@@ -107,24 +114,24 @@ fun MusicArtworkThumb(
             .background(placeholderBrush),
         contentAlignment = Alignment.Center
     ) {
+        MusicArtworkFallbackIcon(size = size)
+
         if (!artworkUriString.isNullOrBlank()) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(context)
+            val request = remember(context, artworkUriString, targetPx) {
+                ImageRequest.Builder(context)
                     .data(artworkUriString)
-                    .crossfade(true)
-                    .build(),
+                    .size(targetPx)
+                    .precision(Precision.INEXACT)
+                    .crossfade(120)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                imageLoader = imageLoader,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                error = {
-                    MusicArtworkFallbackIcon(size = size)
-                },
-                loading = {
-                    MusicArtworkFallbackIcon(size = size)
-                }
+                modifier = Modifier.fillMaxSize()
             )
-        } else {
-            MusicArtworkFallbackIcon(size = size)
         }
 
         if (isPlayingIndicator) {

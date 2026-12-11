@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.calendar.CalendarFilterType
+import com.example.data.model.AccentColorSource
 import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.BreakSettings
@@ -45,6 +46,8 @@ class SettingsDataStore(private val context: Context) {
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_PRESET = stringPreferencesKey("accent_preset")
+        val ACCENT_COLOR_SOURCE = stringPreferencesKey("accent_color_source")
+        val CUSTOM_ACCENT_ARGB = longPreferencesKey("custom_accent_argb")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR_PATH = stringPreferencesKey("profile_avatar_path")
         val SAVED_FOLDER_URIS = stringSetPreferencesKey("saved_folder_uris")
@@ -186,6 +189,10 @@ class SettingsDataStore(private val context: Context) {
                 ?: ThemeMode.DARK,
             accentPreset = prefs[Keys.ACCENT_PRESET]?.let { runCatching { AccentPreset.valueOf(it) }.getOrNull() }
                 ?: AccentPreset.FAZA_CRIMSON,
+            accentColorSource = prefs[Keys.ACCENT_COLOR_SOURCE]
+                ?.let { runCatching { AccentColorSource.valueOf(it) }.getOrNull() }
+                ?: AccentColorSource.PRESET,
+            customAccentArgb = prefs[Keys.CUSTOM_ACCENT_ARGB] ?: 0xFFE11D48L,
             profile = UserProfile(
                 displayName = prefs[Keys.PROFILE_NAME] ?: "FAZA User",
                 avatarPath = prefs[Keys.PROFILE_AVATAR_PATH]
@@ -322,7 +329,27 @@ class SettingsDataStore(private val context: Context) {
     }
 
     suspend fun setAccentPreset(preset: AccentPreset) {
-        context.fazaDataStore.edit { it[Keys.ACCENT_PRESET] = preset.name }
+        context.fazaDataStore.edit {
+            it[Keys.ACCENT_PRESET] = preset.name
+            it[Keys.ACCENT_COLOR_SOURCE] = AccentColorSource.PRESET.name
+        }
+    }
+
+    suspend fun setDynamicWallpaperAccent(enabled: Boolean) {
+        context.fazaDataStore.edit {
+            it[Keys.ACCENT_COLOR_SOURCE] = if (enabled) {
+                AccentColorSource.DYNAMIC_WALLPAPER.name
+            } else {
+                AccentColorSource.PRESET.name
+            }
+        }
+    }
+
+    suspend fun setCustomAccentColor(argb: Long) {
+        context.fazaDataStore.edit {
+            it[Keys.CUSTOM_ACCENT_ARGB] = argb
+            it[Keys.ACCENT_COLOR_SOURCE] = AccentColorSource.CUSTOM.name
+        }
     }
 
     suspend fun setProfileName(name: String) {
