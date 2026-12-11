@@ -1,13 +1,26 @@
-# Ignore compiled Android debug/release APK & AAB binaries in repository root & build folders
+# Ignore compiled Android debug/release APK & AAB binaries anywhere in the repository
 *.apk
+**/*.apk
 *.aab
+**/*.aab
+app-debug.apk
+**/app-debug.apk
+*-debug.apk
+**/*-debug.apk
 *.ap_
 *.dex
+output-metadata.json
 
 # Build outputs & Gradle/Kotlin caches
-build/
-app/build/
+.build-outputs
 .build-outputs/
+.build-outputs/**
+**/.build-outputs/**
+build/
+**/build/
+app/build/
+app/build/**
+**/outputs/
 .gradle/
 .kotlin/
 
