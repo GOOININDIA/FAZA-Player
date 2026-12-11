@@ -1,0 +1,6 @@
+{
+  "name": "FAZA Player",
+  "description": "Premium Android video player with customizable playback overlays, automatic break timer, device folder browsing, and FAZA AI online search.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

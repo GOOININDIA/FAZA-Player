@@ -1,0 +1,410 @@
+package com.example.data.repository
+
+import com.example.BuildConfig
+import com.example.data.model.GitHubReleaseEntry
+import com.example.data.model.ReleaseHighlight
+import com.example.data.model.UpdateInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+class UpdateRepository {
+
+    companion object {
+        const val GITHUB_OWNER = "GOOININDIA"
+        const val GITHUB_REPO = "FAZA-Player"
+        const val GITHUB_REPO_SLUG = "$GITHUB_OWNER/$GITHUB_REPO"
+        const val OFFICIAL_GITHUB_REPO = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
+        const val OFFICIAL_GITHUB_RELEASES = "$OFFICIAL_GITHUB_REPO/releases"
+
+        private const val RELEASES_LIST_API =
+            "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases?per_page=10"
+        private const val LATEST_RELEASE_API =
+            "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
+        private const val REPO_CONTENTS_API =
+            "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
+
+        const val CURRENT_RELEASE_DATE = "December 10, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.0 (BETA) → v1.2 (BETA)"
+
+        val currentVersionHighlights: List<ReleaseHighlight> = listOf(
+            ReleaseHighlight(
+                title = "Compact Floating Continue Playing Button",
+                description = "Added a compact circular FAZA button at the bottom-right of Home to resume your last watched video from its exact saved position or reopen the active player.",
+                category = "Home"
+            ),
+            ReleaseHighlight(
+                title = "Automatic GitHub Updates & Direct Download",
+                description = "Automatically detects new GitHub releases on launch, reconnect, and resume, and downloads verified APK updates directly inside the app with live progress.",
+                category = "Updates"
+            ),
+            ReleaseHighlight(
+                title = "Built-in Privacy & Policy Viewer",
+                description = "Added a Privacy & Policy option in About & Update that opens the official Privacy Policy inside a secure, crash-safe in-app web viewer.",
+                category = "Privacy"
+            ),
+            ReleaseHighlight(
+                title = "Cleaner Home Screen & Version Display",
+                description = "Removed the Recent Playing rail and menu entry for a cleaner Home layout while keeping resume progress intact, and hid internal build numbers from the UI.",
+                category = "UI Polish"
+            ),
+            ReleaseHighlight(
+                title = "Updated Application Guide",
+                description = "Expanded the searchable Application Guide in About & Update with walkthroughs for Continue Playing, automatic updates, Privacy & Policy, and Me stats.",
+                category = "Guide"
+            ),
+            ReleaseHighlight(
+                title = "Video Equalizer & Stability Improvements",
+                description = "Refined the 5-band video audio equalizer (Bass Boost, Vocal, Cinema, Night Mode) and added WebView renderer crash protection for smoother performance.",
+                category = "Stability"
+            )
+        )
+
+        fun formatFileSize(bytes: Long): String {
+            if (bytes <= 0L) return ""
+            val kb = 1024.0
+            val mb = kb * 1024.0
+            return when {
+                bytes >= mb -> String.format(java.util.Locale.US, "%.1f MB", bytes / mb)
+                bytes >= kb -> String.format(java.util.Locale.US, "%.0f KB", bytes / kb)
+                else -> "$bytes B"
+            }
+        }
+
+        fun formatVersionLabel(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            return if (trimmed.startsWith("v", ignoreCase = true)) trimmed else "v$trimmed"
+        }
+
+        fun isTrustedGitHubAssetUrl(url: String): Boolean {
+            val trimmed = url.trim()
+            return trimmed.startsWith("https://github.com/$GITHUB_OWNER/", ignoreCase = true) ||
+                trimmed.startsWith("https://raw.githubusercontent.com/$GITHUB_OWNER/", ignoreCase = true)
+        }
+
+        fun isPreReleaseTag(version: String): Boolean {
+            val lower = version.lowercase(java.util.Locale.US)
+            return lower.contains("beta") ||
+                lower.contains("alpha") ||
+                lower.contains("rc") ||
+                lower.contains("pre") ||
+                lower.contains("preview")
+        }
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun checkForUpdates(): UpdateInfo = withContext(Dispatchers.IO) {
+        val currentName = BuildConfig.VERSION_NAME
+        val currentCode = BuildConfig.VERSION_CODE
+        val checkedAt = System.currentTimeMillis()
+
+        try {
+            // 1. Fetch release history from GitHub Releases API (captures both stable & pre-releases)
+            val releases = fetchGitHubReleases(currentName)
+            val runningPreRelease = isPreReleaseTag(currentName)
+            val eligiblePool = if (runningPreRelease) {
+                releases
+            } else {
+                releases.filter { !it.isPreRelease }.ifEmpty { releases }
+            }
+            val highestFromList = eligiblePool.maxWithOrNull { a, b ->
+                compareSemanticVersions(a.versionName, b.versionName)
+            }
+
+            // If /releases returned empty, also try /releases/latest directly in case of pagination/filter quirks
+            val resolvedLatest = highestFromList ?: fetchSingleLatestRelease(currentName)
+
+            if (resolvedLatest != null) {
+                val allReleases = if (releases.isNotEmpty()) releases else listOf(resolvedLatest)
+                val isNewer = compareSemanticVersions(resolvedLatest.versionName, currentName) > 0
+                val latestLabel = formatVersionLabel(resolvedLatest.versionName)
+                val currentLabel = formatVersionLabel(currentName)
+                return@withContext UpdateInfo(
+                    currentVersionName = currentName,
+                    currentVersionCode = currentCode,
+                    latestVersionName = resolvedLatest.versionName,
+                    releaseTitle = resolvedLatest.title,
+                    releaseDate = resolvedLatest.releaseDate,
+                    releaseNotes = resolvedLatest.releaseNotes,
+                    releaseUrl = resolvedLatest.releaseUrl,
+                    apkAssetName = resolvedLatest.apkAssetName,
+                    apkDownloadUrl = resolvedLatest.apkDownloadUrl,
+                    apkSizeBytes = resolvedLatest.apkSizeBytes,
+                    isUpdateAvailable = isNewer,
+                    isError = false,
+                    statusMessage = if (isNewer) {
+                        "New GitHub release $latestLabel is available!"
+                    } else {
+                        "You are running the latest GitHub release ($currentLabel)."
+                    },
+                    repositoryName = GITHUB_REPO_SLUG,
+                    lastCheckedMillis = checkedAt,
+                    recentReleases = allReleases
+                )
+            }
+
+            // 2. Fallback: check repository root for pushed FAZA-Player-v*.apk files
+            val repoApkEntry = fetchLatestApkFromRepoContents(currentName)
+            if (repoApkEntry != null) {
+                val isNewer = compareSemanticVersions(repoApkEntry.versionName, currentName) > 0
+                val latestLabel = formatVersionLabel(repoApkEntry.versionName)
+                val currentLabel = formatVersionLabel(currentName)
+                return@withContext UpdateInfo(
+                    currentVersionName = currentName,
+                    currentVersionCode = currentCode,
+                    latestVersionName = repoApkEntry.versionName,
+                    releaseTitle = repoApkEntry.title,
+                    releaseDate = repoApkEntry.releaseDate,
+                    releaseNotes = repoApkEntry.releaseNotes,
+                    releaseUrl = repoApkEntry.releaseUrl,
+                    apkAssetName = repoApkEntry.apkAssetName,
+                    apkDownloadUrl = repoApkEntry.apkDownloadUrl,
+                    apkSizeBytes = repoApkEntry.apkSizeBytes,
+                    isUpdateAvailable = isNewer,
+                    isError = false,
+                    statusMessage = if (isNewer) {
+                        "New APK build $latestLabel is available on GitHub!"
+                    } else {
+                        "You are up to date with the latest build on GitHub ($currentLabel)."
+                    },
+                    repositoryName = GITHUB_REPO_SLUG,
+                    lastCheckedMillis = checkedAt,
+                    recentReleases = listOf(repoApkEntry)
+                )
+            }
+
+            // 3. Repository reachable, no published releases yet
+            val currentLabel = formatVersionLabel(currentName)
+            UpdateInfo(
+                currentVersionName = currentName,
+                currentVersionCode = currentCode,
+                latestVersionName = currentName,
+                releaseTitle = "FAZA Player $currentLabel",
+                releaseDate = CURRENT_RELEASE_DATE,
+                releaseNotes = currentVersionHighlights.joinToString("\n") { "• ${it.title}: ${it.description}" },
+                releaseUrl = OFFICIAL_GITHUB_RELEASES,
+                isUpdateAvailable = false,
+                isError = false,
+                statusMessage = "You are up to date with FAZA Player $currentLabel. No newer GitHub release is published yet.",
+                repositoryName = GITHUB_REPO_SLUG,
+                lastCheckedMillis = checkedAt
+            )
+        } catch (e: Exception) {
+            val currentLabel = formatVersionLabel(currentName)
+            UpdateInfo(
+                currentVersionName = currentName,
+                currentVersionCode = currentCode,
+                latestVersionName = currentName,
+                releaseTitle = "FAZA Player $currentLabel",
+                releaseDate = CURRENT_RELEASE_DATE,
+                releaseNotes = currentVersionHighlights.joinToString("\n") { "• ${it.title}: ${it.description}" },
+                releaseUrl = OFFICIAL_GITHUB_RELEASES,
+                isUpdateAvailable = false,
+                isError = true,
+                statusMessage = "Could not reach GitHub right now. Check your internet connection and try again.",
+                repositoryName = GITHUB_REPO_SLUG,
+                lastCheckedMillis = checkedAt
+            )
+        }
+    }
+
+    private fun buildGitHubRequest(url: String, currentName: String): Request {
+        return Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "FAZA-Player-Android/$currentName")
+            .build()
+    }
+
+    private fun fetchGitHubReleases(currentName: String): List<GitHubReleaseEntry> {
+        val request = buildGitHubRequest(RELEASES_LIST_API, currentName)
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) return emptyList()
+            val array = JSONArray(body)
+            val result = mutableListOf<GitHubReleaseEntry>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                if (obj.optBoolean("draft", false)) continue
+                parseReleaseObject(obj, currentName)?.let(result::add)
+            }
+            return result
+        }
+    }
+
+    private fun fetchSingleLatestRelease(currentName: String): GitHubReleaseEntry? {
+        val request = buildGitHubRequest(LATEST_RELEASE_API, currentName)
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) return null
+            return parseReleaseObject(JSONObject(body), currentName)
+        }
+    }
+
+    private fun parseReleaseObject(json: JSONObject, fallbackVersion: String): GitHubReleaseEntry? {
+        val rawTag = json.optString("tag_name", "").trim()
+        val isPreRelease = json.optBoolean("prerelease", false)
+        val cleanedTag = rawTag.removePrefix("v").removePrefix("V").trim()
+        val versionName = when {
+            cleanedTag.isNotBlank() && isPreRelease && !isPreReleaseTag(cleanedTag) -> "$cleanedTag (BETA)"
+            cleanedTag.isNotBlank() -> cleanedTag
+            else -> fallbackVersion
+        }
+        val title = json.optString("name", "").trim().ifBlank { "FAZA Player ${formatVersionLabel(versionName)}" }
+        val htmlUrl = sanitizeGitHubUrl(json.optString("html_url", ""), OFFICIAL_GITHUB_RELEASES)
+        val published = json.optString("published_at", "").take(10).ifBlank { CURRENT_RELEASE_DATE }
+        val notes = json.optString("body", "").trim().ifBlank {
+            "Performance improvements, stability fixes, and refined playback controls."
+        }
+
+        // Locate the best Android APK asset attached to the GitHub Release
+        var apkAssetName: String? = null
+        var apkDownloadUrl: String? = null
+        var apkSizeBytes = 0L
+
+        val assets = json.optJSONArray("assets")
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                val assetName = asset.optString("name", "").trim()
+                val downloadUrl = asset.optString("browser_download_url", "").trim()
+                if (assetName.endsWith(".apk", ignoreCase = true) && isTrustedGitHubDownloadUrl(downloadUrl)) {
+                    apkAssetName = assetName
+                    apkDownloadUrl = downloadUrl
+                    apkSizeBytes = asset.optLong("size", 0L)
+                    // Prefer release-signed or universal FAZA-Player APK if multiple APKs are attached
+                    if (assetName.contains("release", ignoreCase = true) ||
+                        assetName.contains("faza", ignoreCase = true)
+                    ) {
+                        break
+                    }
+                }
+            }
+        }
+
+        return GitHubReleaseEntry(
+            versionName = versionName,
+            title = title,
+            releaseDate = published,
+            releaseNotes = notes,
+            releaseUrl = htmlUrl,
+            apkAssetName = apkAssetName,
+            apkDownloadUrl = apkDownloadUrl,
+            apkSizeBytes = apkSizeBytes,
+            isPreRelease = isPreRelease
+        )
+    }
+
+    private fun fetchLatestApkFromRepoContents(currentName: String): GitHubReleaseEntry? {
+        val request = buildGitHubRequest(REPO_CONTENTS_API, currentName)
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) return null
+            val items = JSONArray(body)
+
+            var bestEntry: GitHubReleaseEntry? = null
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                if (item.optString("type") != "file") continue
+                val name = item.optString("name", "").trim()
+                if (!name.endsWith(".apk", ignoreCase = true)) continue
+
+                val extractedVersion = extractVersionFromApkName(name) ?: continue
+                val htmlUrl = sanitizeGitHubUrl(item.optString("html_url", ""), OFFICIAL_GITHUB_REPO)
+                val rawDownloadUrl = item.optString("download_url", "").trim()
+                val safeDownloadUrl = if (isTrustedGitHubDownloadUrl(rawDownloadUrl)) rawDownloadUrl else htmlUrl
+                val sizeBytes = item.optLong("size", 0L)
+
+                val candidate = GitHubReleaseEntry(
+                    versionName = extractedVersion,
+                    title = "FAZA Player v$extractedVersion (GitHub APK)",
+                    releaseDate = CURRENT_RELEASE_DATE,
+                    releaseNotes = "Official APK build published in the $GITHUB_REPO_SLUG GitHub repository.",
+                    releaseUrl = htmlUrl,
+                    apkAssetName = name,
+                    apkDownloadUrl = safeDownloadUrl,
+                    apkSizeBytes = sizeBytes,
+                    isPreRelease = false
+                )
+
+                if (bestEntry == null ||
+                    compareSemanticVersions(candidate.versionName, bestEntry.versionName) > 0
+                ) {
+                    bestEntry = candidate
+                }
+            }
+            return bestEntry
+        }
+    }
+
+    private fun extractVersionFromApkName(fileName: String): String? {
+        val match = Regex("""v?(\d+(?:\.\d+)+)(?:[-_\s]*(alpha|beta|rc)(?:[-_.\s]*(\d+))?)?""", RegexOption.IGNORE_CASE).find(fileName)
+            ?: return null
+        val numeric = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+        val channel = match.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }?.uppercase(java.util.Locale.US)
+        val channelNum = match.groupValues.getOrNull(3)?.takeIf { it.isNotBlank() }
+        return when {
+            channel != null && channelNum != null -> "$numeric ($channel $channelNum)"
+            channel != null -> "$numeric ($channel)"
+            else -> numeric
+        }
+    }
+
+    private fun normalizeVersionString(raw: String): String {
+        val trimmed = raw.trim().removePrefix("v").removePrefix("V")
+        val match = Regex("""(\d+(?:\.\d+)*)""").find(trimmed)
+        return match?.groupValues?.getOrNull(1) ?: trimmed
+    }
+
+    private fun preReleaseRankAndNumber(raw: String): Pair<Int, Int> {
+        val lower = raw.lowercase(java.util.Locale.US)
+        val match = Regex("""(alpha|pre|preview|beta|rc)(?:[-_.\s]*(\d+))?""").find(lower)
+            ?: return 3 to 0 // Stable release ranks above all pre-releases
+        val rank = when (match.groupValues[1]) {
+            "rc" -> 2
+            "beta" -> 1
+            else -> 0 // alpha / pre / preview
+        }
+        val number = match.groupValues.getOrNull(2)?.toIntOrNull() ?: 1
+        return rank to number
+    }
+
+    private fun sanitizeGitHubUrl(url: String, fallback: String): String {
+        val trimmed = url.trim()
+        return if (trimmed.startsWith("https://github.com/$GITHUB_OWNER/", ignoreCase = true)) {
+            trimmed
+        } else {
+            fallback
+        }
+    }
+
+    private fun isTrustedGitHubDownloadUrl(url: String): Boolean = isTrustedGitHubAssetUrl(url)
+
+    fun compareSemanticVersions(candidate: String, current: String): Int {
+        val cParts = normalizeVersionString(candidate).split(".").map { it.toIntOrNull() ?: 0 }
+        val curParts = normalizeVersionString(current).split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(cParts.size, curParts.size)
+        for (i in 0 until maxLen) {
+            val a = cParts.getOrElse(i) { 0 }
+            val b = curParts.getOrElse(i) { 0 }
+            if (a != b) return a.compareTo(b)
+        }
+        val (candRank, candNum) = preReleaseRankAndNumber(candidate)
+        val (curRank, curNum) = preReleaseRankAndNumber(current)
+        if (candRank != curRank) return candRank.compareTo(curRank)
+        return candNum.compareTo(curNum)
+    }
+}

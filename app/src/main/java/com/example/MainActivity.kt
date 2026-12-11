@@ -1,0 +1,872 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.appcheck.configureAppCheck
+import com.example.data.model.MainTab
+import com.example.music.MusicPlaybackService
+import com.example.music.YouTubeMusicLauncher
+import com.example.ui.components.FloatingBottomNavBar
+import com.example.ui.components.MusicMiniPlayerBar
+import com.example.ui.components.MusicNowPlayingSheet
+import com.example.ui.components.RightSlideBarDrawer
+import com.example.ui.components.SlideBarOptionRow
+import com.example.ui.components.SlideBarSectionHeader
+import com.example.ui.components.openExternalUrl
+import com.example.ui.player.VideoPlayerScreen
+import com.example.ui.screens.AboutUpdateScreen
+import com.example.ui.screens.BookmarksScreen
+import com.example.ui.screens.BuyMeACoffeeScreen
+import com.example.ui.screens.CheckUpdateScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LocalMusicScreen
+import com.example.ui.screens.MeScreen
+import com.example.ui.screens.PlayerUiSettingsScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.ToolsUtilitiesScreen
+import com.example.ui.screens.UpdateAvailablePopupDialog
+import com.example.ui.screens.UtilityTool
+import com.example.ui.screens.WelcomePermissionScreen
+import com.example.ui.screens.WhatsNewDialog
+import com.example.ui.theme.FazaPlayerTheme
+import com.example.util.ApkDownloadState
+import com.example.util.AppUpdateDownloader
+import com.example.viewmodel.FazaViewModel
+import com.example.viewmodel.MusicViewModel
+import com.example.widget.ToolsUtilitiesWidgetProvider
+
+private enum class SettingsSubPage {
+    NONE,
+    LOCAL_MUSIC,
+    BOOKMARKS,
+    TOOLS_UTILITIES,
+    PLAYER_UI,
+    ABOUT,
+    BUY_ME_COFFEE,
+    CHECK_UPDATE
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val fazaViewModel: FazaViewModel by viewModels()
+    private val musicViewModel: MusicViewModel by viewModels()
+    private var openLocalMusicTrigger by mutableStateOf(0)
+    private var openUtilityToolKey by mutableStateOf<String?>(null)
+    private var openUtilityToolTrigger by mutableStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // STEP 1: Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase calls
+        configureAppCheck(this, intent)
+
+        enableEdgeToEdge()
+
+        handleIncomingIntent(intent)
+
+        setContent {
+            FazaPlayerRoot(
+                fazaViewModel = fazaViewModel,
+                musicViewModel = musicViewModel,
+                openLocalMusicTrigger = openLocalMusicTrigger,
+                openUtilityToolKey = openUtilityToolKey,
+                openUtilityToolTrigger = openUtilityToolTrigger
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        fazaViewModel.checkForUpdatesIfStale()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        when (intent?.action) {
+            Intent.ACTION_VIEW -> {
+                intent.data?.let { uri ->
+                    fazaViewModel.playExternalVideoUri(uri)
+                }
+            }
+            MusicPlaybackService.ACTION_OPEN_LOCAL_MUSIC -> {
+                openLocalMusicTrigger++
+            }
+            ToolsUtilitiesWidgetProvider.ACTION_OPEN_UTILITY_TOOL -> {
+                openUtilityToolKey = intent.getStringExtra(ToolsUtilitiesWidgetProvider.EXTRA_UTILITY_TOOL)
+                    ?: ToolsUtilitiesWidgetProvider.TOOL_CALENDAR
+                openUtilityToolTrigger++
+            }
+        }
+    }
+}
+
+@Composable
+private fun FazaPlayerRoot(
+    fazaViewModel: FazaViewModel,
+    musicViewModel: MusicViewModel,
+    openLocalMusicTrigger: Int,
+    openUtilityToolKey: String?,
+    openUtilityToolTrigger: Int
+) {
+    val context = LocalContext.current
+    val settings by fazaViewModel.settings.collectAsStateWithLifecycle()
+    val folders by fazaViewModel.folders.collectAsStateWithLifecycle()
+    val recentVideos by fazaViewModel.recentVideos.collectAsStateWithLifecycle()
+    val allBookmarks by fazaViewModel.allBookmarks.collectAsStateWithLifecycle()
+    val watchedCount by fazaViewModel.watchedCount.collectAsStateWithLifecycle()
+    val totalWatchedMs by fazaViewModel.totalWatchedMs.collectAsStateWithLifecycle()
+    val isScanning by fazaViewModel.isScanning.collectAsStateWithLifecycle()
+    val hasVideoPermission by fazaViewModel.hasVideoPermission.collectAsStateWithLifecycle()
+    val activeSession by fazaViewModel.activeSession.collectAsStateWithLifecycle()
+    val isOnline by fazaViewModel.isOnline.collectAsStateWithLifecycle()
+    val updateInfo by fazaViewModel.updateInfo.collectAsStateWithLifecycle()
+    val isCheckingUpdate by fazaViewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val showUpdatePopup by fazaViewModel.showUpdatePopup.collectAsStateWithLifecycle()
+    val apkDownloadState by fazaViewModel.apkDownloadState.collectAsStateWithLifecycle()
+    val showWhatsNewDialog by fazaViewModel.showWhatsNewDialog.collectAsStateWithLifecycle()
+
+    val musicSongs by musicViewModel.songs.collectAsStateWithLifecycle()
+    val musicAlbums by musicViewModel.albums.collectAsStateWithLifecycle()
+    val musicFolders by musicViewModel.folders.collectAsStateWithLifecycle()
+    val musicTotalCount by musicViewModel.totalSongCount.collectAsStateWithLifecycle()
+    val musicRecentSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
+    val musicPlaylists by musicViewModel.playlists.collectAsStateWithLifecycle()
+    val musicIsScanning by musicViewModel.isScanning.collectAsStateWithLifecycle()
+    val musicHasPermission by musicViewModel.hasAudioPermission.collectAsStateWithLifecycle()
+    val musicSearchQuery by musicViewModel.searchQuery.collectAsStateWithLifecycle()
+    val musicSortOption by musicViewModel.sortOption.collectAsStateWithLifecycle()
+    val musicSettings by musicViewModel.musicSettings.collectAsStateWithLifecycle()
+    val musicSleepTimerRemainingSec by musicViewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
+    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
+
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var activeSubPage by rememberSaveable { mutableStateOf(SettingsSubPage.NONE) }
+    var checkUpdateReturnPage by rememberSaveable { mutableStateOf(SettingsSubPage.ABOUT) }
+    var activeUtilityToolName by rememberSaveable { mutableStateOf<String?>(null) }
+    var playerUiInitialTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showMusicNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
+    var isVideoMiniPlayer by rememberSaveable { mutableStateOf(false) }
+    var showHomeSlideBar by rememberSaveable { mutableStateOf(false) }
+    var homeOpenMusicSheetTrigger by remember { mutableIntStateOf(0) }
+
+    val homeAddFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) fazaViewModel.addSafFolder(uri)
+    }
+
+    val homePickVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            isVideoMiniPlayer = false
+            fazaViewModel.playExternalVideoUri(uri)
+        }
+    }
+
+    LaunchedEffect(activeSession) {
+        isVideoMiniPlayer = false
+    }
+
+    LaunchedEffect(openLocalMusicTrigger) {
+        if (openLocalMusicTrigger > 0) {
+            activeSubPage = SettingsSubPage.LOCAL_MUSIC
+        }
+    }
+
+    LaunchedEffect(openUtilityToolTrigger) {
+        if (openUtilityToolTrigger > 0) {
+            showHomeSlideBar = false
+            activeUtilityToolName = (UtilityTool.fromWidgetKey(openUtilityToolKey) ?: UtilityTool.CALENDAR).name
+            activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+        }
+    }
+
+    LaunchedEffect(apkDownloadState) {
+        when (val state = apkDownloadState) {
+            is ApkDownloadState.Completed -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.github_update_complete_toast),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            is ApkDownloadState.Failed -> {
+                Toast.makeText(
+                    context,
+                    state.errorMessage,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            else -> Unit
+        }
+    }
+
+    FazaPlayerTheme(
+        themeMode = settings.themeMode,
+        accentPreset = settings.accentPreset
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    // First-time Welcome & Permission Flow
+                    !settings.onboardingCompleted -> {
+                    WelcomePermissionScreen(
+                        hasVideoPermission = hasVideoPermission,
+                        onPermissionResult = fazaViewModel::refreshPermissionAndScan,
+                        onAddSafFolder = fazaViewModel::addSafFolder,
+                        onFinishOnboarding = fazaViewModel::completeOnboarding
+                    )
+                }
+
+                // Settings, Local Music & About Sub-Screens
+                activeSubPage != SettingsSubPage.NONE -> {
+                    when (activeSubPage) {
+                        SettingsSubPage.LOCAL_MUSIC -> LocalMusicScreen(
+                            songs = musicSongs,
+                            albums = musicAlbums,
+                            folders = musicFolders,
+                            totalSongCount = musicTotalCount,
+                            recentSongs = musicRecentSongs,
+                            playlists = musicPlaylists,
+                            isScanning = musicIsScanning,
+                            hasAudioPermission = musicHasPermission,
+                            searchQuery = musicSearchQuery,
+                            sortOption = musicSortOption,
+                            musicSettings = musicSettings,
+                            sleepTimerRemainingSeconds = musicSleepTimerRemainingSec,
+                            playbackState = musicPlaybackState,
+                            onRefreshScan = { musicViewModel.refreshPermissionAndScan(force = true) },
+                            onPickAudioFile = musicViewModel::addPickedAudioFile,
+                            onSearchQueryChange = musicViewModel::updateSearchQuery,
+                            onSelectSortOption = musicViewModel::setSortOption,
+                            onUpdateMusicSettings = musicViewModel::updateMusicSettings,
+                            onSetSleepTimerMinutes = musicViewModel::setSleepTimerMinutes,
+                            onResetMusicSettings = musicViewModel::resetMusicSettings,
+                            onPlayQueue = musicViewModel::playQueue,
+                            onPlayNext = musicViewModel::playNextInQueue,
+                            onTogglePlayPause = musicViewModel::togglePlayPause,
+                            onSkipNext = musicViewModel::skipNext,
+                            onCloseMiniPlayer = musicViewModel::stopAndClearMiniPlayer,
+                            onExpandNowPlaying = { showMusicNowPlayingSheet = true },
+                            onClearRecentSongs = musicViewModel::clearRecentSongs,
+                            onCreatePlaylist = musicViewModel::createPlaylist,
+                            onDeletePlaylist = musicViewModel::deletePlaylist,
+                            onAddSongToPlaylist = musicViewModel::addSongToPlaylist,
+                            onRemoveSongFromPlaylist = musicViewModel::removeSongFromPlaylist,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.BOOKMARKS -> BookmarksScreen(
+                            bookmarks = allBookmarks,
+                            onPlayBookmark = { bookmark ->
+                                isVideoMiniPlayer = false
+                                activeSubPage = SettingsSubPage.NONE
+                                fazaViewModel.playBookmark(bookmark)
+                            },
+                            onRenameBookmark = fazaViewModel::renameVideoBookmark,
+                            onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.TOOLS_UTILITIES -> ToolsUtilitiesScreen(
+                            initialTool = activeUtilityToolName?.let { name ->
+                                UtilityTool.entries.firstOrNull { it.name == name }
+                            },
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = {
+                                activeUtilityToolName = null
+                                activeSubPage = SettingsSubPage.NONE
+                            }
+                        )
+
+                        SettingsSubPage.PLAYER_UI -> PlayerUiSettingsScreen(
+                            playerUi = settings.playerUi,
+                            breakSettings = settings.breakSettings,
+                            initialTabIndex = playerUiInitialTabIndex,
+                            onUpdatePlayerUi = fazaViewModel::updatePlayerUi,
+                            onUpdateBreakSettings = fazaViewModel::updateBreakSettings,
+                            onSelectChannelIconPng = fazaViewModel::saveChannelIconPng,
+                            onResetChannelIcon = fazaViewModel::resetChannelIcon,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.ABOUT -> AboutUpdateScreen(
+                            onOpenBuyMeCoffee = { activeSubPage = SettingsSubPage.BUY_ME_COFFEE },
+                            onOpenCheckUpdate = {
+                                checkUpdateReturnPage = SettingsSubPage.ABOUT
+                                activeSubPage = SettingsSubPage.CHECK_UPDATE
+                            },
+                            onOpenWhatsNew = fazaViewModel::openWhatsNewManually,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.BUY_ME_COFFEE -> BuyMeACoffeeScreen(
+                            onBack = { activeSubPage = SettingsSubPage.ABOUT }
+                        )
+
+                        SettingsSubPage.CHECK_UPDATE -> CheckUpdateScreen(
+                            updateInfo = updateInfo,
+                            isChecking = isCheckingUpdate,
+                            apkDownloadState = apkDownloadState,
+                            onCheckUpdates = { fazaViewModel.checkForUpdates(showPopupIfAvailable = false) },
+                            onStartDirectDownload = { url, fileName, version ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.github_update_started_toast),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                fazaViewModel.startDirectApkDownload(url, fileName, version)
+                            },
+                            onCancelDirectDownload = fazaViewModel::cancelApkDownload,
+                            onOpenDownloads = {
+                                if (!AppUpdateDownloader.openDownloadsFolder(context)) {
+                                    openExternalUrl(
+                                        context,
+                                        updateInfo?.releaseUrl ?: com.example.data.repository.UpdateRepository.OFFICIAL_GITHUB_RELEASES
+                                    )
+                                }
+                            },
+                            onBack = { activeSubPage = checkUpdateReturnPage }
+                        )
+
+                        SettingsSubPage.NONE -> Unit
+                    }
+                }
+
+                // Main 4-Tab Experience with Swipeable HorizontalPager & Sliding Floating Bottom Navigation Bar
+                else -> {
+                    val tabs = MainTab.entries
+                    val pagerState = rememberPagerState(
+                        initialPage = selectedTab.ordinal,
+                        pageCount = { tabs.size }
+                    )
+                    val coroutineScope = rememberCoroutineScope()
+
+                    LaunchedEffect(pagerState.settledPage) {
+                        val pageTab = tabs[pagerState.settledPage]
+                        if (selectedTab != pageTab) {
+                            selectedTab = pageTab
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        val bottomPadding = PaddingValues(
+                            bottom = if (musicPlaybackState.hasActiveTrack) 174.dp else 98.dp
+                        )
+                        HorizontalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 1,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (tabs[page]) {
+                                MainTab.HOME -> HomeScreen(
+                                    folders = folders,
+                                    isScanning = isScanning,
+                                    hasVideoPermission = hasVideoPermission,
+                                    onRefreshScan = fazaViewModel::refreshPermissionAndScan,
+                                    onAddSafFolder = fazaViewModel::addSafFolder,
+                                    onRemoveSafFolder = fazaViewModel::removeSafFolder,
+                                    onPlayFolderVideo = { folder, index ->
+                                        isVideoMiniPlayer = false
+                                        fazaViewModel.playVideoFromFolder(folder, index)
+                                    },
+                                    onPickSingleVideo = { uri ->
+                                        isVideoMiniPlayer = false
+                                        fazaViewModel.playExternalVideoUri(uri)
+                                    },
+                                    onOpenOnlineMusic = { YouTubeMusicLauncher.openYouTubeMusic(context) },
+                                    onOpenLocalMusic = {
+                                        musicViewModel.refreshPermissionAndScan(force = false)
+                                        activeSubPage = SettingsSubPage.LOCAL_MUSIC
+                                    },
+                                    localMusicSongCount = musicTotalCount,
+                                    isMusicPlaying = musicPlaybackState.isPlaying,
+                                    openMusicSheetTrigger = homeOpenMusicSheetTrigger,
+                                    onConsumeMusicSheetTrigger = { homeOpenMusicSheetTrigger = 0 },
+                                    onOpenSlideBar = { showHomeSlideBar = true },
+                                    hasActiveVideoSession = activeSession != null,
+                                    onContinuePlaying = {
+                                        when {
+                                            activeSession != null -> {
+                                                isVideoMiniPlayer = false
+                                            }
+                                            recentVideos.isNotEmpty() -> {
+                                                isVideoMiniPlayer = false
+                                                fazaViewModel.playRecentVideo(recentVideos.first())
+                                            }
+                                            else -> {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.home_no_recent_video),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    },
+                                    bottomContentPadding = bottomPadding
+                                )
+
+                                MainTab.ME -> MeScreen(
+                                    profile = settings.profile,
+                                    watchedCount = watchedCount,
+                                    folderCount = folders.size,
+                                    totalWatchedMs = totalWatchedMs,
+                                    onSaveProfileName = fazaViewModel::setProfileName,
+                                    onSelectProfilePhoto = fazaViewModel::saveProfilePhoto,
+                                    onRemoveProfilePhoto = fazaViewModel::removeProfilePhoto,
+                                    onOpenSlideBar = { showHomeSlideBar = true },
+                                    bottomContentPadding = bottomPadding
+                                )
+
+                                MainTab.SETTING -> SettingsScreen(
+                                    settings = settings,
+                                    onSetThemeMode = fazaViewModel::setThemeMode,
+                                    onSetAccentPreset = fazaViewModel::setAccentPreset,
+                                    onUpdateHwSettings = fazaViewModel::updateHwSettings,
+                                    onOpenPlayerUiSettings = {
+                                        playerUiInitialTabIndex = 0
+                                        activeSubPage = SettingsSubPage.PLAYER_UI
+                                    },
+                                    onOpenAbout = { activeSubPage = SettingsSubPage.ABOUT },
+                                    bottomContentPadding = bottomPadding
+                                )
+                            }
+                        }
+
+                        // Persistent Mini-Player docked smoothly above FloatingBottomNavBar across all tabs
+                        MusicMiniPlayerBar(
+                            playbackState = musicPlaybackState,
+                            onExpand = { showMusicNowPlayingSheet = true },
+                            onTogglePlayPause = musicViewModel::togglePlayPause,
+                            onSkipNext = musicViewModel::skipNext,
+                            onClose = musicViewModel::stopAndClearMiniPlayer,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 86.dp)
+                        )
+
+                        FloatingBottomNavBar(
+                            selectedTab = tabs[pagerState.targetPage],
+                            selectionProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+                            onSelectTab = { tab ->
+                                selectedTab = tab
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(tab.ordinal)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+
+                        // Clean Top-Right Slide Bar Drawer (More Options)
+                        RightSlideBarDrawer(
+                            visible = showHomeSlideBar,
+                            title = stringResource(R.string.slide_bar_home_title),
+                            subtitle = stringResource(R.string.slide_bar_home_subtitle),
+                            onDismiss = { showHomeSlideBar = false },
+                            drawerTestTag = "home_slide_bar_drawer"
+                        ) {
+                            SlideBarSectionHeader(title = stringResource(R.string.slide_bar_section_library))
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_music_title),
+                                subtitle = stringResource(R.string.slide_bar_music_subtitle),
+                                icon = if (musicPlaybackState.isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.LibraryMusic,
+                                badgeText = when {
+                                    musicPlaybackState.isPlaying -> "Playing"
+                                    musicTotalCount > 0 -> "$musicTotalCount"
+                                    else -> null
+                                },
+                                highlighted = musicPlaybackState.isPlaying,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    homeOpenMusicSheetTrigger++
+                                    if (pagerState.currentPage != MainTab.HOME.ordinal) {
+                                        selectedTab = MainTab.HOME
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(MainTab.HOME.ordinal)
+                                        }
+                                    }
+                                },
+                                testTag = "home_slide_option_music"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_bookmarks_title),
+                                subtitle = stringResource(R.string.slide_bar_bookmarks_subtitle),
+                                icon = Icons.Rounded.Bookmarks,
+                                badgeText = if (allBookmarks.isNotEmpty()) "${allBookmarks.size}" else null,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeSubPage = SettingsSubPage.BOOKMARKS
+                                },
+                                testTag = "home_slide_option_bookmarks"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_add_folder_title),
+                                subtitle = stringResource(R.string.slide_bar_add_folder_subtitle),
+                                icon = Icons.Rounded.CreateNewFolder,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    runCatching { homeAddFolderLauncher.launch(null) }
+                                },
+                                testTag = "home_slide_option_add_folder"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_open_video_title),
+                                subtitle = stringResource(R.string.slide_bar_open_video_subtitle),
+                                icon = Icons.Rounded.VideoFile,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    runCatching { homePickVideoLauncher.launch(arrayOf("video/*")) }
+                                },
+                                testTag = "home_slide_option_open_video"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_rescan_videos_title),
+                                subtitle = stringResource(R.string.slide_bar_rescan_videos_subtitle),
+                                icon = Icons.Rounded.Refresh,
+                                isLoading = isScanning,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    fazaViewModel.refreshPermissionAndScan()
+                                },
+                                testTag = "home_slide_option_rescan"
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                SlideBarSectionHeader(
+                                    title = stringResource(R.string.slide_bar_tools_title),
+                                    modifier = Modifier.padding(0.dp)
+                                )
+                                Surface(
+                                    onClick = {
+                                        val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
+                                        if (!pinned) {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.widget_pin_unsupported),
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                    modifier = Modifier.testTag("home_slide_add_tools_widget_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Widgets,
+                                            contentDescription = stringResource(R.string.widget_tools_label),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.widget_add_button),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.profile_calendar_title),
+                                subtitle = stringResource(R.string.profile_calendar_subtitle),
+                                icon = Icons.Rounded.CalendarMonth,
+                                badgeText = settings.profileCalendarFilter.shortLabel,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeUtilityToolName = UtilityTool.CALENDAR.name
+                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                },
+                                testTag = "home_slide_option_tool_calendar"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.profile_normal_calculator_title),
+                                subtitle = stringResource(R.string.profile_normal_calculator_subtitle),
+                                icon = Icons.Rounded.Calculate,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeUtilityToolName = UtilityTool.NORMAL_CALCULATOR.name
+                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                },
+                                testTag = "home_slide_option_tool_calculator"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.profile_emi_calculator_title),
+                                subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
+                                icon = Icons.Rounded.AccountBalance,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeUtilityToolName = UtilityTool.EMI_CALCULATOR.name
+                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                },
+                                testTag = "home_slide_option_tool_emi"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.profile_gst_calculator_title),
+                                subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
+                                icon = Icons.Rounded.ReceiptLong,
+                                badgeText = "Excl / Incl",
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeUtilityToolName = UtilityTool.GST_CALCULATOR.name
+                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                },
+                                testTag = "home_slide_option_tool_gst"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.profile_age_calculator_title),
+                                subtitle = stringResource(R.string.profile_age_calculator_subtitle),
+                                icon = Icons.Rounded.Cake,
+                                badgeText = "Y / M / D",
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeUtilityToolName = UtilityTool.AGE_CALCULATOR.name
+                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                },
+                                testTag = "home_slide_option_tool_age"
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            )
+
+                            SlideBarSectionHeader(title = stringResource(R.string.slide_bar_section_quick_access))
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_auto_break_title),
+                                subtitle = stringResource(R.string.slide_bar_auto_break_subtitle),
+                                icon = Icons.Rounded.Timer,
+                                badgeText = if (settings.breakSettings.enabled) {
+                                    "Every ${settings.breakSettings.recurringIntervalMinutes}m"
+                                } else {
+                                    "Off"
+                                },
+                                highlighted = settings.breakSettings.enabled,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    playerUiInitialTabIndex = 5
+                                    activeSubPage = SettingsSubPage.PLAYER_UI
+                                },
+                                testTag = "home_slide_option_auto_break"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_player_ui_title),
+                                subtitle = stringResource(R.string.slide_bar_player_ui_subtitle),
+                                icon = Icons.Rounded.Tune,
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    playerUiInitialTabIndex = 0
+                                    activeSubPage = SettingsSubPage.PLAYER_UI
+                                },
+                                testTag = "home_slide_option_player_ui"
+                            )
+
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_about_title),
+                                subtitle = stringResource(R.string.slide_bar_about_subtitle),
+                                icon = Icons.Rounded.Info,
+                                badgeText = if (BuildConfig.VERSION_NAME.startsWith("v", ignoreCase = true)) {
+                                    BuildConfig.VERSION_NAME
+                                } else {
+                                    "v${BuildConfig.VERSION_NAME}"
+                                },
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeSubPage = SettingsSubPage.ABOUT
+                                },
+                                testTag = "home_slide_option_about"
+                            )
+                        }
+                    }
+                }
+            }
+
+                // Active Media3 Video Player (Fullscreen OR Draggable Floating Corner Mini-Player)
+                if (activeSession != null) {
+                    VideoPlayerScreen(
+                        session = activeSession!!,
+                        playerUi = settings.playerUi,
+                        breakSettings = settings.breakSettings,
+                        hwSettings = settings.hwSettings,
+                        isMiniPlayer = isVideoMiniPlayer,
+                        onSetMiniPlayer = { isVideoMiniPlayer = it },
+                        gestureTutorialCompleted = settings.gestureTutorialCompleted,
+                        onCompleteGestureTutorial = fazaViewModel::completeGestureTutorial,
+                        videoBookmarks = allBookmarks,
+                        onAddBookmark = fazaViewModel::addVideoBookmark,
+                        onRenameBookmark = fazaViewModel::renameVideoBookmark,
+                        onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
+                        videoEqualizer = settings.videoEqualizer,
+                        onUpdateVideoEqualizer = fazaViewModel::updateVideoEqualizer,
+                        onRecordProgress = fazaViewModel::recordPlaybackProgress,
+                        onSelectSubtitleStyle = fazaViewModel::setSubtitleStyle,
+                        onClose = {
+                            isVideoMiniPlayer = false
+                            fazaViewModel.closePlayer()
+                        }
+                    )
+                }
+            }
+
+            // Automatic Update Available Notification Popup
+            if (showUpdatePopup && updateInfo != null && updateInfo!!.isUpdateAvailable) {
+                val availableUpdate = updateInfo!!
+                UpdateAvailablePopupDialog(
+                    updateInfo = availableUpdate,
+                    apkDownloadState = apkDownloadState,
+                    onDownloadNow = {
+                        val directUrl = availableUpdate.apkDownloadUrl
+                        if (directUrl != null) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.github_update_started_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            fazaViewModel.startDirectApkDownload(
+                                downloadUrl = directUrl,
+                                fileName = availableUpdate.apkAssetName,
+                                versionName = availableUpdate.latestVersionName
+                            )
+                        } else {
+                            fazaViewModel.dismissUpdatePopup()
+                            openExternalUrl(context, availableUpdate.releaseUrl)
+                        }
+                    },
+                    onCancelDownload = fazaViewModel::cancelApkDownload,
+                    onOpenDownloads = {
+                        if (!AppUpdateDownloader.openDownloadsFolder(context)) {
+                            openExternalUrl(context, availableUpdate.releaseUrl)
+                        }
+                    },
+                    onLater = fazaViewModel::dismissUpdatePopup
+                )
+            }
+
+            // Post-Update What's New Screen / Dialog (shown once per version upgrade)
+            if (showWhatsNewDialog) {
+                WhatsNewDialog(onDismiss = fazaViewModel::dismissWhatsNew)
+            }
+
+            // Expanded Local Music Now Playing Sheet (accessible from Mini-Player across tabs)
+            if (showMusicNowPlayingSheet && musicPlaybackState.hasActiveTrack && (activeSession == null || isVideoMiniPlayer)) {
+                MusicNowPlayingSheet(
+                    playbackState = musicPlaybackState,
+                    onDismiss = { showMusicNowPlayingSheet = false },
+                    onTogglePlayPause = musicViewModel::togglePlayPause,
+                    onSkipPrevious = musicViewModel::skipPrevious,
+                    onSkipNext = musicViewModel::skipNext,
+                    onSeekTo = musicViewModel::seekTo,
+                    onToggleShuffle = musicViewModel::toggleShuffle,
+                    onCycleRepeat = musicViewModel::cycleRepeatMode,
+                    onAddToPlaylist = {
+                        showMusicNowPlayingSheet = false
+                        activeSubPage = SettingsSubPage.LOCAL_MUSIC
+                    }
+                )
+            }
+        }
+    }
+}

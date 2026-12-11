@@ -1,0 +1,503 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.calendar.CalendarFilterType
+import com.example.data.model.AccentPreset
+import com.example.data.model.AppSettings
+import com.example.data.model.BreakSettings
+import com.example.data.model.BreakTriggerMode
+import com.example.data.model.ChannelColorMode
+import com.example.data.model.ChannelFontStyle
+import com.example.data.model.ChannelGradientDirection
+import com.example.data.model.ChannelGradientPreset
+import com.example.data.model.DecoderMode
+import com.example.data.model.HwSettings
+import com.example.data.model.OverlayAnchor
+import com.example.data.model.OverlayElementConfig
+import com.example.data.model.PlayerUiSettings
+import com.example.data.model.ResizeModeOption
+import com.example.data.model.RunningTimeTheme
+import com.example.data.model.SubtitleStylePreset
+import com.example.data.model.ThemeMode
+import com.example.data.model.UserProfile
+import com.example.data.model.VideoEqPreset
+import com.example.data.model.VideoEqualizerSettings
+import com.example.music.MusicEqPreset
+import com.example.music.MusicPlayerSettings
+import com.example.music.MusicSortOption
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.fazaDataStore by preferencesDataStore(name = "faza_player_settings")
+
+class SettingsDataStore(private val context: Context) {
+
+    private object Keys {
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_PRESET = stringPreferencesKey("accent_preset")
+        val PROFILE_NAME = stringPreferencesKey("profile_name")
+        val PROFILE_AVATAR_PATH = stringPreferencesKey("profile_avatar_path")
+        val SAVED_FOLDER_URIS = stringSetPreferencesKey("saved_folder_uris")
+        val LAST_SEEN_WHATS_NEW = intPreferencesKey("last_seen_whats_new_version_code")
+        val PROFILE_CALENDAR_FILTER = stringPreferencesKey("profile_calendar_filter")
+        val GESTURE_TUTORIAL_COMPLETED = booleanPreferencesKey("gesture_tutorial_completed")
+
+        // Player UI general
+        val SHOW_CONTROLS = booleanPreferencesKey("ui_show_controls")
+        val AUTO_HIDE_SEC = intPreferencesKey("ui_auto_hide_sec")
+        val GESTURES_ENABLED = booleanPreferencesKey("ui_gestures_enabled")
+        val DOUBLE_TAP_SEEK = booleanPreferencesKey("ui_double_tap_seek")
+        val RESIZE_MODE = stringPreferencesKey("ui_resize_mode")
+
+        // Now Playing Overlay
+        val NP_ENABLED = booleanPreferencesKey("np_enabled")
+        val NP_ANCHOR = stringPreferencesKey("np_anchor")
+        val NP_X = floatPreferencesKey("np_x")
+        val NP_Y = floatPreferencesKey("np_y")
+        val NP_ROT = floatPreferencesKey("np_rot")
+        val NP_SIZE = floatPreferencesKey("np_size")
+        val NP_OPACITY = floatPreferencesKey("np_opacity")
+
+        // Channel Overlay (Icon + Optional Name)
+        val ICON_ENABLED = booleanPreferencesKey("icon_enabled")
+        val ICON_ANCHOR = stringPreferencesKey("icon_anchor")
+        val ICON_X = floatPreferencesKey("icon_x")
+        val ICON_Y = floatPreferencesKey("icon_y")
+        val ICON_ROT = floatPreferencesKey("icon_rot")
+        val ICON_SIZE = floatPreferencesKey("icon_size")
+        val ICON_OPACITY = floatPreferencesKey("icon_opacity")
+        val CHANNEL_SHOW_NAME = booleanPreferencesKey("channel_show_name")
+        val CHANNEL_CUSTOM_NAME = stringPreferencesKey("channel_custom_name")
+        val CHANNEL_CUSTOM_ICON_PATH = stringPreferencesKey("channel_custom_icon_path")
+        val CHANNEL_COLOR_MODE = stringPreferencesKey("channel_color_mode")
+        val CHANNEL_SOLID_COLOR = longPreferencesKey("channel_solid_color")
+        val CHANNEL_GRADIENT_PRESET = stringPreferencesKey("channel_gradient_preset")
+        val CHANNEL_GRADIENT_START = longPreferencesKey("channel_gradient_start")
+        val CHANNEL_GRADIENT_END = longPreferencesKey("channel_gradient_end")
+        val CHANNEL_GRADIENT_DIR = stringPreferencesKey("channel_gradient_dir")
+        val CHANNEL_FONT_STYLE = stringPreferencesKey("channel_font_style")
+
+        // Running Time Overlay
+        val TIME_ENABLED = booleanPreferencesKey("time_enabled")
+        val TIME_ANCHOR = stringPreferencesKey("time_anchor")
+        val TIME_X = floatPreferencesKey("time_x")
+        val TIME_Y = floatPreferencesKey("time_y")
+        val TIME_ROT = floatPreferencesKey("time_rot")
+        val TIME_SIZE = floatPreferencesKey("time_size")
+        val TIME_OPACITY = floatPreferencesKey("time_opacity")
+        val TIME_THEME = stringPreferencesKey("time_theme")
+        val SUBTITLE_STYLE = stringPreferencesKey("subtitle_style")
+
+        // Next Video Overlay
+        val NEXT_ENABLED = booleanPreferencesKey("next_enabled")
+        val NEXT_ANCHOR = stringPreferencesKey("next_anchor")
+        val NEXT_X = floatPreferencesKey("next_x")
+        val NEXT_Y = floatPreferencesKey("next_y")
+        val NEXT_ROT = floatPreferencesKey("next_rot")
+        val NEXT_SIZE = floatPreferencesKey("next_size")
+        val NEXT_OPACITY = floatPreferencesKey("next_opacity")
+
+        // Break Settings
+        val BREAK_ENABLED = booleanPreferencesKey("break_enabled")
+        val BREAK_DURATION_SEC = intPreferencesKey("break_duration_sec")
+        val BREAK_TRIGGER_MODE = stringPreferencesKey("break_trigger_mode")
+        val BREAK_RECURRING_INTERVAL_MIN = intPreferencesKey("break_recurring_interval_min")
+        val BREAK_NOTIFICATIONS_ENABLED = booleanPreferencesKey("break_notifications_enabled")
+        val BREAK_AUTO_RESUME = booleanPreferencesKey("break_auto_resume")
+        val BREAK_APPLY_TO_MUSIC = booleanPreferencesKey("break_apply_to_music")
+        val BREAK_USE_CUSTOM_TS = booleanPreferencesKey("break_use_custom_ts")
+        val BREAK_POS_PERCENT = intPreferencesKey("break_pos_percent")
+        val BREAK_CUSTOM_TS_SEC = intPreferencesKey("break_custom_ts_sec")
+
+        // HW Settings
+        val DECODER_MODE = stringPreferencesKey("hw_decoder_mode")
+        val HW_ACCEL = booleanPreferencesKey("hw_accel")
+        val DECODER_FALLBACK = booleanPreferencesKey("hw_decoder_fallback")
+        val TUNNELED_PLAYBACK = booleanPreferencesKey("hw_tunneled")
+        val MATCH_FRAME_RATE = booleanPreferencesKey("hw_match_fps")
+
+        // Video Player Audio Equalizer Settings
+        val VIDEO_EQ_ENABLED = booleanPreferencesKey("video_eq_enabled")
+        val VIDEO_EQ_PRESET = stringPreferencesKey("video_eq_preset")
+        val VIDEO_EQ_BANDS_DB = stringPreferencesKey("video_eq_bands_db")
+        val VIDEO_EQ_BASS_BOOST = intPreferencesKey("video_eq_bass_boost")
+
+        // Local Music Player Settings
+        val MUSIC_CROSSFADE_SEC = intPreferencesKey("music_crossfade_sec")
+        val MUSIC_FADE_PAUSE_PLAY = booleanPreferencesKey("music_fade_pause_play")
+        val MUSIC_SKIP_SILENCE = booleanPreferencesKey("music_skip_silence")
+        val MUSIC_PLAYBACK_SPEED = floatPreferencesKey("music_playback_speed")
+        val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled")
+        val MUSIC_EQ_PRESET = stringPreferencesKey("music_eq_preset")
+        val MUSIC_EQ_BANDS_DB = stringPreferencesKey("music_eq_bands_db")
+        val MUSIC_BASS_BOOST = intPreferencesKey("music_bass_boost")
+        val MUSIC_PAUSE_ON_NOISY = booleanPreferencesKey("music_pause_on_noisy")
+        val MUSIC_MIN_DURATION_SEC = intPreferencesKey("music_min_duration_sec")
+        val MUSIC_DEFAULT_SORT = stringPreferencesKey("music_default_sort")
+    }
+
+    val musicCrossfadeSecondsFlow: Flow<Int> = context.fazaDataStore.data.map { prefs ->
+        (prefs[Keys.MUSIC_CROSSFADE_SEC] ?: 0).coerceIn(0, 12)
+    }
+
+    val musicSettingsFlow: Flow<MusicPlayerSettings> = context.fazaDataStore.data.map { prefs ->
+        val preset = prefs[Keys.MUSIC_EQ_PRESET]
+            ?.let { runCatching { MusicEqPreset.valueOf(it) }.getOrNull() }
+            ?: MusicEqPreset.FLAT
+        val parsedBands = prefs[Keys.MUSIC_EQ_BANDS_DB]
+            ?.split(",")
+            ?.mapNotNull { it.trim().toFloatOrNull()?.coerceIn(-12f, 12f) }
+            ?.takeIf { it.size == 5 }
+            ?: preset.bandGainsDb
+        val eqEnabled = prefs[Keys.MUSIC_EQ_ENABLED] ?: (preset != MusicEqPreset.FLAT)
+
+        MusicPlayerSettings(
+            crossfadeSeconds = (prefs[Keys.MUSIC_CROSSFADE_SEC] ?: 0).coerceIn(0, 12),
+            fadeOnPausePlay = prefs[Keys.MUSIC_FADE_PAUSE_PLAY] ?: true,
+            skipSilenceEnabled = prefs[Keys.MUSIC_SKIP_SILENCE] ?: false,
+            playbackSpeed = (prefs[Keys.MUSIC_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.5f, 5.0f),
+            equalizerEnabled = eqEnabled,
+            equalizerPreset = preset,
+            customEqBandsDb = parsedBands,
+            bassBoostPercent = (prefs[Keys.MUSIC_BASS_BOOST] ?: 0).coerceIn(0, 100),
+            pauseOnHeadsetDisconnect = prefs[Keys.MUSIC_PAUSE_ON_NOISY] ?: true,
+            minTrackDurationSeconds = (prefs[Keys.MUSIC_MIN_DURATION_SEC] ?: 0).coerceIn(0, 120),
+            defaultSortOption = prefs[Keys.MUSIC_DEFAULT_SORT]
+                ?.let { runCatching { MusicSortOption.valueOf(it) }.getOrNull() }
+                ?: MusicSortOption.NAME
+        )
+    }
+
+    val settingsFlow: Flow<AppSettings> = context.fazaDataStore.data.map { prefs ->
+        val defaultUi = PlayerUiSettings()
+        AppSettings(
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+                ?: ThemeMode.DARK,
+            accentPreset = prefs[Keys.ACCENT_PRESET]?.let { runCatching { AccentPreset.valueOf(it) }.getOrNull() }
+                ?: AccentPreset.FAZA_CRIMSON,
+            profile = UserProfile(
+                displayName = prefs[Keys.PROFILE_NAME] ?: "FAZA User",
+                avatarPath = prefs[Keys.PROFILE_AVATAR_PATH]
+            ),
+            playerUi = PlayerUiSettings(
+                showOnScreenControls = prefs[Keys.SHOW_CONTROLS] ?: defaultUi.showOnScreenControls,
+                autoHideControlsSeconds = prefs[Keys.AUTO_HIDE_SEC] ?: defaultUi.autoHideControlsSeconds,
+                gestureControlsEnabled = prefs[Keys.GESTURES_ENABLED] ?: defaultUi.gestureControlsEnabled,
+                doubleTapSeekEnabled = prefs[Keys.DOUBLE_TAP_SEEK] ?: defaultUi.doubleTapSeekEnabled,
+                resizeMode = prefs[Keys.RESIZE_MODE]?.let { runCatching { ResizeModeOption.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.resizeMode,
+                nowPlaying = readOverlay(
+                    prefs, Keys.NP_ENABLED, Keys.NP_ANCHOR, Keys.NP_X, Keys.NP_Y,
+                    Keys.NP_ROT, Keys.NP_SIZE, Keys.NP_OPACITY, defaultUi.nowPlaying
+                ),
+                appIcon = readOverlay(
+                    prefs, Keys.ICON_ENABLED, Keys.ICON_ANCHOR, Keys.ICON_X, Keys.ICON_Y,
+                    Keys.ICON_ROT, Keys.ICON_SIZE, Keys.ICON_OPACITY, defaultUi.appIcon
+                ),
+                channelShowName = prefs[Keys.CHANNEL_SHOW_NAME] ?: defaultUi.channelShowName,
+                channelCustomName = prefs[Keys.CHANNEL_CUSTOM_NAME] ?: defaultUi.channelCustomName,
+                channelCustomIconPath = prefs[Keys.CHANNEL_CUSTOM_ICON_PATH],
+                channelColorMode = prefs[Keys.CHANNEL_COLOR_MODE]
+                    ?.let { runCatching { ChannelColorMode.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.channelColorMode,
+                channelSolidColorArgb = prefs[Keys.CHANNEL_SOLID_COLOR] ?: defaultUi.channelSolidColorArgb,
+                channelGradientPreset = prefs[Keys.CHANNEL_GRADIENT_PRESET]
+                    ?.let { runCatching { ChannelGradientPreset.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.channelGradientPreset,
+                channelGradientStartArgb = prefs[Keys.CHANNEL_GRADIENT_START] ?: defaultUi.channelGradientStartArgb,
+                channelGradientEndArgb = prefs[Keys.CHANNEL_GRADIENT_END] ?: defaultUi.channelGradientEndArgb,
+                channelGradientDirection = prefs[Keys.CHANNEL_GRADIENT_DIR]
+                    ?.let { runCatching { ChannelGradientDirection.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.channelGradientDirection,
+                channelFontStyle = prefs[Keys.CHANNEL_FONT_STYLE]
+                    ?.let { runCatching { ChannelFontStyle.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.channelFontStyle,
+                runningTime = readOverlay(
+                    prefs, Keys.TIME_ENABLED, Keys.TIME_ANCHOR, Keys.TIME_X, Keys.TIME_Y,
+                    Keys.TIME_ROT, Keys.TIME_SIZE, Keys.TIME_OPACITY, defaultUi.runningTime
+                ),
+                runningTimeTheme = prefs[Keys.TIME_THEME]
+                    ?.let { runCatching { RunningTimeTheme.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.runningTimeTheme,
+                subtitleStyle = prefs[Keys.SUBTITLE_STYLE]
+                    ?.let { runCatching { SubtitleStylePreset.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.subtitleStyle,
+                nextVideo = readOverlay(
+                    prefs, Keys.NEXT_ENABLED, Keys.NEXT_ANCHOR, Keys.NEXT_X, Keys.NEXT_Y,
+                    Keys.NEXT_ROT, Keys.NEXT_SIZE, Keys.NEXT_OPACITY, defaultUi.nextVideo
+                )
+            ),
+            breakSettings = run {
+                val legacyCustomTs = prefs[Keys.BREAK_USE_CUSTOM_TS] ?: false
+                val parsedMode = prefs[Keys.BREAK_TRIGGER_MODE]
+                    ?.let { runCatching { BreakTriggerMode.valueOf(it) }.getOrNull() }
+                    ?: if (legacyCustomTs) BreakTriggerMode.CUSTOM_TIMESTAMP else BreakTriggerMode.RECURRING_INTERVAL
+                BreakSettings(
+                    enabled = prefs[Keys.BREAK_ENABLED] ?: true,
+                    durationSeconds = (prefs[Keys.BREAK_DURATION_SEC] ?: 10).coerceIn(3, 120),
+                    triggerMode = parsedMode,
+                    recurringIntervalMinutes = (prefs[Keys.BREAK_RECURRING_INTERVAL_MIN] ?: 20).coerceIn(1, 180),
+                    notificationsEnabled = prefs[Keys.BREAK_NOTIFICATIONS_ENABLED] ?: true,
+                    autoResumeAfterBreak = prefs[Keys.BREAK_AUTO_RESUME] ?: true,
+                    applyToMusicPlayback = prefs[Keys.BREAK_APPLY_TO_MUSIC] ?: true,
+                    useCustomTimestamp = parsedMode == BreakTriggerMode.CUSTOM_TIMESTAMP,
+                    positionPercent = (prefs[Keys.BREAK_POS_PERCENT] ?: 50).coerceIn(5, 95),
+                    customTimestampSeconds = (prefs[Keys.BREAK_CUSTOM_TS_SEC] ?: 1800).coerceAtLeast(5)
+                )
+            },
+            hwSettings = HwSettings(
+                decoderMode = prefs[Keys.DECODER_MODE]?.let { runCatching { DecoderMode.valueOf(it) }.getOrNull() }
+                    ?: DecoderMode.AUTO,
+                hardwareAcceleration = prefs[Keys.HW_ACCEL] ?: true,
+                enableDecoderFallback = prefs[Keys.DECODER_FALLBACK] ?: true,
+                tunneledPlayback = prefs[Keys.TUNNELED_PLAYBACK] ?: false,
+                matchFrameRate = prefs[Keys.MATCH_FRAME_RATE] ?: true
+            ),
+            videoEqualizer = run {
+                val preset = prefs[Keys.VIDEO_EQ_PRESET]
+                    ?.let { runCatching { VideoEqPreset.valueOf(it) }.getOrNull() }
+                    ?: VideoEqPreset.FLAT
+                val parsedBands = prefs[Keys.VIDEO_EQ_BANDS_DB]
+                    ?.split(",")
+                    ?.mapNotNull { it.trim().toFloatOrNull()?.coerceIn(-12f, 12f) }
+                    ?.takeIf { it.size == 5 }
+                    ?: preset.bandGainsDb
+                val enabled = prefs[Keys.VIDEO_EQ_ENABLED] ?: false
+                VideoEqualizerSettings(
+                    enabled = enabled,
+                    preset = preset,
+                    customBandsDb = parsedBands,
+                    bassBoostPercent = (prefs[Keys.VIDEO_EQ_BASS_BOOST] ?: 0).coerceIn(0, 100)
+                )
+            },
+            savedFolderUris = prefs[Keys.SAVED_FOLDER_URIS] ?: emptySet(),
+            lastSeenWhatsNewVersionCode = prefs[Keys.LAST_SEEN_WHATS_NEW] ?: 0,
+            profileCalendarFilter = prefs[Keys.PROFILE_CALENDAR_FILTER]
+                ?.let { runCatching { CalendarFilterType.valueOf(it) }.getOrNull() }
+                ?: CalendarFilterType.ALL,
+            gestureTutorialCompleted = prefs[Keys.GESTURE_TUTORIAL_COMPLETED] ?: false
+        )
+    }
+
+    private fun readOverlay(
+        prefs: Preferences,
+        enabledKey: Preferences.Key<Boolean>,
+        anchorKey: Preferences.Key<String>,
+        xKey: Preferences.Key<Float>,
+        yKey: Preferences.Key<Float>,
+        rotKey: Preferences.Key<Float>,
+        sizeKey: Preferences.Key<Float>,
+        opacityKey: Preferences.Key<Float>,
+        fallback: OverlayElementConfig
+    ): OverlayElementConfig {
+        return OverlayElementConfig(
+            enabled = prefs[enabledKey] ?: fallback.enabled,
+            anchor = prefs[anchorKey]?.let { runCatching { OverlayAnchor.valueOf(it) }.getOrNull() }
+                ?: fallback.anchor,
+            customXPercent = prefs[xKey] ?: fallback.customXPercent,
+            customYPercent = prefs[yKey] ?: fallback.customYPercent,
+            rotationDegrees = prefs[rotKey] ?: fallback.rotationDegrees,
+            fontSizeSp = prefs[sizeKey] ?: fallback.fontSizeSp,
+            opacity = prefs[opacityKey] ?: fallback.opacity
+        )
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.fazaDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.fazaDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAccentPreset(preset: AccentPreset) {
+        context.fazaDataStore.edit { it[Keys.ACCENT_PRESET] = preset.name }
+    }
+
+    suspend fun setProfileName(name: String) {
+        context.fazaDataStore.edit { it[Keys.PROFILE_NAME] = name.trim().ifEmpty { "FAZA User" } }
+    }
+
+    suspend fun setProfileAvatarPath(path: String?) {
+        context.fazaDataStore.edit {
+            if (path == null) it.remove(Keys.PROFILE_AVATAR_PATH) else it[Keys.PROFILE_AVATAR_PATH] = path
+        }
+    }
+
+    suspend fun addSavedFolderUri(uriString: String) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_FOLDER_URIS] ?: emptySet()
+            prefs[Keys.SAVED_FOLDER_URIS] = current + uriString
+        }
+    }
+
+    suspend fun removeSavedFolderUri(uriString: String) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_FOLDER_URIS] ?: emptySet()
+            prefs[Keys.SAVED_FOLDER_URIS] = current - uriString
+        }
+    }
+
+    suspend fun setLastSeenWhatsNewVersionCode(versionCode: Int) {
+        context.fazaDataStore.edit { it[Keys.LAST_SEEN_WHATS_NEW] = versionCode }
+    }
+
+    suspend fun setProfileCalendarFilter(filter: CalendarFilterType) {
+        context.fazaDataStore.edit { it[Keys.PROFILE_CALENDAR_FILTER] = filter.name }
+    }
+
+    suspend fun setGestureTutorialCompleted(completed: Boolean) {
+        context.fazaDataStore.edit { it[Keys.GESTURE_TUTORIAL_COMPLETED] = completed }
+    }
+
+    suspend fun updatePlayerUi(ui: PlayerUiSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.SHOW_CONTROLS] = ui.showOnScreenControls
+            prefs[Keys.AUTO_HIDE_SEC] = ui.autoHideControlsSeconds
+            prefs[Keys.GESTURES_ENABLED] = ui.gestureControlsEnabled
+            prefs[Keys.DOUBLE_TAP_SEEK] = ui.doubleTapSeekEnabled
+            prefs[Keys.RESIZE_MODE] = ui.resizeMode.name
+
+            prefs[Keys.NP_ENABLED] = ui.nowPlaying.enabled
+            prefs[Keys.NP_ANCHOR] = ui.nowPlaying.anchor.name
+            prefs[Keys.NP_X] = ui.nowPlaying.customXPercent
+            prefs[Keys.NP_Y] = ui.nowPlaying.customYPercent
+            prefs[Keys.NP_ROT] = ui.nowPlaying.rotationDegrees
+            prefs[Keys.NP_SIZE] = ui.nowPlaying.fontSizeSp
+            prefs[Keys.NP_OPACITY] = ui.nowPlaying.opacity
+
+            prefs[Keys.ICON_ENABLED] = ui.appIcon.enabled
+            prefs[Keys.ICON_ANCHOR] = ui.appIcon.anchor.name
+            prefs[Keys.ICON_X] = ui.appIcon.customXPercent
+            prefs[Keys.ICON_Y] = ui.appIcon.customYPercent
+            prefs[Keys.ICON_ROT] = ui.appIcon.rotationDegrees
+            prefs[Keys.ICON_SIZE] = ui.appIcon.fontSizeSp
+            prefs[Keys.ICON_OPACITY] = ui.appIcon.opacity
+            prefs[Keys.CHANNEL_SHOW_NAME] = ui.channelShowName
+            prefs[Keys.CHANNEL_CUSTOM_NAME] = ui.channelCustomName
+            if (ui.channelCustomIconPath.isNullOrBlank()) {
+                prefs.remove(Keys.CHANNEL_CUSTOM_ICON_PATH)
+            } else {
+                prefs[Keys.CHANNEL_CUSTOM_ICON_PATH] = ui.channelCustomIconPath
+            }
+            prefs[Keys.CHANNEL_COLOR_MODE] = ui.channelColorMode.name
+            prefs[Keys.CHANNEL_SOLID_COLOR] = ui.channelSolidColorArgb
+            prefs[Keys.CHANNEL_GRADIENT_PRESET] = ui.channelGradientPreset.name
+            prefs[Keys.CHANNEL_GRADIENT_START] = ui.channelGradientStartArgb
+            prefs[Keys.CHANNEL_GRADIENT_END] = ui.channelGradientEndArgb
+            prefs[Keys.CHANNEL_GRADIENT_DIR] = ui.channelGradientDirection.name
+            prefs[Keys.CHANNEL_FONT_STYLE] = ui.channelFontStyle.name
+
+            prefs[Keys.TIME_ENABLED] = ui.runningTime.enabled
+            prefs[Keys.TIME_ANCHOR] = ui.runningTime.anchor.name
+            prefs[Keys.TIME_X] = ui.runningTime.customXPercent
+            prefs[Keys.TIME_Y] = ui.runningTime.customYPercent
+            prefs[Keys.TIME_ROT] = ui.runningTime.rotationDegrees
+            prefs[Keys.TIME_SIZE] = ui.runningTime.fontSizeSp
+            prefs[Keys.TIME_OPACITY] = ui.runningTime.opacity
+            prefs[Keys.TIME_THEME] = ui.runningTimeTheme.name
+            prefs[Keys.SUBTITLE_STYLE] = ui.subtitleStyle.name
+
+            prefs[Keys.NEXT_ENABLED] = ui.nextVideo.enabled
+            prefs[Keys.NEXT_ANCHOR] = ui.nextVideo.anchor.name
+            prefs[Keys.NEXT_X] = ui.nextVideo.customXPercent
+            prefs[Keys.NEXT_Y] = ui.nextVideo.customYPercent
+            prefs[Keys.NEXT_ROT] = ui.nextVideo.rotationDegrees
+            prefs[Keys.NEXT_SIZE] = ui.nextVideo.fontSizeSp
+            prefs[Keys.NEXT_OPACITY] = ui.nextVideo.opacity
+        }
+    }
+
+    suspend fun setSubtitleStyle(style: SubtitleStylePreset) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.SUBTITLE_STYLE] = style.name
+        }
+    }
+
+    suspend fun setChannelCustomIconPath(path: String?) {
+        context.fazaDataStore.edit { prefs ->
+            if (path.isNullOrBlank()) {
+                prefs.remove(Keys.CHANNEL_CUSTOM_ICON_PATH)
+            } else {
+                prefs[Keys.CHANNEL_CUSTOM_ICON_PATH] = path
+            }
+        }
+    }
+
+    suspend fun updateBreakSettings(settings: BreakSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.BREAK_ENABLED] = settings.enabled
+            prefs[Keys.BREAK_DURATION_SEC] = settings.durationSeconds.coerceIn(3, 120)
+            prefs[Keys.BREAK_TRIGGER_MODE] = settings.triggerMode.name
+            prefs[Keys.BREAK_RECURRING_INTERVAL_MIN] = settings.recurringIntervalMinutes.coerceIn(1, 180)
+            prefs[Keys.BREAK_NOTIFICATIONS_ENABLED] = settings.notificationsEnabled
+            prefs[Keys.BREAK_AUTO_RESUME] = settings.autoResumeAfterBreak
+            prefs[Keys.BREAK_APPLY_TO_MUSIC] = settings.applyToMusicPlayback
+            prefs[Keys.BREAK_USE_CUSTOM_TS] = settings.triggerMode == BreakTriggerMode.CUSTOM_TIMESTAMP
+            prefs[Keys.BREAK_POS_PERCENT] = settings.positionPercent.coerceIn(5, 95)
+            prefs[Keys.BREAK_CUSTOM_TS_SEC] = settings.customTimestampSeconds.coerceAtLeast(5)
+        }
+    }
+
+    suspend fun updateHwSettings(hw: HwSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.DECODER_MODE] = hw.decoderMode.name
+            prefs[Keys.HW_ACCEL] = hw.hardwareAcceleration
+            prefs[Keys.DECODER_FALLBACK] = hw.enableDecoderFallback
+            prefs[Keys.TUNNELED_PLAYBACK] = hw.tunneledPlayback
+            prefs[Keys.MATCH_FRAME_RATE] = hw.matchFrameRate
+        }
+    }
+
+    suspend fun updateVideoEqualizer(eq: VideoEqualizerSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.VIDEO_EQ_ENABLED] = eq.enabled
+            prefs[Keys.VIDEO_EQ_PRESET] = eq.preset.name
+            val serializedBands = List(5) { idx ->
+                eq.customBandsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
+            }.joinToString(",")
+            prefs[Keys.VIDEO_EQ_BANDS_DB] = serializedBands
+            prefs[Keys.VIDEO_EQ_BASS_BOOST] = eq.bassBoostPercent.coerceIn(0, 100)
+        }
+    }
+
+    suspend fun setMusicCrossfadeSeconds(seconds: Int) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.MUSIC_CROSSFADE_SEC] = seconds.coerceIn(0, 12)
+        }
+    }
+
+    suspend fun updateMusicSettings(music: MusicPlayerSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.MUSIC_CROSSFADE_SEC] = music.crossfadeSeconds.coerceIn(0, 12)
+            prefs[Keys.MUSIC_FADE_PAUSE_PLAY] = music.fadeOnPausePlay
+            prefs[Keys.MUSIC_SKIP_SILENCE] = music.skipSilenceEnabled
+            prefs[Keys.MUSIC_PLAYBACK_SPEED] = music.playbackSpeed.coerceIn(0.5f, 5.0f)
+            prefs[Keys.MUSIC_EQ_ENABLED] = music.equalizerEnabled
+            prefs[Keys.MUSIC_EQ_PRESET] = music.equalizerPreset.name
+            val serializedBands = List(5) { idx ->
+                music.customEqBandsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
+            }.joinToString(",")
+            prefs[Keys.MUSIC_EQ_BANDS_DB] = serializedBands
+            prefs[Keys.MUSIC_BASS_BOOST] = music.bassBoostPercent.coerceIn(0, 100)
+            prefs[Keys.MUSIC_PAUSE_ON_NOISY] = music.pauseOnHeadsetDisconnect
+            prefs[Keys.MUSIC_MIN_DURATION_SEC] = music.minTrackDurationSeconds.coerceIn(0, 120)
+            prefs[Keys.MUSIC_DEFAULT_SORT] = music.defaultSortOption.name
+        }
+    }
+
+    suspend fun resetMusicSettings() {
+        updateMusicSettings(MusicPlayerSettings())
+    }
+}

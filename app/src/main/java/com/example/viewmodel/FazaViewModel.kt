@@ -1,0 +1,677 @@
+package com.example.viewmodel
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.calendar.CalendarFilterType
+import com.example.data.local.FazaDatabase
+import com.example.data.local.PlaybackHistoryEntity
+import com.example.data.local.SettingsDataStore
+import com.example.data.local.VideoBookmarkEntity
+import com.example.data.model.AccentPreset
+import com.example.data.model.AppSettings
+import com.example.data.model.BreakSettings
+import com.example.data.model.HwSettings
+import com.example.data.model.PlayerUiSettings
+import com.example.data.model.SubtitleStylePreset
+import com.example.data.model.ThemeMode
+import com.example.data.model.UpdateInfo
+import com.example.data.model.VideoEqualizerSettings
+import com.example.data.model.VideoFolder
+import com.example.data.model.VideoItem
+import com.example.data.repository.MediaLibraryRepository
+import com.example.data.repository.UpdateRepository
+import com.example.data.repository.VideoBookmarkRepository
+import com.example.util.AndroidCompatHelper
+import com.example.util.ApkDownloadState
+import com.example.util.AppUpdateDownloader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val TAG = "FazaViewModel"
+
+data class PlaybackSession(
+    val playlist: List<VideoItem>,
+    val startIndex: Int,
+    val resumePositionMs: Long = 0L
+)
+
+class FazaViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val settingsStore = SettingsDataStore(appContext)
+    private val database = FazaDatabase.getInstance(appContext)
+    private val historyDao = database.playbackHistoryDao()
+    private val bookmarkRepo = VideoBookmarkRepository(database.videoBookmarkDao())
+    private val mediaRepo = MediaLibraryRepository(appContext)
+    private val updateRepo = UpdateRepository()
+    private val updateDownloader = AppUpdateDownloader(appContext)
+
+    val settings: StateFlow<AppSettings> = settingsStore.settingsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppSettings()
+        )
+
+    val recentVideos: StateFlow<List<PlaybackHistoryEntity>> = historyDao.observeRecentVideos()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val allBookmarks: StateFlow<List<VideoBookmarkEntity>> = bookmarkRepo.observeAllBookmarks()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val watchedCount: StateFlow<Int> = historyDao.observeWatchedCount()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0
+        )
+
+    val totalWatchedMs: StateFlow<Long> = historyDao.observeTotalWatchedMs()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0L
+        )
+
+    private val _folders = MutableStateFlow<List<VideoFolder>>(emptyList())
+    val folders: StateFlow<List<VideoFolder>> = _folders.asStateFlow()
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _hasVideoPermission = MutableStateFlow(checkVideoPermission())
+    val hasVideoPermission: StateFlow<Boolean> = _hasVideoPermission.asStateFlow()
+
+    private val _activeSession = MutableStateFlow<PlaybackSession?>(null)
+    val activeSession: StateFlow<PlaybackSession?> = _activeSession.asStateFlow()
+
+    private val _isOnline = MutableStateFlow(checkCurrentConnectivity())
+    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _showUpdatePopup = MutableStateFlow(false)
+    val showUpdatePopup: StateFlow<Boolean> = _showUpdatePopup.asStateFlow()
+
+    private val _apkDownloadState = MutableStateFlow<ApkDownloadState>(ApkDownloadState.Idle)
+    val apkDownloadState: StateFlow<ApkDownloadState> = _apkDownloadState.asStateFlow()
+
+    private val _showWhatsNewDialog = MutableStateFlow(false)
+    val showWhatsNewDialog: StateFlow<Boolean> = _showWhatsNewDialog.asStateFlow()
+
+    private var hasCompletedInitialScan = false
+    private var lastSuccessfulUpdateCheckMs = 0L
+    private var lastPopupShownVersion: String? = null
+    private var downloadPollJob: Job? = null
+
+    private val connectivityManager =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            _isOnline.value = true
+            checkForUpdatesIfStale(forceIfNeverChecked = true)
+        }
+
+        override fun onLost(network: Network) {
+            _isOnline.value = checkCurrentConnectivity()
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            _isOnline.value = online
+            if (online) {
+                checkForUpdatesIfStale(forceIfNeverChecked = true)
+            }
+        }
+    }
+
+    init {
+        registerConnectivityCallback()
+        viewModelScope.launch {
+            val initialSettings = settingsStore.settingsFlow.first()
+            _hasVideoPermission.value = checkVideoPermission()
+
+            if (initialSettings.onboardingCompleted &&
+                initialSettings.lastSeenWhatsNewVersionCode < BuildConfig.VERSION_CODE
+            ) {
+                _showWhatsNewDialog.value = true
+            }
+
+            if (_hasVideoPermission.value || initialSettings.savedFolderUris.isNotEmpty()) {
+                scanLibrary(force = false)
+            }
+
+            // Quietly check for updates on launch if online
+            if (_isOnline.value) {
+                checkForUpdates(showPopupIfAvailable = true)
+            }
+        }
+    }
+
+    private fun registerConnectivityCallback() {
+        runCatching {
+            // registerDefaultNetworkCallback is available natively on Android 7.0 (API 24) through Android 17 (API 37+)
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+        }.onFailure {
+            runCatching {
+                val req = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                connectivityManager.registerNetworkCallback(req, networkCallback)
+            }
+        }
+    }
+
+    private fun checkCurrentConnectivity(): Boolean {
+        return runCatching {
+            val active = connectivityManager.activeNetwork ?: return false
+            val caps = connectivityManager.getNetworkCapabilities(active) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(false)
+    }
+
+    fun checkVideoPermission(): Boolean = AndroidCompatHelper.hasVideoLibraryAccess(appContext)
+
+    fun refreshPermissionAndScan() {
+        val granted = checkVideoPermission()
+        _hasVideoPermission.value = granted
+        scanLibrary(force = true)
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            settingsStore.setOnboardingCompleted(true)
+            settingsStore.setLastSeenWhatsNewVersionCode(BuildConfig.VERSION_CODE)
+            _hasVideoPermission.value = checkVideoPermission()
+            scanLibrary(force = true)
+        }
+    }
+
+    fun completeGestureTutorial() {
+        viewModelScope.launch {
+            settingsStore.setGestureTutorialCompleted(true)
+        }
+    }
+
+    fun scanLibrary(force: Boolean = false) {
+        if (_isScanning.value) return
+        if (!force && hasCompletedInitialScan) return
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                val currentSettings = settingsStore.settingsFlow.first()
+                val includeMediaStore = checkVideoPermission()
+                _hasVideoPermission.value = includeMediaStore
+                val scanned = mediaRepo.scanAllFolders(
+                    includeMediaStore = includeMediaStore,
+                    safTreeUris = currentSettings.savedFolderUris
+                )
+                _folders.value = scanned
+                hasCompletedInitialScan = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed scanning device videos", e)
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun addSafFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            settingsStore.addSavedFolderUri(treeUri.toString())
+            scanLibrary(force = true)
+        }
+    }
+
+    fun removeSafFolder(treeUriString: String) {
+        viewModelScope.launch {
+            settingsStore.removeSavedFolderUri(treeUriString)
+            scanLibrary(force = true)
+        }
+    }
+
+    fun playVideoFromFolder(folder: VideoFolder, videoIndex: Int) {
+        if (folder.videos.isEmpty()) return
+        val safeIndex = videoIndex.coerceIn(0, folder.videos.lastIndex)
+        val target = folder.videos[safeIndex]
+        viewModelScope.launch {
+            val history = historyDao.getByUri(target.uriString)
+            val resumePos = history?.lastPositionMs?.takeIf {
+                target.durationMs <= 0L || it < target.durationMs - 3_000L
+            } ?: 0L
+            _activeSession.value = PlaybackSession(
+                playlist = folder.videos,
+                startIndex = safeIndex,
+                resumePositionMs = resumePos
+            )
+        }
+    }
+
+    fun playRecentVideo(entry: PlaybackHistoryEntity) {
+        val allVideos = _folders.value.flatMap { it.videos }
+        val matchingIndex = allVideos.indexOfFirst { it.uriString == entry.uriString }
+        val resumePos = entry.lastPositionMs.takeIf {
+            entry.durationMs <= 0L || it < entry.durationMs - 3_000L
+        } ?: 0L
+
+        if (matchingIndex >= 0) {
+            val video = allVideos[matchingIndex]
+            val folder = _folders.value.firstOrNull { it.id == video.folderId }
+            if (folder != null) {
+                val idx = folder.videos.indexOfFirst { it.uriString == entry.uriString }.coerceAtLeast(0)
+                _activeSession.value = PlaybackSession(
+                    playlist = folder.videos,
+                    startIndex = idx,
+                    resumePositionMs = resumePos
+                )
+                return
+            }
+        }
+
+        val standalone = VideoItem(
+            id = "recent_${entry.uriString.hashCode()}",
+            uriString = entry.uriString,
+            title = entry.title,
+            displayName = entry.displayName,
+            folderId = "recent",
+            folderName = entry.folderName,
+            durationMs = entry.durationMs,
+            sizeBytes = entry.sizeBytes,
+            dateAddedSeconds = entry.lastPlayedAtMs / 1000L,
+            lastPositionMs = resumePos
+        )
+        _activeSession.value = PlaybackSession(
+            playlist = listOf(standalone),
+            startIndex = 0,
+            resumePositionMs = resumePos
+        )
+    }
+
+    fun playExternalVideoUri(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val item = mediaRepo.resolveSingleVideo(uri)
+            val history = historyDao.getByUri(item.uriString)
+            val resumePos = history?.lastPositionMs ?: 0L
+            _activeSession.value = PlaybackSession(
+                playlist = listOf(item),
+                startIndex = 0,
+                resumePositionMs = resumePos
+            )
+        }
+    }
+
+    fun closePlayer() {
+        _activeSession.value = null
+    }
+
+    fun recordPlaybackProgress(video: VideoItem, positionMs: Long, durationMs: Long) {
+        viewModelScope.launch {
+            val existing = historyDao.getByUri(video.uriString)
+            val safeDuration = if (durationMs > 0L) durationMs else video.durationMs
+            historyDao.upsert(
+                PlaybackHistoryEntity(
+                    uriString = video.uriString,
+                    title = video.title,
+                    displayName = video.displayName,
+                    folderName = video.folderName,
+                    durationMs = safeDuration,
+                    lastPositionMs = positionMs.coerceAtLeast(0L),
+                    lastPlayedAtMs = System.currentTimeMillis(),
+                    playCount = (existing?.playCount ?: 0) + 1,
+                    sizeBytes = video.sizeBytes
+                )
+            )
+        }
+    }
+
+    fun clearPlaybackHistory() {
+        viewModelScope.launch { historyDao.clearAll() }
+    }
+
+    // Video timestamp bookmarks
+    fun addVideoBookmark(
+        video: VideoItem,
+        positionMs: Long,
+        durationMs: Long,
+        label: String = ""
+    ) {
+        viewModelScope.launch {
+            val safeDuration = if (durationMs > 0L) durationMs else video.durationMs
+            val safePos = positionMs.coerceAtLeast(0L).let { pos ->
+                if (safeDuration > 0L) pos.coerceAtMost(safeDuration) else pos
+            }
+            bookmarkRepo.addBookmark(
+                VideoBookmarkEntity(
+                    uriString = video.uriString,
+                    videoTitle = video.title,
+                    displayName = video.displayName,
+                    folderName = video.folderName,
+                    positionMs = safePos,
+                    durationMs = safeDuration,
+                    label = label.trim(),
+                    createdAtMs = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun renameVideoBookmark(bookmarkId: Long, newLabel: String) {
+        viewModelScope.launch {
+            bookmarkRepo.renameBookmark(bookmarkId, newLabel.trim())
+        }
+    }
+
+    fun deleteVideoBookmark(bookmarkId: Long) {
+        viewModelScope.launch {
+            bookmarkRepo.deleteBookmark(bookmarkId)
+        }
+    }
+
+    fun clearBookmarksForVideo(uriString: String) {
+        viewModelScope.launch {
+            bookmarkRepo.deleteAllForVideo(uriString)
+        }
+    }
+
+    fun playBookmark(bookmark: VideoBookmarkEntity) {
+        val targetPos = bookmark.positionMs.coerceAtLeast(0L)
+        val allVideos = _folders.value.flatMap { it.videos }
+        val matchingVideo = allVideos.firstOrNull { it.uriString == bookmark.uriString }
+        if (matchingVideo != null) {
+            val folder = _folders.value.firstOrNull { it.id == matchingVideo.folderId }
+            if (folder != null) {
+                val idx = folder.videos.indexOfFirst { it.uriString == bookmark.uriString }.coerceAtLeast(0)
+                _activeSession.value = PlaybackSession(
+                    playlist = folder.videos,
+                    startIndex = idx,
+                    resumePositionMs = targetPos
+                )
+                return
+            }
+        }
+
+        val standalone = VideoItem(
+            id = "bookmark_${bookmark.id}_${bookmark.uriString.hashCode()}",
+            uriString = bookmark.uriString,
+            title = bookmark.videoTitle,
+            displayName = bookmark.displayName,
+            folderId = "bookmarks",
+            folderName = bookmark.folderName,
+            durationMs = bookmark.durationMs,
+            sizeBytes = 0L,
+            dateAddedSeconds = bookmark.createdAtMs / 1000L,
+            lastPositionMs = targetPos
+        )
+        _activeSession.value = PlaybackSession(
+            playlist = listOf(standalone),
+            startIndex = 0,
+            resumePositionMs = targetPos
+        )
+    }
+
+    // Settings updates
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsStore.setThemeMode(mode) }
+    }
+
+    fun setAccentPreset(preset: AccentPreset) {
+        viewModelScope.launch { settingsStore.setAccentPreset(preset) }
+    }
+
+    fun setProfileName(name: String) {
+        viewModelScope.launch { settingsStore.setProfileName(name) }
+    }
+
+    fun setProfileCalendarFilter(filter: CalendarFilterType) {
+        viewModelScope.launch { settingsStore.setProfileCalendarFilter(filter) }
+    }
+
+    fun saveProfilePhoto(sourceUri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val destFile = File(appContext.filesDir, "faza_profile_avatar_${System.currentTimeMillis()}.jpg")
+                    // Clean up previous avatar files
+                    appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
+                        ?.forEach { it.delete() }
+                    appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        destFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    destFile.absolutePath
+                }.getOrNull()
+            }
+            if (savedPath != null) {
+                settingsStore.setProfileAvatarPath(savedPath)
+            }
+        }
+    }
+
+    fun removeProfilePhoto() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
+                    ?.forEach { it.delete() }
+            }
+            settingsStore.setProfileAvatarPath(null)
+        }
+    }
+
+    fun updatePlayerUi(ui: PlayerUiSettings) {
+        viewModelScope.launch { settingsStore.updatePlayerUi(ui) }
+    }
+
+    fun setSubtitleStyle(style: SubtitleStylePreset) {
+        viewModelScope.launch { settingsStore.setSubtitleStyle(style) }
+    }
+
+    fun saveChannelIconPng(sourceUri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val mime = appContext.contentResolver.getType(sourceUri)?.lowercase().orEmpty()
+                    val isPngMime = mime.isEmpty() || mime == "image/png" || sourceUri.toString().lowercase().endsWith(".png")
+                    if (!isPngMime) return@runCatching null
+
+                    val destFile = File(appContext.filesDir, "faza_channel_icon_${System.currentTimeMillis()}.png")
+                    appContext.filesDir.listFiles()
+                        ?.filter { it.name.startsWith("faza_channel_icon_") }
+                        ?.forEach { it.delete() }
+                    appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        destFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
+                }.getOrNull()
+            }
+            if (savedPath != null) {
+                settingsStore.setChannelCustomIconPath(savedPath)
+            }
+        }
+    }
+
+    fun resetChannelIcon() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                appContext.filesDir.listFiles()
+                    ?.filter { it.name.startsWith("faza_channel_icon_") }
+                    ?.forEach { it.delete() }
+            }
+            settingsStore.setChannelCustomIconPath(null)
+        }
+    }
+
+    fun updateBreakSettings(breakSettings: BreakSettings) {
+        viewModelScope.launch { settingsStore.updateBreakSettings(breakSettings) }
+    }
+
+    fun updateHwSettings(hwSettings: HwSettings) {
+        viewModelScope.launch { settingsStore.updateHwSettings(hwSettings) }
+    }
+
+    fun updateVideoEqualizer(eqSettings: VideoEqualizerSettings) {
+        viewModelScope.launch { settingsStore.updateVideoEqualizer(eqSettings) }
+    }
+
+    fun checkForUpdatesIfStale(forceIfNeverChecked: Boolean = false) {
+        if (!_isOnline.value || _isCheckingUpdate.value) return
+        val now = System.currentTimeMillis()
+        val staleWindowMs = 10L * 60L * 1000L // 10 minutes
+        val neverSucceeded = lastSuccessfulUpdateCheckMs == 0L
+        if ((forceIfNeverChecked && neverSucceeded) || (now - lastSuccessfulUpdateCheckMs >= staleWindowMs)) {
+            checkForUpdates(showPopupIfAvailable = true)
+        }
+    }
+
+    fun checkForUpdates(showPopupIfAvailable: Boolean = false) {
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            try {
+                val info = updateRepo.checkForUpdates()
+                _updateInfo.value = info
+                if (!info.isError) {
+                    lastSuccessfulUpdateCheckMs = System.currentTimeMillis()
+                }
+                if (showPopupIfAvailable && info.isUpdateAvailable) {
+                    if (lastPopupShownVersion != info.latestVersionName) {
+                        lastPopupShownVersion = info.latestVersionName
+                        _showUpdatePopup.value = true
+                    }
+                }
+            } finally {
+                _isCheckingUpdate.value = false
+            }
+        }
+    }
+
+    fun startDirectApkDownload(
+        downloadUrl: String,
+        fileName: String?,
+        versionName: String
+    ) {
+        val current = _apkDownloadState.value
+        if (current is ApkDownloadState.Downloading) return
+
+        val startResult = updateDownloader.startApkDownload(
+            downloadUrl = downloadUrl,
+            fileName = fileName,
+            versionName = versionName
+        )
+
+        startResult.onSuccess { (downloadId, safeFileName) ->
+            _apkDownloadState.value = ApkDownloadState.Downloading(
+                downloadId = downloadId,
+                fileName = safeFileName,
+                versionName = versionName
+            )
+            startPollingDownload(downloadId, safeFileName, versionName)
+        }.onFailure { err ->
+            _apkDownloadState.value = ApkDownloadState.Failed(
+                fileName = fileName ?: "FAZA-Player.apk",
+                versionName = versionName,
+                errorMessage = err.message ?: "Unable to start download."
+            )
+        }
+    }
+
+    private fun startPollingDownload(downloadId: Long, fileName: String, versionName: String) {
+        downloadPollJob?.cancel()
+        downloadPollJob = viewModelScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val state = updateDownloader.queryDownloadState(downloadId, fileName, versionName)
+                _apkDownloadState.value = state
+                when (state) {
+                    is ApkDownloadState.Downloading -> delay(350L)
+                    is ApkDownloadState.Completed,
+                    is ApkDownloadState.Failed,
+                    ApkDownloadState.Idle -> break
+                }
+            }
+        }
+    }
+
+    fun cancelApkDownload() {
+        val current = _apkDownloadState.value
+        if (current is ApkDownloadState.Downloading) {
+            downloadPollJob?.cancel()
+            updateDownloader.cancelDownload(current.downloadId)
+        }
+        _apkDownloadState.value = ApkDownloadState.Idle
+    }
+
+    fun resetApkDownloadState() {
+        if (_apkDownloadState.value !is ApkDownloadState.Downloading) {
+            _apkDownloadState.value = ApkDownloadState.Idle
+        }
+    }
+
+    fun dismissUpdatePopup() {
+        _showUpdatePopup.value = false
+    }
+
+    fun dismissWhatsNew() {
+        _showWhatsNewDialog.value = false
+        viewModelScope.launch {
+            settingsStore.setLastSeenWhatsNewVersionCode(BuildConfig.VERSION_CODE)
+        }
+    }
+
+    fun openWhatsNewManually() {
+        _showWhatsNewDialog.value = true
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        downloadPollJob?.cancel()
+        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+    }
+}

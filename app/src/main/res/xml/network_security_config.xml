@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network Security Configuration (supported natively on Android 7.0 / API 24 through Android 17 / API 37+).
+    Replaces deprecated manifest android:usesCleartextTraffic for Android 17+ readiness.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
