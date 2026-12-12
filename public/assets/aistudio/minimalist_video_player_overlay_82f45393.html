@@ -1,0 +1,370 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minimalist Video Player Overlay — Lumina Player</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#D92662',
+        'on-accent': '#FFFFFF',
+        'scrim': '#000000',
+        'live': '#22C55E',
+        'light-primary': '#B4004B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D92662',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F8F9FA',
+        'light-surface-container-low': '#F1F3F5',
+        'light-surface-container': '#E9ECEF',
+        'light-surface-container-high': '#DEE2E6',
+        'light-on-surface': '#111318',
+        'light-on-surface-variant': '#4B5260',
+        'light-outline': '#727988',
+        'light-outline-variant': '#CFD4DC',
+        'dark-primary': '#FF4D80',
+        'dark-on-primary': '#26000D',
+        'dark-primary-container': '#D92662',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#0F172A',
+        'dark-surface': '#0D0F12',
+        'dark-surface-container-low': '#14171C',
+        'dark-surface-container': '#1B1F26',
+        'dark-surface-container-high': '#252A34',
+        'dark-on-surface': '#F4F5F7',
+        'dark-on-surface-variant': '#A4AAB6',
+        'dark-outline': '#8C93A2',
+        'dark-outline-variant': '#2F3542',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'safe-x': '24px',
+        'safe-y': '16px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'overlay-enter': '200ms',
+        'overlay-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'overlay-enter': '0ms',
+        'overlay-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'overlay-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'overlay-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+
+  <main class="min-h-[1024px] w-full bg-dark-surface flex flex-col items-center justify-center p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Landscape Mobile Cinema Player Frame -->
+    <section aria-label="Video player" class="relative w-full max-w-5xl aspect-[21/9] rounded-xl overflow-hidden bg-scrim border border-dark-outline-variant/50 flex flex-col justify-between select-none">
+      <!-- Clean Film Frame -->
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrB6uxDkUIfITtDVomaPaFWNyJZIB0WI6m6_MbknSuhcWZo24XvpjW9iVoqNS_Vh7Hiphs-rEO75AavmT2AqMTIiNFnx2vKqvrFU5cSlxkAn2hr9YYcYWByBzy-ZhwfGn-9K1GHv1qPU-B-TcihEboteMfJm61XItsHjAErIScO6Rq2k28M0xzjlOjqsoN16OyOr59RPy0jLKvqQ4ax8M-gPzj7DNPrLn_FdSDrt0rgNE6TNkHnhKctdDxbfYSk" alt="Itllu Arjuna (2026) playback frame" class="absolute inset-0 w-full h-full object-cover">
+
+      <!-- Subtle Top & Bottom Gradient Scrims -->
+      <div id="scrim-top" class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-scrim/80 via-scrim/35 to-transparent transition-opacity duration-overlay-enter"></div>
+      <div id="scrim-bottom" class="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-scrim/90 via-scrim/50 to-transparent transition-opacity duration-overlay-enter"></div>
+
+      <!-- Top Bar -->
+      <header id="player-header" class="relative z-10 flex items-center justify-between px-safe-x pt-safe-y transition-opacity duration-overlay-enter">
+        <!-- Left: Back + Title + Format Badge -->
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <!-- COMPONENT: button-icon -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+          </button>
+
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <!-- COMPONENT: badge-dot -->
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Active playback" class="inline-block w-2 h-2 rounded-full bg-live shrink-0"></span>
+
+            <!-- COMPONENT: typography-display -->
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface truncate">Itllu Arjuna (2026)</h1>
+
+            <!-- COMPONENT: badge-numeric -->
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center rounded-sm bg-dark-surface-container-high/80 px-gutter-sm py-0.5 font-label text-label-sm text-dark-on-surface-variant shrink-0">
+              <span data-design-text-token="label-sm">MKV</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Right: Minimalist Utility Actions -->
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Bookmark timestamp" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_add</span>
+          </button>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button id="btn-aspect" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs rounded-full bg-dark-surface-container/75 border border-dark-outline-variant/50 text-dark-on-surface px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fit_screen</span>
+            <span id="aspect-label" data-design-text-token="label-lg">Fit</span>
+          </button>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Picture in picture" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_in_picture_alt</span>
+          </button>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Rotate screen" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">screen_rotation</span>
+          </button>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Gesture guide" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">help</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Center Transport Controls -->
+      <div id="player-center" class="relative z-10 flex items-center justify-center gap-gutter-xl transition-opacity duration-overlay-enter">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Previous chapter" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">skip_previous</span>
+        </button>
+
+        <button id="btn-rewind" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Rewind 10 seconds" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[30px]" aria-hidden="true">replay_10</span>
+        </button>
+
+        <!-- COMPONENT: button-icon-focal -->
+        <button id="btn-play-pause" data-component-id="button-icon-focal" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pause video" class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-accent text-on-accent hover:opacity-95 active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+          <span id="play-pause-icon" class="material-symbols-outlined text-[30px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">pause</span>
+        </button>
+
+        <button id="btn-forward" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Forward 10 seconds" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[30px]" aria-hidden="true">forward_10</span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Next chapter" disabled class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface-variant opacity-45 cursor-not-allowed">
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">skip_next</span>
+        </button>
+      </div>
+
+      <!-- Bottom Scrubber & Utility Bar -->
+      <footer id="player-footer" class="relative z-10 flex flex-col gap-gutter-sm px-safe-x pb-safe-y transition-opacity duration-overlay-enter">
+        <!-- Scrubber Row -->
+        <div class="flex items-center gap-gutter-md">
+          <!-- COMPONENT: typography-label -->
+          <span id="time-current" data-component-id="typography-label" data-component-type="typography" data-component-variant="label" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-dark-on-surface shrink-0">00:55:41</span>
+
+          <!-- Minimalist Scrubber Track -->
+          <div id="scrubber-track" role="slider" tabindex="0" aria-label="Seek timeline" aria-valuemin="0" aria-valuemax="8473" aria-valuenow="3341" class="relative flex-1 h-5 flex items-center cursor-pointer group">
+            <div class="w-full h-1.5 rounded-full bg-dark-on-surface/20 relative overflow-hidden">
+              <div class="absolute inset-y-0 left-0 w-3/4 bg-dark-on-surface/25 rounded-full"></div>
+              <div id="scrubber-fill" class="absolute inset-y-0 left-0 bg-accent rounded-full" style="width: 39.4%;"></div>
+            </div>
+            <div id="scrubber-thumb" class="absolute w-3.5 h-3.5 rounded-full bg-dark-on-surface border-2 border-accent -translate-x-1/2 transition-transform duration-state-change group-hover:scale-125" style="left: 39.4%;"></div>
+          </div>
+
+          <span data-component-id="typography-label" data-component-type="typography" data-component-variant="label" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-dark-on-surface-variant shrink-0">02:21:13</span>
+        </div>
+
+        <!-- Utility Controls Row -->
+        <div class="flex items-center justify-between gap-gutter-md">
+          <!-- Left: Subtle Gesture Hint -->
+          <!-- COMPONENT: typography-body -->
+          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant">Swipe to seek · Hold 2x · Pinch to zoom</p>
+
+          <!-- Right: Clean Utility Controls -->
+          <div class="flex items-center gap-gutter-xs">
+            <button id="btn-speed" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-label="Playback speed" class="inline-flex items-center gap-gutter-xs rounded-full bg-dark-surface-container/75 border border-dark-outline-variant/50 text-dark-on-surface px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">speed</span>
+              <span id="speed-label" data-design-text-token="label-lg">1x</span>
+            </button>
+
+            <!-- COMPONENT: button-primary -->
+            <button id="btn-cc" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" aria-pressed="true" aria-label="Toggle subtitles" class="inline-flex items-center justify-center rounded-full bg-accent text-on-accent px-gutter-md py-gutter-xs font-label text-label-lg hover:opacity-90 active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg">CC</span>
+            </button>
+
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Audio track" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">music_note</span>
+            </button>
+
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Equalizer" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span>
+            </button>
+
+            <button id="btn-mute" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle mute" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span id="mute-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">volume_up</span>
+            </button>
+
+            <button id="btn-lock" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Lock player controls" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface hover:bg-dark-surface-container-high/60 active:scale-95 transition-transform duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock_open</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Locked State Pill (Hidden by default) -->
+      <div id="unlock-overlay" hidden class="absolute bottom-safe-y right-safe-x z-20">
+        <button id="btn-unlock" type="button" aria-label="Unlock player controls" class="inline-flex items-center gap-gutter-xs rounded-full bg-dark-surface-container/90 border border-dark-outline-variant/60 text-dark-on-surface px-gutter-md py-gutter-sm font-label text-label-lg hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+          <span data-design-text-token="label-lg">Unlock</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const totalSeconds = 8473; // 02:21:13
+      let currentSeconds = 3341; // 00:55:41
+      let isPlaying = true;
+      let isMuted = false;
+      let ccEnabled = true;
+      const speeds = ['1x', '1.25x', '1.5x', '2x'];
+      let speedIdx = 0;
+      const aspects = ['Fit', 'Fill', '16:9'];
+      let aspectIdx = 0;
+
+      const timeEl = document.getElementById('time-current');
+      const fillEl = document.getElementById('scrubber-fill');
+      const thumbEl = document.getElementById('scrubber-thumb');
+      const trackEl = document.getElementById('scrubber-track');
+      const playPauseBtn = document.getElementById('btn-play-pause');
+      const playPauseIcon = document.getElementById('play-pause-icon');
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.min(totalSeconds, Math.round(sec)));
+        const h = String(Math.floor(s / 3600)).padStart(2, '0');
+        const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+        const r = String(s % 60).padStart(2, '0');
+        return h + ':' + m + ':' + r;
+      }
+
+      function updateProgress(sec) {
+        currentSeconds = Math.max(0, Math.min(totalSeconds, sec));
+        const pct = (currentSeconds / totalSeconds) * 100;
+        fillEl.style.width = pct.toFixed(1) + '%';
+        thumbEl.style.left = pct.toFixed(1) + '%';
+        timeEl.textContent = formatTime(currentSeconds);
+        trackEl.setAttribute('aria-valuenow', String(Math.round(currentSeconds)));
+      }
+
+      playPauseBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        playPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+        playPauseBtn.setAttribute('aria-label', isPlaying ? 'Pause video' : 'Play video');
+      });
+
+      document.getElementById('btn-rewind').addEventListener('click', function () {
+        updateProgress(currentSeconds - 10);
+      });
+
+      document.getElementById('btn-forward').addEventListener('click', function () {
+        updateProgress(currentSeconds + 10);
+      });
+
+      trackEl.addEventListener('click', function (e) {
+        const rect = trackEl.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        updateProgress(ratio * totalSeconds);
+      });
+
+      document.getElementById('btn-speed').addEventListener('click', function () {
+        speedIdx = (speedIdx + 1) % speeds.length;
+        document.getElementById('speed-label').textContent = speeds[speedIdx];
+      });
+
+      document.getElementById('btn-aspect').addEventListener('click', function () {
+        aspectIdx = (aspectIdx + 1) % aspects.length;
+        document.getElementById('aspect-label').textContent = aspects[aspectIdx];
+      });
+
+      const ccBtn = document.getElementById('btn-cc');
+      ccBtn.addEventListener('click', function () {
+        ccEnabled = !ccEnabled;
+        ccBtn.setAttribute('aria-pressed', String(ccEnabled));
+        ccBtn.className = ccEnabled
+          ? 'inline-flex items-center justify-center rounded-full bg-accent text-on-accent px-gutter-md py-gutter-xs font-label text-label-lg hover:opacity-90 active:scale-95 transition-transform duration-state-change ease-state-change'
+          : 'inline-flex items-center justify-center rounded-full bg-dark-surface-container/75 border border-dark-outline-variant/50 text-dark-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change ease-state-change';
+      });
+
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        isMuted = !isMuted;
+        document.getElementById('mute-icon').textContent = isMuted ? 'volume_off' : 'volume_up';
+      });
+
+      const lockTargets = ['player-header', 'player-center', 'player-footer', 'scrim-top', 'scrim-bottom'];
+      const unlockOverlay = document.getElementById('unlock-overlay');
+      document.getElementById('btn-lock').addEventListener('click', function () {
+        lockTargets.forEach(function (id) {
+          document.getElementById(id).hidden = true;
+        });
+        unlockOverlay.hidden = false;
+      });
+      document.getElementById('btn-unlock').addEventListener('click', function () {
+        lockTargets.forEach(function (id) {
+          document.getElementById(id).hidden = false;
+        });
+        unlockOverlay.hidden = true;
+      });
+    })();
+  </script>
+
+
+</body></html>

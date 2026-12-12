@@ -71,50 +71,51 @@ internal fun computeAdaptivePlayerMetrics(
     }
 
     val transportSpacing = when {
-        isTablet -> 32.dp
-        isNarrowWidth -> 8.dp
-        isLandscape -> 24.dp
-        else -> 14.dp
+        isTablet -> 36.dp
+        isNarrowWidth -> 10.dp
+        isLandscape -> 28.dp
+        else -> 16.dp
     }
 
     val playButtonSize = when {
-        isTablet -> 74.dp
-        isNarrowWidth -> 56.dp
-        else -> 62.dp
+        isTablet -> 64.dp
+        isNarrowWidth -> 52.dp
+        else -> 58.dp
     }
 
     val playIconSize = when {
-        isTablet -> 40.dp
-        isNarrowWidth -> 32.dp
-        else -> 36.dp
+        isTablet -> 34.dp
+        isNarrowWidth -> 28.dp
+        else -> 32.dp
     }
 
-    val secondaryButtonSize = if (isTablet) 54.dp else 46.dp
+    val secondaryButtonSize = if (isTablet) 52.dp else 48.dp
     val secondaryIconSize = when {
         isTablet -> 32.dp
         isNarrowWidth -> 26.dp
-        else -> 28.dp
+        else -> 30.dp
     }
 
     val hudHorizontalPadding = when {
-        isTablet -> 18.dp
-        isLandscape -> 12.dp
-        else -> 10.dp
+        isTablet -> 24.dp
+        isLandscape -> 24.dp
+        isNarrowWidth -> 12.dp
+        else -> 16.dp
     }
 
     val hudTopVerticalPadding = when {
-        isCompactHeight -> 4.dp
-        isTablet -> 10.dp
-        else -> 6.dp
+        isCompactHeight -> 10.dp
+        isTablet -> 16.dp
+        else -> 14.dp
     }
 
     val hudBottomVerticalPadding = when {
-        isCompactHeight -> 4.dp
-        isTablet -> 12.dp
-        else -> 8.dp
+        isCompactHeight -> 10.dp
+        isTablet -> 16.dp
+        else -> 14.dp
     }
 
-    val hudBarMaxWidth = if (isTablet) 960.dp else maxWidth
+    val hudBarMaxWidth = if (isTablet) 1040.dp else maxWidth
     val errorCardMaxWidth = if (isTablet) 460.dp else 360.dp
     val speedOverlayBottomPadding = when {
         isCompactHeight -> 86.dp

@@ -106,15 +106,7 @@ fun WelcomePermissionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -218,9 +210,9 @@ private fun WelcomeStepContent(onGetStarted: () -> Unit) {
                 onClick = onGetStarted,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(52.dp)
                     .testTag("welcome_get_started_button"),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
@@ -249,9 +241,9 @@ private fun WelcomeFeatureCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -259,19 +251,19 @@ private fun WelcomeFeatureCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -351,9 +343,9 @@ private fun PermissionStepContent(
             Spacer(modifier = Modifier.height(24.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     PermissionBullet("Automatically scans authorized device video folders via Android MediaStore")
@@ -375,9 +367,9 @@ private fun PermissionStepContent(
                 onClick = onRequestPermission,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(52.dp)
                     .testTag("grant_video_permission_button"),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(999.dp)
             ) {
                 Icon(
                     imageVector = if (permissionDenied) Icons.Rounded.Refresh else Icons.Rounded.FolderOpen,
@@ -397,9 +389,9 @@ private fun PermissionStepContent(
                 onClick = onPickSafFolder,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(50.dp)
                     .testTag("select_saf_folder_button"),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(999.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CreateNewFolder,
@@ -421,7 +413,7 @@ private fun PermissionStepContent(
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("open_app_settings_button"),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,

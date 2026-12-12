@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AccentColorSource
 import com.example.data.model.AccentPreset
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LiveStatusGreen
 
 private val quickCustomShadeSwatches: List<Pair<String, Long>> = listOf(
     "Mint" to 0xFF14B8A6L,
@@ -128,20 +130,20 @@ fun DynamicColorThemePicker(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Live Theme Preview Card
+        // 1. Live Theme Preview Card (Playing UI Style)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("theme_picker_live_preview"),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -154,9 +156,9 @@ fun DynamicColorThemePicker(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(LiveStatusGreen)
                         )
                         Text(
                             text = stringResource(R.string.theme_picker_preview_title),
@@ -166,67 +168,63 @@ fun DynamicColorThemePicker(
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
                             text = "${accentColorSource.label} • $liveHex",
                             style = MaterialTheme.typography.labelSmall,
+                            fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
 
-                // Mini interactive-looking FAZA Player accent preview strip
+                // Mini Playing UI transport preview strip
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = livePrimaryColor
+                        shape = CircleShape,
+                        color = livePrimaryColor,
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.theme_picker_preview_sample_button),
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.theme_picker_preview_sample_button),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    // Mini timeline track
+                    // Mini Playing UI scrubber track
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer)
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            )
+                            Box(
+                                modifier = Modifier
                                     .fillMaxWidth(0.64f)
-                                    .height(6.dp)
+                                    .height(4.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(livePrimaryColor)
                             )
@@ -238,26 +236,28 @@ fun DynamicColorThemePicker(
                             Text(
                                 text = "12:40",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = livePrimaryColor
+                                fontFamily = JetBrainsMonoFamily,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "19:55",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontFamily = JetBrainsMonoFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = livePrimaryColor
                     ) {
                         Text(
                             text = stringResource(R.string.theme_picker_preview_badge),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -268,23 +268,23 @@ fun DynamicColorThemePicker(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = supportsDynamicWallpaper) {
                     onToggleDynamicWallpaper(!isDynamicActive)
                 }
                 .testTag("dynamic_wallpaper_theme_toggle"),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             color = if (isDynamicActive) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.surfaceContainerLow
             },
             border = BorderStroke(
-                width = if (isDynamicActive) 1.4.dp else 1.dp,
+                width = 1.dp,
                 color = if (isDynamicActive) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 }
             )
         ) {
@@ -296,11 +296,11 @@ fun DynamicColorThemePicker(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (isDynamicActive) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -308,8 +308,8 @@ fun DynamicColorThemePicker(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = stringResource(R.string.theme_picker_dynamic_title),
                         tint = if (isDynamicActive) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                        else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -477,9 +477,9 @@ fun DynamicColorThemePicker(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("custom_accent_color_studio"),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             ) {
                 Column(
                     modifier = Modifier

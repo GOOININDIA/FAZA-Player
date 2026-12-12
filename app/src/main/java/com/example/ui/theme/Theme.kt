@@ -27,10 +27,11 @@ import com.example.data.model.AccentPreset
 import com.example.data.model.ThemeMode
 
 val FazaShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
@@ -40,16 +41,16 @@ private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
         primary = primary,
         onPrimary = contrastOnColor(primary),
         primaryContainer = container,
-        onPrimaryContainer = Color(0xFFFFEEF4),
-        secondary = accent.seedColor,
-        onSecondary = contrastOnColor(accent.seedColor),
+        onPrimaryContainer = Color(0xFFF4F5F7),
+        secondary = Color(0xFFCBD5E1),
+        onSecondary = Color(0xFF0F172A),
         secondaryContainer = DarkSurfaceHigh,
         onSecondaryContainer = DarkOnSurface,
         tertiary = Color(0xFFF59E0B),
         onTertiary = Color(0xFF1F1200),
         background = DarkBackground,
         onBackground = DarkOnSurface,
-        surface = DarkSurface,
+        surface = DarkBackground,
         onSurface = DarkOnSurface,
         surfaceVariant = DarkSurfaceVariant,
         onSurfaceVariant = DarkOnSurfaceVariant,
@@ -57,9 +58,9 @@ private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
         surfaceContainerLow = DarkSurface,
         surfaceContainer = DarkSurfaceVariant,
         surfaceContainerHigh = DarkSurfaceHigh,
-        surfaceContainerHighest = Color(0xFF2F2F42),
+        surfaceContainerHighest = DarkOutlineVariant,
         outline = DarkOutline,
-        outlineVariant = Color(0xFF242434),
+        outlineVariant = DarkOutlineVariant,
         error = Color(0xFFFF6B6B),
         onError = Color(0xFF290005)
     )
@@ -72,26 +73,26 @@ private fun buildLightColorScheme(accent: AccentPreset): ColorScheme {
         primary = primary,
         onPrimary = contrastOnColor(primary),
         primaryContainer = container,
-        onPrimaryContainer = Color(0xFF220515),
-        secondary = accent.seedColor.copy(alpha = 0.85f),
-        onSecondary = contrastOnColor(accent.seedColor),
+        onPrimaryContainer = Color(0xFF26000D),
+        secondary = Color(0xFF475569),
+        onSecondary = Color.White,
         secondaryContainer = LightSurfaceHigh,
         onSecondaryContainer = LightOnSurface,
         tertiary = Color(0xFFD97706),
         onTertiary = Color.White,
         background = LightBackground,
         onBackground = LightOnSurface,
-        surface = LightSurface,
+        surface = LightBackground,
         onSurface = LightOnSurface,
         surfaceVariant = LightSurfaceVariant,
         onSurfaceVariant = LightOnSurfaceVariant,
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = LightBackground,
+        surfaceContainerLow = LightSurface,
         surfaceContainer = LightSurfaceVariant,
         surfaceContainerHigh = LightSurfaceHigh,
-        surfaceContainerHighest = Color(0xFFE0D7E8),
+        surfaceContainerHighest = LightOutlineVariant,
         outline = LightOutline,
-        outlineVariant = Color(0xFFE7DFEE),
+        outlineVariant = LightOutlineVariant,
         error = Color(0xFFDC2626),
         onError = Color.White
     )
@@ -105,20 +106,20 @@ private fun buildCustomDarkColorScheme(seedArgb: Long): ColorScheme {
     val sat = hsv[1]
     val value = hsv[2]
 
-    // Ensure high contrast bright primary on dark surfaces
+    // Ensure high contrast vibrant primary on minimalist dark surfaces
     val darkPrimary = hsvToComposeColor(
         h = hue,
-        s = (sat * 0.78f).coerceIn(0.28f, 0.88f),
-        v = value.coerceIn(0.84f, 0.99f)
+        s = (sat * 0.84f).coerceIn(0.32f, 0.90f),
+        v = value.coerceIn(0.82f, 0.98f)
     )
     val darkContainer = hsvToComposeColor(
         h = hue,
         s = (sat * 0.85f).coerceIn(0.32f, 0.85f),
-        v = 0.34f
+        v = 0.28f
     )
     val onDarkContainer = hsvToComposeColor(
         h = hue,
-        s = (sat * 0.25f).coerceIn(0.06f, 0.28f),
+        s = (sat * 0.22f).coerceIn(0.06f, 0.26f),
         v = 0.98f
     )
     val secondary = hsvToComposeColor(
@@ -145,7 +146,7 @@ private fun buildCustomDarkColorScheme(seedArgb: Long): ColorScheme {
         onTertiary = contrastOnColor(tertiary),
         background = DarkBackground,
         onBackground = DarkOnSurface,
-        surface = DarkSurface,
+        surface = DarkBackground,
         onSurface = DarkOnSurface,
         surfaceVariant = DarkSurfaceVariant,
         onSurfaceVariant = DarkOnSurfaceVariant,
@@ -153,9 +154,9 @@ private fun buildCustomDarkColorScheme(seedArgb: Long): ColorScheme {
         surfaceContainerLow = DarkSurface,
         surfaceContainer = DarkSurfaceVariant,
         surfaceContainerHigh = DarkSurfaceHigh,
-        surfaceContainerHighest = Color(0xFF2F2F42),
+        surfaceContainerHighest = DarkOutlineVariant,
         outline = DarkOutline,
-        outlineVariant = Color(0xFF242434),
+        outlineVariant = DarkOutlineVariant,
         error = Color(0xFFFF6B6B),
         onError = Color(0xFF290005)
     )
@@ -169,7 +170,7 @@ private fun buildCustomLightColorScheme(seedArgb: Long): ColorScheme {
     val sat = hsv[1]
     val value = hsv[2]
 
-    // Ensure crisp legible primary on light surfaces
+    // Ensure crisp legible primary on light studio surfaces
     val lightPrimary = hsvToComposeColor(
         h = hue,
         s = sat.coerceIn(0.45f, 0.96f),
@@ -209,17 +210,17 @@ private fun buildCustomLightColorScheme(seedArgb: Long): ColorScheme {
         onTertiary = contrastOnColor(tertiary),
         background = LightBackground,
         onBackground = LightOnSurface,
-        surface = LightSurface,
+        surface = LightBackground,
         onSurface = LightOnSurface,
         surfaceVariant = LightSurfaceVariant,
         onSurfaceVariant = LightOnSurfaceVariant,
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = LightBackground,
+        surfaceContainerLow = LightSurface,
         surfaceContainer = LightSurfaceVariant,
         surfaceContainerHigh = LightSurfaceHigh,
-        surfaceContainerHighest = Color(0xFFE0D7E8),
+        surfaceContainerHighest = LightOutlineVariant,
         outline = LightOutline,
-        outlineVariant = Color(0xFFE7DFEE),
+        outlineVariant = LightOutlineVariant,
         error = Color(0xFFDC2626),
         onError = Color.White
     )
@@ -230,7 +231,7 @@ private fun hsvToComposeColor(h: Float, s: Float, v: Float): Color {
 }
 
 private fun contrastOnColor(background: Color): Color {
-    return if (background.luminance() > 0.48f) Color(0xFF140A12) else Color.White
+    return if (background.luminance() > 0.45f) Color(0xFF111318) else Color.White
 }
 
 @Composable

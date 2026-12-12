@@ -200,7 +200,7 @@ fun LocalMusicScreen(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledTonalIconButton(
+                IconButton(
                     onClick = {
                         when {
                             selectedPlaylist != null -> selectedPlaylistId = null
@@ -210,17 +210,18 @@ fun LocalMusicScreen(
                         }
                     },
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .testTag("local_music_back_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        modifier = Modifier.size(20.dp)
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -304,20 +305,20 @@ fun LocalMusicScreen(
                         val isSelected = selectedTab == tab
                         Surface(
                             onClick = { selectedTab = tab },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(999.dp),
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                MaterialTheme.colorScheme.surfaceContainer
                             },
                             border = if (isSelected) null else BorderStroke(
                                 1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                             ),
                             modifier = Modifier.testTag("music_tab_${tab.name.lowercase()}")
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -420,9 +421,9 @@ fun LocalMusicScreen(
                             if (!hasAudioPermission) {
                                 item(key = "audio_permission_card") {
                                     Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -452,7 +453,7 @@ fun LocalMusicScreen(
                                                             AndroidCompatHelper.requiredAudioPermissions()
                                                         )
                                                     },
-                                                    shape = RoundedCornerShape(12.dp),
+                                                    shape = RoundedCornerShape(999.dp),
                                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
@@ -464,7 +465,7 @@ fun LocalMusicScreen(
                                                     onClick = {
                                                         runCatching { pickAudioLauncher.launch(arrayOf("audio/*")) }
                                                     },
-                                                    shape = RoundedCornerShape(12.dp),
+                                                    shape = RoundedCornerShape(999.dp),
                                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
@@ -492,7 +493,7 @@ fun LocalMusicScreen(
                                     ) {
                                         Button(
                                             onClick = { onPlayQueue(songs, 0) },
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(999.dp),
                                             contentPadding = PaddingValues(horizontal = 10.dp),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -506,9 +507,10 @@ fun LocalMusicScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text("Play All", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                         }
-                                        FilledTonalButton(
+                                        OutlinedButton(
                                             onClick = { onPlayQueue(songs.shuffled(), 0) },
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                                             contentPadding = PaddingValues(horizontal = 10.dp),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -648,7 +650,7 @@ fun LocalMusicScreen(
                                         pendingTrackForNewPlaylist = null
                                         showCreatePlaylistDialog = true
                                     },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("music_create_playlist_button")
@@ -672,11 +674,11 @@ fun LocalMusicScreen(
                             } else {
                                 items(playlists, key = { it.id }) { playlist ->
                                     Surface(
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainer,
                                         border = BorderStroke(
                                             1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -692,8 +694,8 @@ fun LocalMusicScreen(
                                             MusicArtworkThumb(
                                                 artworkUriString = playlist.tracks.firstOrNull()?.artworkUriString,
                                                 title = playlist.name,
-                                                size = 52.dp,
-                                                cornerRadius = 14.dp
+                                                size = 50.dp,
+                                                cornerRadius = 10.dp
                                             )
                                             Spacer(modifier = Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {

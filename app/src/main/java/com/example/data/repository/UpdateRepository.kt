@@ -30,48 +30,43 @@ class UpdateRepository {
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
         const val CURRENT_RELEASE_DATE = "December 11, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.0 (BETA) → v1.3 (BETA)"
+        const val CHANGELOG_RANGE_LABEL = "v1.3 (BETA) → v1.4 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "System Default Display & Text Size",
-                description = "Updated app-wide typography to Android's System Default scale so text and UI sizes automatically match your device's system font and display size settings.",
-                category = "Display"
+                title = "Minimalist Video Playing UI",
+                description = "Redesigned the full-screen Video Playing UI with a sleek minimalist overlay, cleaner playback controls, and distraction-free HUD styling.",
+                category = "Player UI"
             ),
             ReleaseHighlight(
-                title = "Apache License 2.0 In-App Viewer",
-                description = "Added a dedicated License (Apache 2.0) screen inside About & Update with full open-source terms and a direct link to the official Apache 2.0 license.",
-                category = "License"
+                title = "Unified App-Wide Design Language",
+                description = "Refreshed the entire FAZA Player interface to match the crisp minimalist aesthetic of the new Playing UI across Home, Me, Tools, and sub-screens.",
+                category = "Design"
             ),
             ReleaseHighlight(
-                title = "Compact Floating Continue Playing Button",
-                description = "Added a compact circular FAZA button at the bottom-right of Home to resume your last watched video from its exact saved position or reopen the active player.",
-                category = "Home"
+                title = "Redesigned Setting Tab",
+                description = "Rebuilt Settings with clean rounded accordion cards for Theme and HW Settings, segmented pill controls, and streamlined navigation cards.",
+                category = "Settings"
             ),
             ReleaseHighlight(
-                title = "Automatic GitHub Updates & Direct Download",
-                description = "Automatically detects new GitHub releases on launch, reconnect, and resume, and downloads verified APK updates directly inside the app with live progress.",
+                title = "Redesigned About & Update Screen",
+                description = "Introduced an elevated app identity card, side-by-side pill update actions, grouped Guide & Support, Contact Us, and Legal cards, plus instant UPI copy feedback.",
+                category = "About & Update"
+            ),
+            ReleaseHighlight(
+                title = "Strict Single-Gesture Lock in Playing UI",
+                description = "Unified touch handling across the video player and timeline scrubber so only one gesture (brightness, volume, seek, pinch-to-zoom, 2x hold, or tap) runs per touch with zero accidental conflicts.",
+                category = "Gestures"
+            ),
+            ReleaseHighlight(
+                title = "Latest-Only GitHub App Updates",
+                description = "Simplified in-app GitHub updates to display only the single latest official release cleanly with direct APK download support.",
                 category = "Updates"
             ),
             ReleaseHighlight(
-                title = "Built-in Privacy & Policy Viewer",
-                description = "Added a Privacy & Policy option in About & Update that opens the official Privacy Policy inside a secure, crash-safe in-app web viewer.",
-                category = "Privacy"
-            ),
-            ReleaseHighlight(
-                title = "Cleaner Home Screen & Version Display",
-                description = "Removed the Recent Playing rail and menu entry for a cleaner Home layout while keeping resume progress intact, and hid internal build numbers from the UI.",
-                category = "UI Polish"
-            ),
-            ReleaseHighlight(
-                title = "Updated Application Guide",
-                description = "Expanded the searchable Application Guide in About & Update with walkthroughs for Continue Playing, automatic updates, Privacy & Policy, and Me stats.",
-                category = "Guide"
-            ),
-            ReleaseHighlight(
-                title = "Video Equalizer & Stability Improvements",
-                description = "Refined the 5-band video audio equalizer (Bass Boost, Vocal, Cinema, Night Mode) and added WebView renderer crash protection for smoother performance.",
-                category = "Stability"
+                title = "UI Lag Fixes, Bug Fixes & Updated Guide",
+                description = "Resolved UI frame drops and playback bugs for noticeably smoother scrolling and scrubbing, and refreshed the built-in Application Guide.",
+                category = "Performance"
             )
         )
 

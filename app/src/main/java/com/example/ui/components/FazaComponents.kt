@@ -138,9 +138,13 @@ fun FazaLogoBadge(
     if (withCardBackdrop) {
         Surface(
             modifier = modifier.size(size),
-            shape = RoundedCornerShape(size * 0.28f),
+            shape = RoundedCornerShape(10.dp),
             color = Color.White,
-            shadowElevation = 2.dp
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            ),
+            shadowElevation = 0.dp
         ) {
             Image(
                 painter = painterResource(id = R.drawable.faza_logo),
@@ -171,21 +175,14 @@ fun VideoThumbnail(
     val imageLoader = remember(context) { FazaImageLoader.get(context) }
 
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(
-                listOf(
-                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                )
-            )
-        ),
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Rounded.Movie,
             contentDescription = if (uriString.isNullOrBlank()) contentDescription else null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.size(26.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.size(24.dp)
         )
 
         if (!uriString.isNullOrBlank()) {
@@ -238,18 +235,8 @@ fun FloatingBottomNavBar(
         selectedTab.ordinal
     }
 
-    val containerGradient = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
-            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f)
-        )
-    )
-    val shellBorderBrush = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-        )
-    )
+    val shellBgColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+    val shellBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     Box(
         modifier = modifier
@@ -261,22 +248,21 @@ fun FloatingBottomNavBar(
         Surface(
             modifier = Modifier
                 .wrapContentWidth()
-                .height(58.dp)
+                .height(54.dp)
                 .testTag("floating_bottom_nav_bar"),
-            shape = RoundedCornerShape(29.dp),
-            color = Color.Transparent,
-            tonalElevation = 10.dp,
-            shadowElevation = 16.dp,
-            border = BorderStroke(width = 1.dp, brush = shellBorderBrush)
+            shape = RoundedCornerShape(999.dp),
+            color = shellBgColor,
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp,
+            border = BorderStroke(width = 1.dp, color = shellBorderColor)
         ) {
             Row(
                 modifier = Modifier
-                    .background(containerGradient)
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
                     .animateContentSize(
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium
                         )
                     )
                     .pointerInput(selectedTab, dragStepPx) {
@@ -322,35 +308,26 @@ fun FloatingBottomNavBar(
 
                     val pillBg by animateColorAsState(
                         targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f)
+                            MaterialTheme.colorScheme.primary
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(durationMillis = 220),
+                        animationSpec = tween(durationMillis = 180),
                         label = "compact_tab_bg_${tab.name}"
-                    )
-                    val pillBorder by animateColorAsState(
-                        targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = tween(durationMillis = 220),
-                        label = "compact_tab_border_${tab.name}"
                     )
                     val contentColor by animateColorAsState(
                         targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(durationMillis = 200),
+                        animationSpec = tween(durationMillis = 180),
                         label = "compact_tab_content_${tab.name}"
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (isActive) 1.1f else 1.0f,
+                        targetValue = if (isActive) 1.06f else 1.0f,
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMedium
                         ),
                         label = "compact_tab_icon_scale_${tab.name}"
@@ -358,15 +335,10 @@ fun FloatingBottomNavBar(
 
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(46.dp)
                             .widthIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(pillBg)
-                            .border(
-                                width = 1.dp,
-                                color = pillBorder,
-                                shape = RoundedCornerShape(24.dp)
-                            )
                             .semantics { selected = isActive }
                             .clickable(
                                 role = Role.Tab,
@@ -377,7 +349,7 @@ fun FloatingBottomNavBar(
                                     onSelectTab(tab)
                                 }
                             )
-                            .padding(horizontal = if (isActive) 14.dp else 12.dp)
+                            .padding(horizontal = if (isActive) 16.dp else 13.dp)
                             .testTag("nav_tab_${tab.name.lowercase()}"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -387,7 +359,7 @@ fun FloatingBottomNavBar(
                             contentDescription = tab.label,
                             tint = contentColor,
                             modifier = Modifier
-                                .size(21.dp)
+                                .size(20.dp)
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale
@@ -398,22 +370,22 @@ fun FloatingBottomNavBar(
                             visible = isActive,
                             enter = expandHorizontally(
                                 animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium
                                 ),
                                 expandFrom = Alignment.Start
-                            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                            ) + fadeIn(animationSpec = tween(durationMillis = 160)),
                             exit = shrinkHorizontally(
-                                animationSpec = tween(durationMillis = 170),
+                                animationSpec = tween(durationMillis = 150),
                                 shrinkTowards = Alignment.Start
-                            ) + fadeOut(animationSpec = tween(durationMillis = 120))
+                            ) + fadeOut(animationSpec = tween(durationMillis = 110))
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = contentColor,
                                     maxLines = 1,
                                     softWrap = false,
@@ -448,16 +420,21 @@ fun SettingsToggleRow(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(10.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -487,6 +464,31 @@ fun SettingsToggleRow(
             )
         )
     }
+}
+
+fun extractMediaTitleAndFormat(displayName: String, mimeType: String? = null): Pair<String, String?> {
+    val trimmed = displayName.trim()
+    val dotIndex = trimmed.lastIndexOf('.')
+    val extFromName = if (dotIndex in 1 until trimmed.lastIndex) {
+        trimmed.substring(dotIndex + 1).uppercase(Locale.US)
+    } else {
+        null
+    }
+    val validExts = setOf("MKV", "MP4", "WEBM", "MOV", "AVI", "M4V", "3GP", "TS", "FLV", "WMV", "MP3", "FLAC", "M4A", "WAV", "OGG", "AAC")
+    val ext = when {
+        extFromName != null && extFromName in validExts -> extFromName
+        mimeType != null && mimeType.contains("matroska", ignoreCase = true) -> "MKV"
+        mimeType != null && mimeType.contains("mp4", ignoreCase = true) -> "MP4"
+        mimeType != null && mimeType.contains("webm", ignoreCase = true) -> "WEBM"
+        mimeType != null && mimeType.contains("quicktime", ignoreCase = true) -> "MOV"
+        else -> null
+    }
+    val cleanTitle = if (extFromName != null && extFromName in validExts) {
+        trimmed.substring(0, dotIndex)
+    } else {
+        trimmed
+    }
+    return cleanTitle to ext
 }
 
 fun formatDuration(durationMs: Long, alwaysShowHours: Boolean = false): String {

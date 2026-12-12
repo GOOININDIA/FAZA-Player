@@ -1,6 +1,7 @@
 package com.example.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,7 +12,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,35 +28,33 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
@@ -59,23 +63,33 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +103,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Immutable
 internal sealed interface PlayerGestureFeedback {
@@ -463,15 +478,26 @@ private fun VerticalGestureMeter(
     }
 }
 
+private val OverlayOnSurface = Color(0xFFF4F5F7)
+private val OverlayOnSurfaceVariant = Color(0xFFA4AAB6)
+private val OverlaySurfaceContainer = Color(0xFF1B1F26)
+private val OverlaySurfaceContainerHigh = Color(0xFF252A34)
+private val OverlayOutlineVariant = Color(0xFF2F3542)
+private val OverlayLiveDotGreen = Color(0xFF22C55E)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerTransportHud(
     visible: Boolean,
     controlsLocked: Boolean,
+    videoTitle: String,
+    videoFormatBadge: String?,
     isPlaying: Boolean,
     isVideoPlayback: Boolean,
     isMuted: Boolean,
     hasNextVideo: Boolean,
     currentPositionMs: Long,
+    bufferedPositionMs: Long,
     durationMs: Long,
     playbackSpeed: Float,
     showSpeedOverlay: Boolean,
@@ -512,45 +538,53 @@ internal fun PlayerTransportHud(
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    val onAccentColor = MaterialTheme.colorScheme.onPrimary
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(180)),
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(150)),
         modifier = modifier.fillMaxSize()
     ) {
         if (controlsLocked) {
+            // Minimalist Bottom-Right Unlock Pill matching reference design
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .displayCutoutPadding()
-                    .padding(horizontal = metrics.hudHorizontalPadding, vertical = 12.dp)
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = metrics.hudHorizontalPadding,
+                        vertical = metrics.hudBottomVerticalPadding
+                    )
             ) {
                 Surface(
                     onClick = onUnlockControls,
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0C1017).copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    color = OverlaySurfaceContainer.copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
+                        .align(Alignment.BottomEnd)
                         .testTag("player_unlock_controls_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Unlock Player Controls",
-                            tint = MaterialTheme.colorScheme.primary,
+                            contentDescription = "Unlock player controls",
+                            tint = OverlayOnSurface,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Locked",
-                            color = Color.White,
+                            text = "Unlock",
+                            color = OverlayOnSurface,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.labelLarge,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -558,377 +592,388 @@ internal fun PlayerTransportHud(
                 }
             }
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.72f),
-                                0.28f to Color.Transparent,
-                                0.68f to Color.Transparent,
-                                1.0f to Color.Black.copy(alpha = 0.84f)
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Subtle Top & Bottom Gradient Scrims (clean cinema framing without heavy boxes)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (metrics.isCompactHeight) 92.dp else 118.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Black.copy(alpha = 0.80f),
+                                    0.52f to Color.Black.copy(alpha = 0.35f),
+                                    1.0f to Color.Transparent
+                                )
                             )
                         )
-                    )
-                    .displayCutoutPadding()
-            ) {
-                // 1. Redesigned Top Floating Action Bar
-                Row(
+                )
+
+                Box(
                     modifier = Modifier
-                        .widthIn(max = metrics.hudBarMaxWidth)
                         .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                        .padding(
-                            horizontal = metrics.hudHorizontalPadding,
-                            vertical = metrics.hudTopVerticalPadding
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GlassCircleIconButton(
-                        onClick = onClose,
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Exit Player",
-                        size = 44.dp,
-                        iconSize = 22.dp,
-                        modifier = Modifier.testTag("player_close_button")
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    GlassCircleIconButton(
-                        onClick = onOpenGestureTutorial,
-                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = stringResource(R.string.gesture_tutorial_open),
-                        size = 44.dp,
-                        iconSize = 21.dp,
-                        modifier = Modifier.testTag("player_gesture_guide_button")
-                    )
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    // One-Tap Save Current Timestamp + Open Bookmarks Drawer Pill
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (showBookmarksOverlay) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                        } else {
-                            Color(0xFF0C1017).copy(alpha = 0.56f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (showBookmarksOverlay || bookmarkPositionsMs.isNotEmpty()) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-                            } else {
-                                Color.White.copy(alpha = 0.14f)
-                            }
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
-                        ) {
-                            IconButton(
-                                onClick = onQuickAddBookmark,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("player_quick_bookmark_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BookmarkAdd,
-                                    contentDescription = stringResource(R.string.bookmark_quick_add_desc),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Surface(
-                                onClick = onToggleBookmarksOverlay,
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.Transparent,
-                                modifier = Modifier.testTag("player_bookmarks_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bookmarks,
-                                        contentDescription = stringResource(R.string.bookmark_open_list_desc),
-                                        tint = if (showBookmarksOverlay || bookmarkPositionsMs.isNotEmpty()) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            Color.White
-                                        },
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    if (bookmarkPositionsMs.isNotEmpty()) {
-                                        Text(
-                                            text = "${bookmarkPositionsMs.size}",
-                                            color = Color.White,
-                                            fontFamily = JetBrainsMonoFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0xFF0C1017).copy(alpha = 0.56f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Surface(
-                                onClick = onCycleResizeMode,
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.Transparent,
-                                modifier = Modifier.testTag("player_resize_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AspectRatio,
-                                        contentDescription = "Switch Aspect Ratio",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = activeResizeMode.label,
-                                        color = Color.White,
-                                        fontFamily = OutfitFontFamily,
-                                        fontWeight = FontWeight.Medium,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = onEnterMiniPlayer,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("player_pip_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PictureInPictureAlt,
-                                    contentDescription = stringResource(R.string.player_mini_enter),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onToggleOrientation,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("player_orientation_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ScreenRotation,
-                                    contentDescription = "Toggle Orientation",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 2. Redesigned Center Cinema Transport Cluster
-                Row(
-                    modifier = Modifier.align(Alignment.Center),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(metrics.transportSpacing)
-                ) {
-                    GlassCircleIconButton(
-                        onClick = onPreviousVideo,
-                        icon = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous Video",
-                        size = metrics.secondaryButtonSize,
-                        iconSize = metrics.secondaryIconSize - 2.dp
-                    )
-
-                    GlassCircleIconButton(
-                        onClick = onRewind10,
-                        icon = Icons.Rounded.Replay10,
-                        contentDescription = "Rewind 10 seconds",
-                        size = metrics.secondaryButtonSize,
-                        iconSize = metrics.secondaryIconSize - 2.dp
-                    )
-
-                    // Hero Primary Play/Pause Circle with Subtle Luminous Ring
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                        modifier = Modifier.size(metrics.playButtonSize + 10.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                                shadowElevation = 10.dp,
-                                modifier = Modifier.size(metrics.playButtonSize)
-                            ) {
-                                IconButton(
-                                    onClick = onTogglePlayPause,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("player_play_pause_button")
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = if (isPlaying) "Pause" else "Play",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(metrics.playIconSize)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    GlassCircleIconButton(
-                        onClick = onForward10,
-                        icon = Icons.Rounded.Forward10,
-                        contentDescription = "Forward 10 seconds",
-                        size = metrics.secondaryButtonSize,
-                        iconSize = metrics.secondaryIconSize - 2.dp
-                    )
-
-                    GlassCircleIconButton(
-                        onClick = onNextVideo,
-                        enabled = hasNextVideo,
-                        icon = Icons.Rounded.SkipNext,
-                        contentDescription = "Next Video",
-                        size = metrics.secondaryButtonSize,
-                        iconSize = metrics.secondaryIconSize - 2.dp
-                    )
-                }
-
-                // 3. Redesigned Bottom Frosted Cinema Control Dock
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF0C1017).copy(alpha = 0.62f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f)),
-                    modifier = Modifier
-                        .widthIn(max = metrics.hudBarMaxWidth)
-                        .fillMaxWidth()
+                        .height(if (metrics.isCompactHeight) 120.dp else 152.dp)
                         .align(Alignment.BottomCenter)
-                        .padding(
-                            horizontal = metrics.hudHorizontalPadding,
-                            vertical = metrics.hudBottomVerticalPadding
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.45f to Color.Black.copy(alpha = 0.50f),
+                                    1.0f to Color.Black.copy(alpha = 0.90f)
+                                )
+                            )
                         )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(
-                            horizontal = if (metrics.isTablet) 16.dp else 12.dp,
-                            vertical = if (metrics.isCompactHeight) 4.dp else 8.dp
-                        )
-                    ) {
-                        val sliderMax = durationMs.coerceAtLeast(1L).toFloat()
-                        val showHours = durationMs >= 3_600_000L
+                )
 
+                // Safe-Area Interactive HUD Container
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .displayCutoutPadding()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    // 1. Minimalist Top Bar: Back + Live Dot + Title + Format Badge | Bookmark + Fit Pill + PiP + Rotate + Help
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = metrics.hudBarMaxWidth)
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .padding(
+                                horizontal = metrics.hudHorizontalPadding,
+                                vertical = metrics.hudTopVerticalPadding
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Left: Back + Status Dot + Title + Format Badge
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = formatDuration(currentPositionMs, showHours),
-                                color = Color.White,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                style = if (metrics.isTablet) {
-                                    MaterialTheme.typography.labelMedium
-                                } else {
-                                    MaterialTheme.typography.labelSmall
-                                },
-                                maxLines = 1,
-                                softWrap = false
+                            MinimalistHudIconButton(
+                                onClick = onClose,
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Go back",
+                                size = 44.dp,
+                                iconSize = 22.dp,
+                                tint = OverlayOnSurface,
+                                modifier = Modifier.testTag("player_close_button")
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(if (metrics.isCompactHeight) 24.dp else 28.dp),
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isPlaying) OverlayLiveDotGreen else OverlayOnSurfaceVariant.copy(alpha = 0.7f)
+                                    )
+                            )
+
+                            Text(
+                                text = videoTitle,
+                                color = OverlayOnSurface,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = if (metrics.isNarrowWidth) 15.sp else 18.sp,
+                                lineHeight = if (metrics.isNarrowWidth) 20.sp else 24.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .testTag("player_header_title")
+                            )
+
+                            if (!videoFormatBadge.isNullOrBlank() && !metrics.isNarrowWidth) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = OverlaySurfaceContainerHigh.copy(alpha = 0.82f)
+                                ) {
+                                    Text(
+                                        text = videoFormatBadge,
+                                        color = OverlayOnSurfaceVariant,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        letterSpacing = 0.25.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Right: Minimalist Utility Actions
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (metrics.isNarrowWidth) 2.dp else 4.dp)
+                        ) {
+                            // Bookmark Add (tap = quick add; long-press = bookmarks list) + optional count pill
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .combinedClickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = true, color = OverlayOnSurface),
+                                        role = Role.Button,
+                                        onClickLabel = stringResource(R.string.bookmark_quick_add_desc),
+                                        onClick = onQuickAddBookmark,
+                                        onLongClick = onToggleBookmarksOverlay
+                                    )
+                                    .testTag("player_quick_bookmark_button"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Slider(
-                                    value = currentPositionMs.coerceIn(0L, durationMs.coerceAtLeast(1L)).toFloat(),
-                                    onValueChange = { onSeekTo(it.toLong()) },
-                                    valueRange = 0f..sliderMax,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = MaterialTheme.colorScheme.primary,
-                                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                                        inactiveTrackColor = Color.White.copy(alpha = 0.24f)
-                                    ),
-                                    modifier = Modifier.fillMaxSize()
+                                Icon(
+                                    imageVector = Icons.Rounded.BookmarkAdd,
+                                    contentDescription = stringResource(R.string.bookmark_quick_add_desc),
+                                    tint = if (showBookmarksOverlay) accentColor else OverlayOnSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                            }
 
-                                // Visual timeline bookmark markers along the seek bar
-                                if (bookmarkPositionsMs.isNotEmpty() && durationMs > 0L) {
-                                    val markerColor = MaterialTheme.colorScheme.tertiary
-                                    Canvas(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 10.dp)
+                            if (bookmarkPositionsMs.isNotEmpty() || showBookmarksOverlay) {
+                                Surface(
+                                    onClick = onToggleBookmarksOverlay,
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (showBookmarksOverlay) {
+                                        accentColor.copy(alpha = 0.24f)
+                                    } else {
+                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (showBookmarksOverlay) accentColor.copy(alpha = 0.7f)
+                                        else OverlayOutlineVariant.copy(alpha = 0.55f)
+                                    ),
+                                    modifier = Modifier.testTag("player_bookmarks_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        val cy = size.height / 2f
-                                        val tickHalf = 5.5.dp.toPx()
-                                        val strokeW = 2.6.dp.toPx()
-                                        bookmarkPositionsMs.forEach { posMs ->
-                                            val frac = (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-                                            val x = size.width * frac
-                                            drawLine(
-                                                color = Color.Black.copy(alpha = 0.55f),
-                                                start = Offset(x, cy - tickHalf - 1.dp.toPx()),
-                                                end = Offset(x, cy + tickHalf + 1.dp.toPx()),
-                                                strokeWidth = strokeW + 2.dp.toPx(),
-                                                cap = StrokeCap.Round
-                                            )
-                                            drawLine(
-                                                color = markerColor,
-                                                start = Offset(x, cy - tickHalf),
-                                                end = Offset(x, cy + tickHalf),
-                                                strokeWidth = strokeW,
-                                                cap = StrokeCap.Round
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bookmarks,
+                                            contentDescription = stringResource(R.string.bookmark_open_list_desc),
+                                            tint = accentColor,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        if (bookmarkPositionsMs.isNotEmpty()) {
+                                            Text(
+                                                text = "${bookmarkPositionsMs.size}",
+                                                color = OverlayOnSurface,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
                                 }
                             }
 
+                            // Fit / Aspect Ratio Pill matching reference design
+                            Surface(
+                                onClick = onCycleResizeMode,
+                                shape = RoundedCornerShape(999.dp),
+                                color = OverlaySurfaceContainer.copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.55f)),
+                                modifier = Modifier.testTag("player_resize_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(
+                                        horizontal = if (metrics.isNarrowWidth) 10.dp else 14.dp,
+                                        vertical = 7.dp
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FitScreen,
+                                        contentDescription = "Switch aspect ratio",
+                                        tint = OverlayOnSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = activeResizeMode.label,
+                                        color = OverlayOnSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            MinimalistHudIconButton(
+                                onClick = onEnterMiniPlayer,
+                                icon = Icons.Rounded.PictureInPictureAlt,
+                                contentDescription = stringResource(R.string.player_mini_enter),
+                                size = 44.dp,
+                                iconSize = 20.dp,
+                                tint = OverlayOnSurface,
+                                modifier = Modifier.testTag("player_pip_button")
+                            )
+
+                            MinimalistHudIconButton(
+                                onClick = onToggleOrientation,
+                                icon = Icons.Rounded.ScreenRotation,
+                                contentDescription = "Rotate screen",
+                                size = 44.dp,
+                                iconSize = 20.dp,
+                                tint = OverlayOnSurface,
+                                modifier = Modifier.testTag("player_orientation_button")
+                            )
+
+                            if (!metrics.isNarrowWidth) {
+                                MinimalistHudIconButton(
+                                    onClick = onOpenGestureTutorial,
+                                    icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                                    contentDescription = stringResource(R.string.gesture_tutorial_open),
+                                    size = 44.dp,
+                                    iconSize = 20.dp,
+                                    tint = OverlayOnSurfaceVariant,
+                                    modifier = Modifier.testTag("player_gesture_guide_button")
+                                )
+                            }
+                        }
+                    }
+
+                    // 2. Open Center Transport Controls (clean bare icons + focal solid accent Play/Pause)
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(metrics.transportSpacing)
+                    ) {
+                        MinimalistHudIconButton(
+                            onClick = onPreviousVideo,
+                            icon = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Previous video",
+                            size = 48.dp,
+                            iconSize = metrics.secondaryIconSize - 3.dp,
+                            tint = OverlayOnSurface
+                        )
+
+                        MinimalistHudIconButton(
+                            onClick = onRewind10,
+                            icon = Icons.Rounded.Replay10,
+                            contentDescription = "Rewind 10 seconds",
+                            size = metrics.secondaryButtonSize,
+                            iconSize = metrics.secondaryIconSize,
+                            tint = OverlayOnSurface
+                        )
+
+                        // Focal Solid Accent Play/Pause Button (exact focal circle from reference)
+                        Surface(
+                            onClick = onTogglePlayPause,
+                            shape = CircleShape,
+                            color = accentColor,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .size(metrics.playButtonSize)
+                                .testTag("player_play_pause_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause video" else "Play video",
+                                    tint = onAccentColor,
+                                    modifier = Modifier.size(metrics.playIconSize)
+                                )
+                            }
+                        }
+
+                        MinimalistHudIconButton(
+                            onClick = onForward10,
+                            icon = Icons.Rounded.Forward10,
+                            contentDescription = "Forward 10 seconds",
+                            size = metrics.secondaryButtonSize,
+                            iconSize = metrics.secondaryIconSize,
+                            tint = OverlayOnSurface
+                        )
+
+                        MinimalistHudIconButton(
+                            onClick = onNextVideo,
+                            enabled = hasNextVideo,
+                            icon = Icons.Rounded.SkipNext,
+                            contentDescription = "Next video",
+                            size = 48.dp,
+                            iconSize = metrics.secondaryIconSize - 3.dp,
+                            tint = if (hasNextVideo) OverlayOnSurface else OverlayOnSurfaceVariant.copy(alpha = 0.45f)
+                        )
+                    }
+
+                    // 3. Minimalist Bottom Scrubber & Utility Bar (directly over bottom gradient scrim)
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = metrics.hudBarMaxWidth)
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                horizontal = metrics.hudHorizontalPadding,
+                                vertical = metrics.hudBottomVerticalPadding
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 6.dp else 8.dp)
+                    ) {
+                        val showHours = durationMs >= 3_600_000L
+                        var scrubbingFraction by remember { mutableStateOf<Float?>(null) }
+                        val displayPositionMs = scrubbingFraction?.let { frac ->
+                            (frac * durationMs.coerceAtLeast(0L)).roundToLong()
+                        } ?: currentPositionMs
+
+                        // Scrubber Row: Current Time — Custom Buffered Minimalist Track — Total Time
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Text(
-                                text = formatDuration(durationMs, showHours),
-                                color = Color.White.copy(alpha = 0.78f),
+                                text = formatDuration(displayPositionMs, showHours),
+                                color = OverlayOnSurface,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Medium,
-                                style = if (metrics.isTablet) {
-                                    MaterialTheme.typography.labelMedium
-                                } else {
-                                    MaterialTheme.typography.labelSmall
-                                },
+                                fontSize = 12.sp,
                                 maxLines = 1,
-                                softWrap = false
+                                softWrap = false,
+                                modifier = Modifier.testTag("player_time_current")
+                            )
+
+                            MinimalistVideoScrubber(
+                                positionMs = displayPositionMs,
+                                bufferedPositionMs = bufferedPositionMs,
+                                durationMs = durationMs,
+                                bookmarkPositionsMs = bookmarkPositionsMs,
+                                accentColor = accentColor,
+                                onScrubPreview = { frac -> scrubbingFraction = frac },
+                                onSeekCommitted = { targetMs ->
+                                    scrubbingFraction = null
+                                    onSeekTo(targetMs)
+                                },
+                                onScrubCancel = { scrubbingFraction = null },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("player_scrubber_track")
+                            )
+
+                            Text(
+                                text = formatDuration(durationMs, showHours),
+                                color = OverlayOnSurfaceVariant,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("player_time_duration")
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(if (metrics.isCompactHeight) 2.dp else 4.dp))
-
+                        // Utility Controls Row: Subtle Gesture Hint (left) | Clean Pill & Icon Controls (right)
                         val showGestureHint = metrics.isLandscape || metrics.isTablet
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -936,19 +981,20 @@ internal fun PlayerTransportHud(
                             horizontalArrangement = if (showGestureHint) {
                                 Arrangement.SpaceBetween
                             } else {
-                                Arrangement.SpaceEvenly
+                                Arrangement.Center
                             }
                         ) {
                             if (showGestureHint) {
                                 Text(
-                                    text = "Swipe to seek • Hold 2x • Pinch zoom",
-                                    color = Color.White.copy(alpha = 0.56f),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Swipe to seek · Hold 2x · Pinch to zoom",
+                                    color = OverlayOnSurfaceVariant,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .weight(1f, fill = false)
-                                        .padding(end = 10.dp)
+                                        .padding(end = 12.dp)
                                 )
                             }
 
@@ -956,334 +1002,168 @@ internal fun PlayerTransportHud(
                                 modifier = if (showGestureHint) Modifier else Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = if (showGestureHint) {
-                                    Arrangement.spacedBy(if (metrics.isNarrowWidth) 6.dp else 8.dp)
+                                    Arrangement.spacedBy(4.dp)
                                 } else {
                                     Arrangement.SpaceBetween
                                 }
                             ) {
+                                // Speed Pill (1x)
                                 val isCustomSpeed = abs(playbackSpeed - 1.0f) >= 0.01f
+                                val speedHighlighted = showSpeedOverlay || isCustomSpeed
                                 Surface(
+                                    onClick = onToggleSpeedOverlay,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (showSpeedOverlay || isCustomSpeed) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
+                                    color = if (speedHighlighted) {
+                                        accentColor.copy(alpha = 0.22f)
                                     } else {
-                                        Color.White.copy(alpha = 0.11f)
+                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
                                     },
                                     border = BorderStroke(
                                         1.dp,
-                                        if (showSpeedOverlay || isCustomSpeed) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.14f)
-                                        }
+                                        if (speedHighlighted) accentColor.copy(alpha = 0.72f)
+                                        else OverlayOutlineVariant.copy(alpha = 0.55f)
                                     ),
-                                    onClick = onToggleSpeedOverlay,
                                     modifier = Modifier.testTag("player_speed_button")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(
-                                            horizontal = if (metrics.isTablet) 14.dp else 10.dp,
-                                            vertical = if (metrics.isTablet) 8.dp else 6.dp
-                                        ),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Speed,
-                                            contentDescription = "Playback Speed",
-                                            tint = if (showSpeedOverlay || isCustomSpeed) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                Color.White
-                                            },
-                                            modifier = Modifier.size(if (metrics.isTablet) 17.dp else 15.dp)
+                                            contentDescription = "Playback speed",
+                                            tint = if (speedHighlighted) accentColor else OverlayOnSurface,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = formatPlaybackSpeed(playbackSpeed),
-                                            color = Color.White,
-                                            fontFamily = JetBrainsMonoFamily,
+                                            color = OverlayOnSurface,
                                             fontWeight = FontWeight.SemiBold,
-                                            style = if (metrics.isTablet) {
-                                                MaterialTheme.typography.labelMedium
-                                            } else {
-                                                MaterialTheme.typography.labelSmall
-                                            },
+                                            fontSize = 13.sp,
                                             maxLines = 1,
                                             softWrap = false
                                         )
                                     }
                                 }
 
-                                if (isVideoPlayback) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = Color.White.copy(alpha = 0.11f),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                                        modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = onStartOver,
-                                            modifier = Modifier.testTag("player_start_over_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Replay,
-                                                contentDescription = stringResource(R.string.player_start_over),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                val subtitleActive = activeTrackOverlayTab == TrackOverlayTab.SUBTITLES ||
-                                    (subtitlesEnabled && hasSubtitles)
+                                // CC Pill (solid accent when subtitles enabled/active, subtle dark pill when off)
+                                val ccActive = activeTrackOverlayTab == TrackOverlayTab.SUBTITLES ||
+                                    (subtitlesEnabled && (hasSubtitles || activeTrackOverlayTab == null))
                                 Surface(
-                                    shape = CircleShape,
-                                    color = if (subtitleActive) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
+                                    onClick = onOpenSubtitlesOverlay,
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (ccActive) {
+                                        accentColor
                                     } else {
-                                        Color.White.copy(alpha = 0.11f)
+                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
                                     },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (subtitleActive) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.14f)
-                                        }
-                                    ),
-                                    modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
+                                    border = if (ccActive) {
+                                        null
+                                    } else {
+                                        BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.55f))
+                                    },
+                                    modifier = Modifier.testTag("player_subtitles_button")
                                 ) {
-                                    IconButton(
-                                        onClick = onOpenSubtitlesOverlay,
-                                        modifier = Modifier.testTag("player_subtitles_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = if (subtitlesEnabled) {
-                                                Icons.Rounded.ClosedCaption
-                                            } else {
-                                                Icons.Rounded.ClosedCaptionDisabled
-                                            },
-                                            contentDescription = "Subtitles",
-                                            tint = if (subtitleActive) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                Color.White
-                                            },
-                                            modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "CC",
+                                        color = if (ccActive) onAccentColor else OverlayOnSurfaceVariant,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
                                 }
 
+                                // Audio Track Icon
                                 val audioActive = activeTrackOverlayTab == TrackOverlayTab.AUDIO
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (audioActive) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.11f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (audioActive) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.14f)
-                                        }
-                                    ),
-                                    modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = onOpenAudioOverlay,
-                                        modifier = Modifier.testTag("player_audio_track_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Audiotrack,
-                                            contentDescription = "Audio Language",
-                                            tint = if (audioActive) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                Color.White
-                                            },
-                                            modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
+                                MinimalistHudIconButton(
+                                    onClick = onOpenAudioOverlay,
+                                    icon = Icons.Rounded.MusicNote,
+                                    contentDescription = "Audio track",
+                                    size = 40.dp,
+                                    iconSize = 20.dp,
+                                    tint = if (audioActive) accentColor else OverlayOnSurface,
+                                    modifier = Modifier.testTag("player_audio_track_button")
+                                )
+
+                                // Equalizer Icon (with subtle active indicator dot when EQ is enabled)
+                                val eqHighlight = showEqualizerOverlay || equalizerEnabled
+                                Box(contentAlignment = Alignment.Center) {
+                                    MinimalistHudIconButton(
+                                        onClick = onToggleEqualizerOverlay,
+                                        icon = Icons.Rounded.GraphicEq,
+                                        contentDescription = stringResource(R.string.video_eq_open_desc),
+                                        size = 40.dp,
+                                        iconSize = 20.dp,
+                                        tint = if (eqHighlight) accentColor else OverlayOnSurface,
+                                        modifier = Modifier.testTag("player_equalizer_button")
+                                    )
+                                    if (equalizerEnabled && !showEqualizerOverlay) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 6.dp, end = 6.dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(accentColor)
                                         )
                                     }
                                 }
 
-                                val eqHighlight = showEqualizerOverlay || equalizerEnabled
-                                if (equalizerEnabled && (metrics.isLandscape || metrics.isTablet)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.26f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
-                                        onClick = onToggleEqualizerOverlay,
-                                        modifier = Modifier.testTag("player_equalizer_button")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = if (metrics.isTablet) 12.dp else 9.dp,
-                                                vertical = if (metrics.isTablet) 8.dp else 6.dp
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Equalizer,
-                                                contentDescription = stringResource(R.string.video_eq_open_desc),
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(if (metrics.isTablet) 17.dp else 15.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = equalizerPresetLabel,
-                                                color = Color.White,
-                                                fontFamily = OutfitFontFamily,
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = if (metrics.isTablet) {
-                                                    MaterialTheme.typography.labelMedium
-                                                } else {
-                                                    MaterialTheme.typography.labelSmall
-                                                },
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (eqHighlight) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.11f)
-                                        },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (eqHighlight) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                            } else {
-                                                Color.White.copy(alpha = 0.14f)
-                                            }
-                                        ),
-                                        modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = onToggleEqualizerOverlay,
-                                            modifier = Modifier.testTag("player_equalizer_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Equalizer,
-                                                contentDescription = stringResource(R.string.video_eq_open_desc),
-                                                tint = if (eqHighlight) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    Color.White
-                                                },
-                                                modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
+                                // Volume / Mute Icon (tap = mute/unmute, long-press = Extra Volume 200% boost)
                                 val extraVolActive = extraVolumeEnabled && extraVolumePercent > 100
-                                val extraVolHighlight = showExtraVolumeOverlay || extraVolActive
-                                val extraVolTint = if (extraVolActive && extraVolumePercent > 150) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
                                 if (extraVolActive) {
+                                    val boostTint = if (extraVolumePercent > 150) {
+                                        MaterialTheme.colorScheme.tertiary
+                                    } else {
+                                        accentColor
+                                    }
                                     Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = extraVolTint.copy(alpha = 0.26f),
-                                        border = BorderStroke(1.dp, extraVolTint.copy(alpha = 0.8f)),
                                         onClick = onToggleExtraVolumeOverlay,
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = boostTint.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, boostTint.copy(alpha = 0.72f)),
                                         modifier = Modifier.testTag("player_extra_volume_button")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = if (metrics.isTablet) 12.dp else 8.dp,
-                                                vertical = if (metrics.isTablet) 8.dp else 6.dp
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.GraphicEq,
+                                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                                                 contentDescription = stringResource(R.string.player_extra_volume_title),
-                                                tint = extraVolTint,
-                                                modifier = Modifier.size(if (metrics.isTablet) 17.dp else 15.dp)
+                                                tint = boostTint,
+                                                modifier = Modifier.size(16.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(3.dp))
                                             Text(
                                                 text = "$extraVolumePercent%",
-                                                color = Color.White,
+                                                color = OverlayOnSurface,
                                                 fontFamily = JetBrainsMonoFamily,
                                                 fontWeight = FontWeight.SemiBold,
-                                                style = if (metrics.isTablet) {
-                                                    MaterialTheme.typography.labelMedium
-                                                } else {
-                                                    MaterialTheme.typography.labelSmall
-                                                },
+                                                fontSize = 12.sp,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
                                         }
                                     }
                                 } else {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (extraVolHighlight) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.11f)
-                                        },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (extraVolHighlight) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                            } else {
-                                                Color.White.copy(alpha = 0.14f)
-                                            }
-                                        ),
-                                        modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = onToggleExtraVolumeOverlay,
-                                            modifier = Modifier.testTag("player_extra_volume_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.GraphicEq,
-                                                contentDescription = stringResource(R.string.player_extra_volume_title),
-                                                tint = if (extraVolHighlight) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    Color.White
-                                                },
-                                                modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .combinedClickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = ripple(bounded = true, color = OverlayOnSurface),
+                                                role = Role.Button,
+                                                onClickLabel = if (isMuted) "Unmute audio" else "Mute audio",
+                                                onClick = onToggleMute,
+                                                onLongClick = onToggleExtraVolumeOverlay
                                             )
-                                        }
-                                    }
-                                }
-
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isMuted) {
-                                        MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.11f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isMuted) {
-                                            MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.14f)
-                                        }
-                                    ),
-                                    modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = onToggleMute,
-                                        modifier = Modifier.testTag("player_mute_button")
+                                            .testTag("player_mute_button"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = if (isMuted) {
@@ -1291,31 +1171,27 @@ internal fun PlayerTransportHud(
                                             } else {
                                                 Icons.AutoMirrored.Rounded.VolumeUp
                                             },
-                                            contentDescription = if (isMuted) "Unmute Audio" else "Mute Audio",
-                                            tint = if (isMuted) MaterialTheme.colorScheme.error else Color.White,
-                                            modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
+                                            contentDescription = if (isMuted) "Unmute audio" else "Toggle mute",
+                                            tint = when {
+                                                isMuted -> MaterialTheme.colorScheme.error
+                                                showExtraVolumeOverlay -> accentColor
+                                                else -> OverlayOnSurface
+                                            },
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.11f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                                    modifier = Modifier.size(if (metrics.isTablet) 44.dp else 38.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = onLockControls,
-                                        modifier = Modifier.testTag("player_lock_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.LockOpen,
-                                            contentDescription = "Lock Controls",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(if (metrics.isTablet) 21.dp else 18.dp)
-                                        )
-                                    }
-                                }
+                                // Lock Controls Icon
+                                MinimalistHudIconButton(
+                                    onClick = onLockControls,
+                                    icon = Icons.Rounded.LockOpen,
+                                    contentDescription = "Lock player controls",
+                                    size = 40.dp,
+                                    iconSize = 20.dp,
+                                    tint = OverlayOnSurface,
+                                    modifier = Modifier.testTag("player_lock_button")
+                                )
                             }
                         }
                     }
@@ -1326,32 +1202,219 @@ internal fun PlayerTransportHud(
 }
 
 @Composable
-private fun GlassCircleIconButton(
+private fun MinimalistHudIconButton(
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String,
     size: Dp,
     iconSize: Dp,
+    tint: Color,
     enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = CircleShape,
-        color = Color(0xFF0C1017).copy(alpha = if (enabled) 0.56f else 0.30f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = if (enabled) 0.16f else 0.08f)),
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
         modifier = modifier.size(size)
     ) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f),
-                modifier = Modifier.size(iconSize)
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) tint else tint.copy(alpha = 0.45f),
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+private fun MinimalistVideoScrubber(
+    positionMs: Long,
+    bufferedPositionMs: Long,
+    durationMs: Long,
+    bookmarkPositionsMs: List<Long>,
+    accentColor: Color,
+    onScrubPreview: (Float) -> Unit,
+    onSeekCommitted: (Long) -> Unit,
+    onScrubCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var trackWidthPx by remember { mutableFloatStateOf(1f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+
+    val latestDurationMs by rememberUpdatedState(durationMs)
+    val latestOnScrubPreview by rememberUpdatedState(onScrubPreview)
+    val latestOnSeekCommitted by rememberUpdatedState(onSeekCommitted)
+    val latestOnScrubCancel by rememberUpdatedState(onScrubCancel)
+
+    val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
+    val progressFraction = if (isDragging) {
+        dragFraction
+    } else {
+        (positionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
+    }
+    val bufferedFraction = (bufferedPositionMs.toFloat() / safeDuration)
+        .coerceIn(progressFraction, 1f)
+    val bookmarkColor = MaterialTheme.colorScheme.tertiary
+
+    val thumbRadius by animateDpAsState(
+        targetValue = if (isDragging) 9.dp else 7.dp,
+        animationSpec = tween(durationMillis = 100),
+        label = "scrubber_thumb_radius"
+    )
+
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    val dur = latestDurationMs
+                    if (dur <= 0L) return@awaitEachGesture
+
+                    down.consume()
+                    val primaryId = down.id
+                    isDragging = true
+                    var latestFrac = (down.position.x / trackWidthPx).coerceIn(0f, 1f)
+                    dragFraction = latestFrac
+                    latestOnScrubPreview(latestFrac)
+
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            val primary = pressed.firstOrNull { it.id == primaryId }
+                            if (primary != null) {
+                                latestFrac = (primary.position.x / trackWidthPx).coerceIn(0f, 1f)
+                                dragFraction = latestFrac
+                                latestOnScrubPreview(latestFrac)
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                        val commitDur = latestDurationMs
+                        if (commitDur > 0L) {
+                            latestOnSeekCommitted((latestFrac * commitDur).roundToLong())
+                        } else {
+                            latestOnScrubCancel()
+                        }
+                    } finally {
+                        isDragging = false
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val trackHeightPx = 5.5.dp.toPx()
+            val cy = size.height / 2f
+            val trackTop = cy - trackHeightPx / 2f
+            val cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
+
+            // Base Track
+            drawRoundRect(
+                color = OverlayOnSurface.copy(alpha = 0.20f),
+                topLeft = Offset(0f, trackTop),
+                size = Size(size.width, trackHeightPx),
+                cornerRadius = cornerRadius
+            )
+
+            // Buffered Track
+            if (bufferedFraction > 0f) {
+                drawRoundRect(
+                    color = OverlayOnSurface.copy(alpha = 0.25f),
+                    topLeft = Offset(0f, trackTop),
+                    size = Size((size.width * bufferedFraction).coerceIn(0f, size.width), trackHeightPx),
+                    cornerRadius = cornerRadius
+                )
+            }
+
+            // Active Accent Fill
+            val fillWidth = (size.width * progressFraction).coerceIn(0f, size.width)
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    color = accentColor,
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(fillWidth, trackHeightPx),
+                    cornerRadius = cornerRadius
+                )
+            }
+
+            // Subtle Bookmark Markers
+            if (bookmarkPositionsMs.isNotEmpty() && durationMs > 0L) {
+                val tickHalf = 4.5.dp.toPx()
+                val strokeW = 2.dp.toPx()
+                bookmarkPositionsMs.forEach { posMs ->
+                    val frac = (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    val x = size.width * frac
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        start = Offset(x, cy - tickHalf - 1.dp.toPx()),
+                        end = Offset(x, cy + tickHalf + 1.dp.toPx()),
+                        strokeWidth = strokeW + 1.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = bookmarkColor,
+                        start = Offset(x, cy - tickHalf),
+                        end = Offset(x, cy + tickHalf),
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+
+            // Crisp White Thumb with Accent Border (matches HTML thumb style)
+            val thumbRadiusPx = thumbRadius.toPx()
+            val thumbBorderPx = 2.dp.toPx()
+            val thumbX = fillWidth.coerceIn(thumbRadiusPx, (size.width - thumbRadiusPx).coerceAtLeast(thumbRadiusPx))
+            drawCircle(
+                color = OverlayOnSurface,
+                radius = thumbRadiusPx,
+                center = Offset(thumbX, cy)
+            )
+            drawCircle(
+                color = accentColor,
+                radius = thumbRadiusPx,
+                center = Offset(thumbX, cy),
+                style = Stroke(width = thumbBorderPx)
             )
         }
     }
+}
+
+internal fun extractTitleAndFormatBadge(
+    displayName: String?,
+    mimeType: String?
+): Pair<String, String?> {
+    val rawName = displayName?.trim().orEmpty()
+    val dotIndex = rawName.lastIndexOf('.')
+    val extFromName = if (dotIndex in 1 until rawName.lastIndex) {
+        rawName.substring(dotIndex + 1).trim()
+    } else {
+        ""
+    }
+    val validExt = extFromName
+        .takeIf { it.length in 2..5 && it.all { ch -> ch.isLetterOrDigit() } }
+        ?.uppercase()
+
+    val cleanTitle = if (validExt != null && dotIndex > 0) {
+        rawName.substring(0, dotIndex).trim().ifBlank { rawName }
+    } else {
+        rawName
+    }
+
+    val badge = validExt ?: when {
+        mimeType == null -> null
+        mimeType.contains("matroska", ignoreCase = true) -> "MKV"
+        mimeType.contains("mp4", ignoreCase = true) -> "MP4"
+        mimeType.contains("webm", ignoreCase = true) -> "WEBM"
+        mimeType.contains("quicktime", ignoreCase = true) -> "MOV"
+        mimeType.contains("msvideo", ignoreCase = true) || mimeType.contains("avi", ignoreCase = true) -> "AVI"
+        mimeType.contains("mpeg", ignoreCase = true) -> "MPEG"
+        mimeType.contains("3gpp", ignoreCase = true) -> "3GP"
+        else -> null
+    }
+    return cleanTitle to badge
 }

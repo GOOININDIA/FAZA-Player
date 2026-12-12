@@ -1,0 +1,451 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About &amp; Update — FAZA Player</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="71c5b7c97f244c35===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-crimson': '#D93860',
+        'neutral-muted': '#ACABAB',
+        'light-primary': '#B31746',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D6355E',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#994252',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD91A1',
+        'light-on-secondary-container': '#772738',
+        'light-tertiary': '#006A3A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00864B',
+        'light-on-tertiary-container': '#F6FFF4',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF9F9',
+        'light-on-background': '#1B1C1C',
+        'light-surface': '#FBF9F9',
+        'light-surface-dim': '#DBDAD9',
+        'light-surface-bright': '#FBF9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F3',
+        'light-surface-container': '#EFEDED',
+        'light-surface-container-high': '#E9E8E7',
+        'light-surface-container-highest': '#E3E2E2',
+        'light-on-surface': '#1B1C1C',
+        'light-surface-variant': '#FEDADD',
+        'light-on-surface-variant': '#594043',
+        'light-outline': '#8D7073',
+        'light-outline-variant': '#E1BEC1',
+        'light-inverse-surface': '#303031',
+        'light-inverse-on-surface': '#F2F0F0',
+        'light-inverse-primary': '#FFB2BC',
+        'dark-primary': '#FFB2BC',
+        'dark-on-primary': '#670023',
+        'dark-primary-container': '#FC5378',
+        'dark-on-primary-container': '#150003',
+        'dark-secondary': '#FFB2BC',
+        'dark-on-secondary': '#5E1326',
+        'dark-secondary-container': '#7B2A3B',
+        'dark-on-secondary-container': '#FF97A7',
+        'dark-tertiary': '#6FDC97',
+        'dark-on-tertiary': '#00391D',
+        'dark-tertiary-container': '#33A465',
+        'dark-on-tertiary-container': '#000702',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121314',
+        'dark-on-background': '#E3E2E2',
+        'dark-surface': '#121314',
+        'dark-surface-dim': '#121314',
+        'dark-surface-bright': '#393939',
+        'dark-surface-container-lowest': '#0D0E0F',
+        'dark-surface-container-low': '#1B1C1C',
+        'dark-surface-container': '#1F2020',
+        'dark-surface-container-high': '#292A2A',
+        'dark-surface-container-highest': '#343535',
+        'dark-on-surface': '#E3E2E2',
+        'dark-surface-variant': '#594043',
+        'dark-on-surface-variant': '#E1BEC1',
+        'dark-outline': '#A8898C',
+        'dark-outline-variant': '#343535',
+        'dark-inverse-surface': '#E3E2E2',
+        'dark-inverse-on-surface': '#303031',
+        'dark-inverse-primary': '#B71B49',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-dark-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-outline-variant px-page-margin py-gutter-md flex items-center gap-gutter-md">
+      <!-- COMPONENT: button-icon -->
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+      <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">About &amp; Update</h1>
+    </header>
+
+    <main class="flex-1 px-page-margin py-section flex flex-col gap-section">
+
+      <!-- App Identity & Build Info -->
+      <!-- COMPONENT: card-elevated -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-xl">
+        <header class="flex flex-col items-center text-center gap-gutter-md">
+          <div class="w-16 h-16 rounded-lg bg-dark-inverse-surface flex items-center justify-center" aria-hidden="true">
+            <span class="material-symbols-outlined text-display-md text-brand-crimson" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <!-- COMPONENT: typography-display -->
+            <h2 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-md-mobile" class="font-display text-display-md-mobile text-dark-on-surface">FAZA Player</h2>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-neutral-muted bg-dark-surface-container-high px-gutter-md py-gutter-xs rounded-full tabular-nums">v1.3 (BETA)</span>
+          </div>
+        </header>
+
+        <!-- COMPONENT: list-single -->
+        <ul data-component-id="list-single" data-component-type="list" data-component-variant="single-line" class="w-full divide-y divide-dark-outline-variant border-t border-dark-outline-variant">
+          <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Developer</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface text-right">Mr. Rajbir Singh</span>
+          </li>
+          <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Company</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface text-right">Gooin India Pvt. Ltd.</span>
+          </li>
+          <li class="pt-gutter-md flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Android Support</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface text-right tabular-nums">Android 7.0 – 17 (API 24+)</span>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Primary Actions -->
+      <section aria-label="Update actions" class="flex flex-col gap-gutter-md">
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <!-- COMPONENT: button-with-icon -->
+          <button id="check-update-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm rounded-full bg-dark-primary-container text-dark-on-primary-container px-gutter-lg py-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">system_update</span>
+            <span data-design-text-token="label-lg">Check Update</span>
+          </button>
+
+          <!-- COMPONENT: button-secondary -->
+          <button id="whats-new-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" aria-expanded="false" aria-controls="whats-new-panel" class="inline-flex items-center justify-center gap-gutter-sm rounded-full bg-dark-surface-container-low text-dark-on-surface border border-dark-outline-variant px-gutter-lg py-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-title-md text-dark-primary" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">What&#39;s New</span>
+          </button>
+        </div>
+
+        <!-- Inline Update Status Feedback -->
+        <div id="update-status-banner" hidden role="status" class="rounded-md bg-dark-surface-container border border-dark-outline-variant px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
+          <span class="material-symbols-outlined text-title-md text-dark-tertiary" aria-hidden="true">check_circle</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+            You are running the latest version (<span class="font-mono text-mono-sm">v1.3 BETA</span>).
+          </p>
+        </div>
+
+        <!-- Collapsible Release Notes -->
+        <div id="whats-new-panel" hidden class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Release Notes</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-neutral-muted">v1.3 (BETA)</span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted text-pretty">
+            Refined gesture controls, smoother Continue Playing resume, equalizer presets, and Android 17 compatibility improvements.
+          </p>
+        </div>
+      </section>
+
+      <!-- Guide & Support -->
+      <section aria-labelledby="section-support-heading" class="flex flex-col gap-gutter-sm">
+        <!-- COMPONENT: typography-label -->
+        <h3 id="section-support-heading" data-component-id="typography-label" data-component-type="typography" data-component-variant="label" data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-neutral-muted px-gutter-xs">Guide &amp; Support</h3>
+
+        <!-- COMPONENT: list-leading-icon -->
+        <ul data-component-id="list-leading-icon" data-component-type="list" data-component-variant="with-leading-icon" class="w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+          <li>
+            <a href="#guide" class="px-gutter-lg py-gutter-lg flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+              <div class="w-10 h-10 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                <span class="material-symbols-outlined text-headline-md">menu_book</span>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Application Guide</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted text-pretty">Themes, Continue Playing, gestures, EQ, updates, UPI &amp; tools</span>
+              </div>
+              <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">chevron_right</span>
+            </a>
+          </li>
+
+          <li>
+            <a href="#coffee" class="px-gutter-lg py-gutter-lg flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+              <div class="w-10 h-10 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                <span class="material-symbols-outlined text-headline-md">local_cafe</span>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Buy Me A Coffee</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted text-pretty">Support FAZA Player development &amp; updates</span>
+              </div>
+              <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+            </a>
+          </li>
+
+          <li class="px-gutter-lg py-gutter-lg flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-tertiary" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">qr_code_2</span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface text-balance">Support Updates via UPI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Help bring new updates &amp; scan QR</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">rajbirsinghrx-1@okaxis</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <button id="copy-upi-btn" type="button" aria-label="Copy UPI ID" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high text-dark-on-surface transition-colors duration-state-change hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                <span id="copy-upi-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+              </button>
+              <a href="#upi-qr" aria-label="Open UPI QR code" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-neutral-muted transition-colors duration-state-change hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+              </a>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Contact Us -->
+      <section aria-labelledby="section-contact-heading" class="flex flex-col gap-gutter-sm">
+        <h3 id="section-contact-heading" data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-neutral-muted px-gutter-xs">Contact Us</h3>
+
+        <nav aria-label="Contact channels">
+          <!-- COMPONENT: list-interactive -->
+          <ul data-component-id="list-interactive" data-component-type="list" data-component-variant="interactive" class="w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+            <li>
+              <a href="mailto:heyrajbir.me@gmail.com" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+                <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-md">mail</span>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Gmail</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">heyrajbir.me@gmail.com</span>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </li>
+
+            <li>
+              <a href="#facebook" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+                <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-md">public</span>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Facebook</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">facebook.com/share/1Dh3nV7AC8</span>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </li>
+
+            <li>
+              <a href="#instagram" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+                <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-md">photo_camera</span>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Instagram</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">@heyrajbir_</span>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </li>
+
+            <li>
+              <a href="#telegram" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+                <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-md">send</span>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Telegram</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">t.me/fazaplayer</span>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </li>
+
+            <li>
+              <a href="#github" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+                <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-md">code</span>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">GitHub</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">github.com/GOOININDIA</span>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </section>
+
+      <!-- Legal & Open Source -->
+      <section aria-labelledby="section-legal-heading" class="flex flex-col gap-gutter-sm">
+        <h3 id="section-legal-heading" data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-neutral-muted px-gutter-xs">Legal</h3>
+
+        <ul class="w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+          <li>
+            <a href="#privacy" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+              <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md">shield</span>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Privacy &amp; Policy</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Read FAZA Player&#39;s official Privacy Policy</span>
+              </div>
+              <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">chevron_right</span>
+            </a>
+          </li>
+
+          <li>
+            <a href="#license" class="px-gutter-lg py-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change hover:bg-dark-surface-container">
+              <div class="w-9 h-9 rounded-md bg-dark-surface-container-high flex items-center justify-center shrink-0 text-dark-on-surface" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md">gavel</span>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">License (Apache 2.0)</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted text-pretty">Apache License, Version 2.0 • Open-source terms</span>
+              </div>
+              <span class="material-symbols-outlined text-title-md text-neutral-muted shrink-0" aria-hidden="true">chevron_right</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+    </main>
+
+    <!-- Minimalist Origin Footer -->
+    <footer class="px-page-margin pb-section pt-gutter-sm text-center flex flex-col items-center gap-gutter-xs">
+      <p data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Made in India</p>
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-neutral-muted">Crafted with pride by Gooin India Pvt. Ltd.</p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var checkUpdateBtn = document.getElementById('check-update-btn');
+      var updateStatusBanner = document.getElementById('update-status-banner');
+      var whatsNewBtn = document.getElementById('whats-new-btn');
+      var whatsNewPanel = document.getElementById('whats-new-panel');
+      var copyUpiBtn = document.getElementById('copy-upi-btn');
+      var copyUpiIcon = document.getElementById('copy-upi-icon');
+
+      if (checkUpdateBtn && updateStatusBanner) {
+        checkUpdateBtn.addEventListener('click', function () {
+          updateStatusBanner.hidden = !updateStatusBanner.hidden;
+        });
+      }
+
+      if (whatsNewBtn && whatsNewPanel) {
+        whatsNewBtn.addEventListener('click', function () {
+          var isHidden = whatsNewPanel.hidden;
+          whatsNewPanel.hidden = !isHidden;
+          whatsNewBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+
+      if (copyUpiBtn && copyUpiIcon) {
+        copyUpiBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText('rajbirsinghrx-1@okaxis').catch(function () {});
+          }
+          copyUpiIcon.textContent = 'check';
+          copyUpiBtn.setAttribute('aria-label', 'UPI ID copied');
+          setTimeout(function () {
+            copyUpiIcon.textContent = 'content_copy';
+            copyUpiBtn.setAttribute('aria-label', 'Copy UPI ID');
+          }, 2000);
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

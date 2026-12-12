@@ -80,6 +80,7 @@ import com.example.music.MusicPlaybackState
 import com.example.music.MusicRepeatMode
 import com.example.music.MusicTrack
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LiveStatusGreen
 import com.example.ui.theme.OutfitFontFamily
 import kotlin.math.roundToInt
 
@@ -99,19 +100,12 @@ fun MusicArtworkThumb(
         with(density) { size.roundToPx().coerceIn(64, 512) }
     }
     val shape = RoundedCornerShape(cornerRadius)
-    val placeholderBrush = Brush.linearGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-            MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f)
-        )
-    )
 
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(placeholderBrush),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
         MusicArtworkFallbackIcon(size = size)
@@ -191,11 +185,11 @@ fun MusicMiniPlayerBar(
             }
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                shadowElevation = 10.dp,
-                tonalElevation = 6.dp,
+                shadowElevation = 6.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
@@ -208,9 +202,9 @@ fun MusicMiniPlayerBar(
                         progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(2.5.dp),
+                            .height(2.dp),
                         color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
 
                     Row(
@@ -222,37 +216,63 @@ fun MusicMiniPlayerBar(
                         MusicArtworkThumb(
                             artworkUriString = track.artworkUriString,
                             title = track.title,
-                            size = 44.dp,
-                            cornerRadius = 11.dp,
+                            size = 42.dp,
+                            cornerRadius = 10.dp,
                             isPlayingIndicator = playbackState.isPlaying
                         )
 
                         Spacer(modifier = Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (playbackState.isPlaying) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(LiveStatusGreen)
+                                    )
+                                }
+                                Text(
+                                    text = track.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(
                                 text = "${track.artist} • ${formatDuration(playbackState.positionMs)}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontFamily = JetBrainsMonoFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        IconButton(
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        FilledIconButton(
                             onClick = onTogglePlayPause,
-                            modifier = Modifier.testTag("mini_player_play_pause")
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("mini_player_play_pause")
                         ) {
                             Icon(
                                 imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (playbackState.isPlaying) "Pause Music" else "Play Music",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
 
@@ -264,7 +284,7 @@ fun MusicMiniPlayerBar(
                                 imageVector = Icons.Rounded.SkipNext,
                                 contentDescription = "Next Song",
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
@@ -276,7 +296,7 @@ fun MusicMiniPlayerBar(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close Mini Player",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -331,13 +351,26 @@ fun MusicNowPlayingSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = stringResource(R.string.music_now_playing),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (playbackState.isPlaying) LiveStatusGreen else MaterialTheme.colorScheme.outline
+                            )
+                    )
+                    Text(
+                        text = stringResource(R.string.music_now_playing),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
                 IconButton(
                     onClick = { onAddToPlaylist(track) },
@@ -355,10 +388,10 @@ fun MusicNowPlayingSheet(
 
             // Large rounded album artwork
             Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                shadowElevation = 12.dp,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                shadowElevation = 6.dp,
                 modifier = Modifier
                     .widthIn(max = 260.dp)
                     .fillMaxWidth(0.72f)
@@ -368,7 +401,7 @@ fun MusicNowPlayingSheet(
                     artworkUriString = track.artworkUriString,
                     title = track.title,
                     size = 260.dp,
-                    cornerRadius = 26.dp,
+                    cornerRadius = 18.dp,
                     modifier = Modifier.fillMaxSize()
                 )
             }

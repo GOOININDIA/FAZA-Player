@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -9,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,34 +20,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,19 +55,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.BuildConfig
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.DecoderMode
 import com.example.data.model.HwSettings
 import com.example.data.model.ThemeMode
 import com.example.ui.components.DynamicColorThemePicker
-import com.example.ui.components.SettingsToggleRow
+import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldLight
 
 private enum class SettingsGroup {
     APPEARANCE,
@@ -89,184 +92,266 @@ fun SettingsScreen(
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
     var expandedGroup by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
+    var showAccentStudio by rememberSaveable { mutableStateOf(false) }
 
-    val activeOverlaysCount = listOf(
-        settings.playerUi.nowPlaying.enabled,
-        settings.playerUi.appIcon.enabled,
-        settings.playerUi.runningTime.enabled,
-        settings.playerUi.nextVideo.enabled
-    ).count { it }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val hwAccentTint = if (isDarkTheme) AccentEmeraldLight else AccentEmerald
 
-    val breakSummary = settings.breakSettings.summaryLabel()
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            end = 18.dp,
-            top = 14.dp,
-            bottom = bottomContentPadding.calculateBottomPadding()
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        item(key = "settings_title") {
-            Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Customize FAZA Player appearance & video playback",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        // GROUP 1: APPEARANCE (Theme Mode & Accent Color)
-        item(key = "group_appearance") {
-            val isExpanded = expandedGroup == SettingsGroup.APPEARANCE
-            ExpandableSettingsGroupCard(
-                title = "Appearance",
-                subtitle = "${settings.themeMode.label} • ${settings.activeAccentSummary()}",
-                icon = Icons.Rounded.Palette,
-                badgeText = "Theme",
-                expanded = isExpanded,
-                onToggle = {
-                    expandedGroup = if (isExpanded) null else SettingsGroup.APPEARANCE
-                },
-                testTag = "settings_group_appearance"
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 24.dp,
+                bottom = bottomContentPadding.calculateBottomPadding()
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Page Header
+            item(key = "settings_title") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = "Theme Mode",
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "Settings",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.25).sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Customize FAZA Player appearance & video playback",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                }
+            }
+
+            // 1. Theme (Expandable)
+            item(key = "group_appearance") {
+                val isExpanded = expandedGroup == SettingsGroup.APPEARANCE
+                val accentChevronRotation by animateFloatAsState(
+                    targetValue = if (showAccentStudio) 180f else 0f,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "accent_chevron_rotation"
+                )
+
+                ExpandableSettingsCard(
+                    title = "Theme",
+                    icon = Icons.Rounded.Palette,
+                    iconContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    expanded = isExpanded,
+                    onToggle = {
+                        expandedGroup = if (isExpanded) null else SettingsGroup.APPEARANCE
+                    },
+                    testTag = "settings_group_appearance"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        ThemeMode.entries.forEach { mode ->
-                            val selected = settings.themeMode == mode
-                            val icon = when (mode) {
-                                ThemeMode.LIGHT -> Icons.Rounded.LightMode
-                                ThemeMode.DARK -> Icons.Rounded.DarkMode
-                                ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onSetThemeMode(mode) }
-                                    .testTag("theme_mode_${mode.name.lowercase()}"),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = mode.label,
-                                        tint = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
+                        // Theme Mode Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "THEME MODE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            SegmentedPillSelector(
+                                options = listOf(
+                                    SegmentedPillOption(
+                                        value = ThemeMode.DARK,
+                                        label = "Dark",
+                                        testTag = "theme_mode_dark"
+                                    ),
+                                    SegmentedPillOption(
+                                        value = ThemeMode.LIGHT,
+                                        label = "Light",
+                                        testTag = "theme_mode_light"
+                                    ),
+                                    SegmentedPillOption(
+                                        value = ThemeMode.SYSTEM,
+                                        label = "System",
+                                        testTag = "theme_mode_system"
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                ),
+                                selected = settings.themeMode,
+                                onSelect = onSetThemeMode
+                            )
+                        }
+
+                        // Accent Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "ACCENT",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { showAccentStudio = !showAccentStudio }
+                                    .testTag("settings_accent_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                    )
                                     Text(
-                                        text = when (mode) {
-                                            ThemeMode.LIGHT -> "Light"
-                                            ThemeMode.DARK -> "Dark"
-                                            ThemeMode.SYSTEM -> "System"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurface,
+                                        text = settings.activeAccentSummary(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
-                                        softWrap = false
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.ExpandMore,
+                                        contentDescription = if (showAccentStudio) "Hide accent colors" else "Customize accent color",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(15.dp)
+                                            .rotate(accentChevronRotation)
                                     )
                                 }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(18.dp))
-                    DynamicColorThemePicker(
-                        accentPreset = settings.accentPreset,
-                        accentColorSource = settings.accentColorSource,
-                        customAccentArgb = settings.customAccentArgb,
-                        onSelectPreset = onSetAccentPreset,
-                        onToggleDynamicWallpaper = onSetDynamicWallpaperAccent,
-                        onSelectCustomAccent = onSetCustomAccentColor
-                    )
+                        // Full Accent Color Studio (Material You, Presets & Custom Picker)
+                        AnimatedVisibility(
+                            visible = showAccentStudio,
+                            enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(140))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                )
+                                DynamicColorThemePicker(
+                                    accentPreset = settings.accentPreset,
+                                    accentColorSource = settings.accentColorSource,
+                                    customAccentArgb = settings.customAccentArgb,
+                                    onSelectPreset = onSetAccentPreset,
+                                    onToggleDynamicWallpaper = onSetDynamicWallpaperAccent,
+                                    onSelectCustomAccent = onSetCustomAccentColor
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        // GROUP 2: PLAYER UI & BREAK STUDIO (Single direct entry — includes Overlays, Controls & Auto Break)
-        item(key = "group_player_ui") {
-            DirectSettingsNavCard(
-                title = "Player UI & Break Studio",
-                subtitle = "$activeOverlaysCount/4 overlays • ${settings.playerUi.resizeMode.label} • $breakSummary",
-                icon = Icons.Rounded.Tune,
-                badgeText = "Video",
-                onClick = onOpenPlayerUiSettings,
-                testTag = "open_player_ui_settings_row"
-            )
-        }
+            // 2. Player UI
+            item(key = "group_player_ui") {
+                DirectSettingsNavCard(
+                    title = "Player UI",
+                    icon = Icons.Rounded.Tune,
+                    iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    onClick = onOpenPlayerUiSettings,
+                    testTag = "open_player_ui_settings_row"
+                )
+            }
 
-        // GROUP 3: HW SETTINGS & DECODING
-        item(key = "group_hw_settings") {
-            val isExpanded = expandedGroup == SettingsGroup.HW_SETTINGS
-            ExpandableSettingsGroupCard(
-                title = "HW Settings",
-                subtitle = "${settings.hwSettings.decoderMode.label} • Fallback ${if (settings.hwSettings.enableDecoderFallback) "On" else "Off"}",
-                icon = Icons.Rounded.DeveloperBoard,
-                badgeText = "Decoder",
-                expanded = isExpanded,
-                onToggle = {
-                    expandedGroup = if (isExpanded) null else SettingsGroup.HW_SETTINGS
-                },
-                testTag = "settings_group_hw_settings"
-            ) {
-                Column(modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)) {
-                    Text(
-                        text = "Decoder Selection",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
-                    DecoderMode.entries.forEach { mode ->
-                        val selected = settings.hwSettings.decoderMode == mode
+            // 3. HW Settings (Expandable)
+            item(key = "group_hw_settings") {
+                val isExpanded = expandedGroup == SettingsGroup.HW_SETTINGS
+                ExpandableSettingsCard(
+                    title = "HW Settings",
+                    icon = Icons.Rounded.Memory,
+                    iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = hwAccentTint,
+                    expanded = isExpanded,
+                    onToggle = {
+                        expandedGroup = if (isExpanded) null else SettingsGroup.HW_SETTINGS
+                    },
+                    testTag = "settings_group_hw_settings"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Decoder Mode Row
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    onUpdateHwSettings(
-                                        settings.hwSettings.copy(
-                                            decoderMode = mode,
-                                            hardwareAcceleration = mode != DecoderMode.SOFTWARE
-                                        )
-                                    )
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("decoder_mode_${mode.name.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = {
+                            Text(
+                                text = "DECODER",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            SegmentedPillSelector(
+                                options = listOf(
+                                    SegmentedPillOption(
+                                        value = DecoderMode.AUTO,
+                                        label = "Auto",
+                                        testTag = "decoder_mode_auto"
+                                    ),
+                                    SegmentedPillOption(
+                                        value = DecoderMode.HARDWARE,
+                                        label = "HW+",
+                                        testTag = "decoder_mode_hardware"
+                                    ),
+                                    SegmentedPillOption(
+                                        value = DecoderMode.SOFTWARE,
+                                        label = "SW",
+                                        testTag = "decoder_mode_software"
+                                    )
+                                ),
+                                selected = settings.hwSettings.decoderMode,
+                                onSelect = { mode ->
                                     onUpdateHwSettings(
                                         settings.hwSettings.copy(
                                             decoderMode = mode,
@@ -275,69 +360,183 @@ fun SettingsScreen(
                                     )
                                 }
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = mode.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
+
+                        CompactToggleRow(
+                            title = "Software Fallback",
+                            checked = settings.hwSettings.enableDecoderFallback,
+                            onCheckedChange = {
+                                onUpdateHwSettings(settings.hwSettings.copy(enableDecoderFallback = it))
+                            },
+                            testTag = "hw_software_fallback_toggle"
+                        )
+
+                        CompactToggleRow(
+                            title = "Tunneled Playback",
+                            checked = settings.hwSettings.tunneledPlayback,
+                            onCheckedChange = {
+                                onUpdateHwSettings(settings.hwSettings.copy(tunneledPlayback = it))
+                            },
+                            testTag = "hw_tunneled_playback_toggle"
+                        )
+
+                        CompactToggleRow(
+                            title = "Match Frame Rate",
+                            checked = settings.hwSettings.matchFrameRate,
+                            onCheckedChange = {
+                                onUpdateHwSettings(settings.hwSettings.copy(matchFrameRate = it))
+                            },
+                            testTag = "hw_match_frame_rate_toggle"
+                        )
                     }
+                }
+            }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+            // 4. About & Update
+            item(key = "group_about_update") {
+                DirectSettingsNavCard(
+                    title = "About & Update",
+                    icon = Icons.Rounded.Info,
+                    iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    onClick = onOpenAbout,
+                    testTag = "settings_about_row"
+                )
+            }
+        }
+    }
+}
 
-                    SettingsToggleRow(
-                        title = "Automatic Software Fallback",
-                        subtitle = "Gracefully fall back if a hardware codec fails on unsupported profiles",
-                        icon = Icons.Rounded.Memory,
-                        checked = settings.hwSettings.enableDecoderFallback,
-                        onCheckedChange = {
-                            onUpdateHwSettings(settings.hwSettings.copy(enableDecoderFallback = it))
-                        }
-                    )
-                    SettingsToggleRow(
-                        title = "Tunneled Video Playback",
-                        subtitle = "Low-latency hardware sync for HDR/4K displays (when supported)",
-                        checked = settings.hwSettings.tunneledPlayback,
-                        onCheckedChange = {
-                            onUpdateHwSettings(settings.hwSettings.copy(tunneledPlayback = it))
-                        }
-                    )
-                    SettingsToggleRow(
-                        title = "Match Display Frame Rate",
-                        subtitle = "Align refresh rate smoothly on compatible Android displays",
-                        checked = settings.hwSettings.matchFrameRate,
-                        onCheckedChange = {
-                            onUpdateHwSettings(settings.hwSettings.copy(matchFrameRate = it))
-                        }
+private data class SegmentedPillOption<T>(
+    val value: T,
+    val label: String,
+    val testTag: String
+)
+
+@Composable
+private fun <T> SegmentedPillSelector(
+    options: List<SegmentedPillOption<T>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEach { option ->
+                val isSelected = option.value == selected
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "pill_bg_${option.label}"
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "pill_text_${option.label}"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(bgColor)
+                        .clickable { onSelect(option.value) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag(option.testTag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
         }
+    }
+}
 
-        // GROUP 4: ABOUT & UPDATE (Single direct entry — houses Contact, Support, Update & What's New)
-        item(key = "group_about_update") {
-            DirectSettingsNavCard(
-                title = "About & Update",
-                subtitle = "Developer info, updates, What's New & support • Made in India 🇮🇳",
-                icon = Icons.Rounded.Info,
-                badgeText = if (BuildConfig.VERSION_NAME.startsWith("v", ignoreCase = true)) {
-                    BuildConfig.VERSION_NAME
-                } else {
-                    "v${BuildConfig.VERSION_NAME}"
-                },
-                onClick = onOpenAbout,
-                testTag = "settings_about_row"
+@Composable
+private fun CompactToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = tween(durationMillis = 150),
+        label = "toggle_track_$title"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 150),
+        label = "toggle_thumb_$title"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 20.dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "toggle_offset_$title"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                role = Role.Switch,
+                onClick = { onCheckedChange(!checked) }
+            )
+            .semantics {
+                stateDescription = if (checked) "On" else "Off"
+            }
+            .padding(vertical = 4.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Box(
+            modifier = Modifier
+                .size(width = 48.dp, height = 28.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackColor)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(thumbColor)
             )
         }
     }
@@ -346,9 +545,9 @@ fun SettingsScreen(
 @Composable
 private fun DirectSettingsNavCard(
     title: String,
-    subtitle: String,
     icon: ImageVector,
-    badgeText: String,
+    iconContainerColor: Color,
+    iconTint: Color,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -356,72 +555,45 @@ private fun DirectSettingsNavCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+                    .background(iconContainerColor),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = iconTint,
                     modifier = Modifier.size(22.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
 
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -434,11 +606,11 @@ private fun DirectSettingsNavCard(
 }
 
 @Composable
-private fun ExpandableSettingsGroupCard(
+private fun ExpandableSettingsCard(
     title: String,
-    subtitle: String,
     icon: ImageVector,
-    badgeText: String,
+    iconContainerColor: Color,
+    iconTint: Color,
     expanded: Boolean,
     onToggle: () -> Unit,
     testTag: String,
@@ -446,22 +618,22 @@ private fun ExpandableSettingsGroupCard(
 ) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 220),
-        label = "group_chevron_rotation"
+        animationSpec = tween(durationMillis = 180),
+        label = "settings_chevron_rotation_$title"
     )
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
-            width = if (expanded) 1.2.dp else 1.dp,
+            width = 1.dp,
             color = if (expanded) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             }
         )
     ) {
@@ -470,65 +642,34 @@ private fun ExpandableSettingsGroupCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (expanded) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        ),
+                        .background(iconContainerColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = if (expanded) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.primary,
+                        tint = iconTint,
                         modifier = Modifier.size(22.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Icon(
                     imageVector = Icons.Rounded.ExpandMore,
@@ -542,11 +683,13 @@ private fun ExpandableSettingsGroupCard(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
-                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(150))
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(160)),
+                exit = shrinkVertically(animationSpec = tween(190)) + fadeOut(animationSpec = tween(140))
             ) {
                 Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+                    )
                     content()
                 }
             }

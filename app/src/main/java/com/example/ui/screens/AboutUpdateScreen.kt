@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,7 +30,9 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -64,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +86,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.GitHubReleaseEntry
@@ -96,6 +102,9 @@ import com.example.ui.theme.CoffeeGold
 import com.example.ui.theme.IndiaGreen
 import com.example.ui.theme.IndiaNavy
 import com.example.ui.theme.IndiaSaffron
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LiveStatusGreen
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -148,339 +157,367 @@ fun AboutUpdateScreen(
 
     BackHandler { onBack() }
     val context = LocalContext.current
+    var upiCopied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(upiCopied) {
+        if (upiCopied) {
+            delay(2000L)
+            upiCopied = false
+        }
+    }
+
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .navigationBarsPadding()
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
+        // Sticky Top App Bar with subtle bottom hairline divider
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("about_back_button")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("about_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "About & Update",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             }
-            Text(
-                text = "About & Update",
-                style = MaterialTheme.typography.titleLarge
-            )
+            HorizontalDivider(color = dividerColor)
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 560.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // App & Developer Hero
+            // 1. App Identity & Build Info Card
             item(key = "about_hero") {
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    shape = RoundedCornerShape(16.dp),
+                    color = cardColor,
+                    border = BorderStroke(1.dp, cardBorderColor)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(22.dp),
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        FazaLogoBadge(size = 76.dp, withCardBackdrop = true)
-                        Spacer(modifier = Modifier.height(14.dp))
+                        FazaLogoBadge(size = 64.dp, withCardBackdrop = true)
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Text(
                                 text = formatVersionTag(BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(18.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Spacer(modifier = Modifier.height(14.dp))
-                        DeveloperMetaRow("Developer Name", stringResource(R.string.developer_name))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        DeveloperMetaRow("Company", stringResource(R.string.company_name))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        DeveloperMetaRow("Android Support", AndroidCompatHelper.SUPPORTED_ANDROID_RANGE)
+                        Spacer(modifier = Modifier.height(20.dp))
+                        HorizontalDivider(color = dividerColor)
+                        DeveloperMetaRow(
+                            label = "Developer",
+                            value = stringResource(R.string.developer_name),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                        HorizontalDivider(color = dividerColor)
+                        DeveloperMetaRow(
+                            label = "Company",
+                            value = stringResource(R.string.company_name),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                        HorizontalDivider(color = dividerColor)
+                        DeveloperMetaRow(
+                            label = "Android Support",
+                            value = AndroidCompatHelper.SUPPORTED_ANDROID_RANGE,
+                            useMonoValue = true,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
                     }
                 }
             }
 
-            // Update & Support Action Row
+            // 2. Primary Actions (Equal 2-column Pill Row)
             item(key = "update_actions") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Button(
                         onClick = onOpenCheckUpdate,
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("about_check_update_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
-                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Check Update", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Check Update",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    OutlinedButton(
+
+                    Surface(
                         onClick = onOpenWhatsNew,
+                        shape = RoundedCornerShape(999.dp),
+                        color = cardColor,
+                        border = BorderStroke(1.dp, cardBorderColor),
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp)
-                            .testTag("about_whats_new_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
+                            .height(48.dp)
+                            .testTag("about_whats_new_button")
                     ) {
-                        Icon(Icons.Rounded.NewReleases, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("What's New", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-
-            // Application Guide Banner Card
-            item(key = "application_guide_banner") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showApplicationGuide = true }
-                        .testTag("about_app_guide_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                contentDescription = stringResource(R.string.app_guide_title),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(24.dp)
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.app_guide_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.app_guide_card_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-
-            // Buy Me A Coffee Banner Card
-            item(key = "coffee_banner") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenBuyMeCoffee)
-                        .testTag("about_buy_coffee_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    color = CoffeeGold.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, CoffeeGold.copy(alpha = 0.55f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(CoffeeGold),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Coffee,
-                                contentDescription = "Buy Me A Coffee",
-                                tint = CoffeeBrown,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.buy_me_coffee_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Support FAZA Player development & updates",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Support via UPI Banner Card (Help bring new updates)
-            item(key = "upi_support_banner") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showSupportUpi = true }
-                        .testTag("about_upi_support_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    color = IndiaGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, IndiaGreen.copy(alpha = 0.5f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(IndiaGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QrCode2,
-                                contentDescription = stringResource(R.string.upi_support_title),
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.upi_support_card_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.upi_support_card_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = FazaContactLinks.UPI_ID,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "What's New",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(
-                            onClick = { copyUpiIdToClipboard(context, FazaContactLinks.UPI_ID) },
-                            modifier = Modifier.testTag("about_upi_copy_quick_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = stringResource(R.string.upi_copy_action),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
-            // Contact Us Official Links
+            // 3. Guide & Support (Grouped List Card)
+            item(key = "guide_support_section") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AboutSectionLabel(text = "GUIDE & SUPPORT")
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardColor,
+                        border = BorderStroke(1.dp, cardBorderColor)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Application Guide
+                            AboutGroupedActionRow(
+                                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                title = stringResource(R.string.app_guide_title),
+                                subtitle = stringResource(R.string.app_guide_card_subtitle),
+                                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                onClick = { showApplicationGuide = true },
+                                testTag = "about_app_guide_card"
+                            )
+
+                            HorizontalDivider(color = dividerColor)
+
+                            // Buy Me A Coffee
+                            AboutGroupedActionRow(
+                                icon = Icons.Rounded.Coffee,
+                                title = stringResource(R.string.buy_me_coffee_title),
+                                subtitle = "Support FAZA Player development & updates",
+                                trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                onClick = onOpenBuyMeCoffee,
+                                testTag = "about_buy_coffee_card"
+                            )
+
+                            HorizontalDivider(color = dividerColor)
+
+                            // Support Updates via UPI
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showSupportUpi = true }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .testTag("about_upi_support_card"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCode2,
+                                        contentDescription = stringResource(R.string.upi_support_title),
+                                        tint = LiveStatusGreen,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.upi_support_card_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.upi_support_card_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = FazaContactLinks.UPI_ID,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    onClick = {
+                                        copyUpiIdToClipboard(context, FazaContactLinks.UPI_ID)
+                                        upiCopied = true
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("about_upi_copy_quick_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (upiCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                            contentDescription = stringResource(R.string.upi_copy_action),
+                                            tint = if (upiCopied) LiveStatusGreen else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open UPI QR code",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Contact Us Official Links
             item(key = "contact_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Contact Us",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
+                    AboutSectionLabel(text = "CONTACT US")
+
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardColor,
+                        border = BorderStroke(1.dp, cardBorderColor)
                     ) {
-                        Column {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             ContactLinkRow(
                                 label = "Gmail",
                                 handle = FazaContactLinks.GMAIL,
                                 icon = Icons.Rounded.Email,
-                                badgeColor = Color(0xFFEA4335),
                                 onClick = { openEmailIntent(context, FazaContactLinks.GMAIL, "FAZA Player Support") }
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = dividerColor)
                             ContactLinkRow(
                                 label = "Facebook",
                                 handle = "facebook.com/share/1Dh3nV7AC8",
                                 icon = Icons.Rounded.Public,
-                                badgeColor = Color(0xFF1877F2),
                                 onClick = { openExternalUrl(context, FazaContactLinks.FACEBOOK) }
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = dividerColor)
                             ContactLinkRow(
                                 label = "Instagram",
                                 handle = "@heyrajbir_",
                                 icon = Icons.Rounded.CameraAlt,
-                                badgeColor = Color(0xFFE1306C),
                                 onClick = { openExternalUrl(context, FazaContactLinks.INSTAGRAM) }
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = dividerColor)
                             ContactLinkRow(
                                 label = "Telegram",
                                 handle = "t.me/fazaplayer",
                                 icon = Icons.AutoMirrored.Rounded.Send,
-                                badgeColor = Color(0xFF229ED9),
                                 onClick = { openExternalUrl(context, FazaContactLinks.TELEGRAM) }
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = dividerColor)
                             ContactLinkRow(
                                 label = "GitHub",
                                 handle = "github.com/GOOININDIA",
                                 icon = Icons.Rounded.Code,
-                                badgeColor = Color(0xFF333333),
                                 onClick = { openExternalUrl(context, FazaContactLinks.GITHUB) }
                             )
                         }
@@ -488,223 +525,168 @@ fun AboutUpdateScreen(
                 }
             }
 
-            // Privacy & Policy In-App Web Viewer Card
-            item(key = "privacy_policy_card") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showPrivacyPolicy = true }
-                        .testTag("about_privacy_policy_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // 5. Legal & Open Source (Grouped List Card)
+            item(key = "legal_section") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AboutSectionLabel(text = "LEGAL")
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardColor,
+                        border = BorderStroke(1.dp, cardBorderColor)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PrivacyTip,
-                                contentDescription = stringResource(R.string.privacy_policy_title),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            AboutGroupedActionRow(
+                                icon = Icons.Rounded.Shield,
+                                title = stringResource(R.string.privacy_policy_title),
+                                subtitle = stringResource(R.string.privacy_policy_card_subtitle),
+                                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                compact = true,
+                                onClick = { showPrivacyPolicy = true },
+                                testTag = "about_privacy_policy_card"
+                            )
+                            HorizontalDivider(color = dividerColor)
+                            AboutGroupedActionRow(
+                                icon = Icons.Rounded.Gavel,
+                                title = stringResource(R.string.private_license_title),
+                                subtitle = stringResource(R.string.private_license_card_subtitle),
+                                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                compact = true,
+                                onClick = { showPrivateLicense = true },
+                                testTag = "about_private_license_card"
                             )
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.privacy_policy_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = stringResource(R.string.privacy_policy_card_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
-            // Private License Card
-            item(key = "private_license_card") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showPrivateLicense = true }
-                        .testTag("about_private_license_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Gavel,
-                                contentDescription = stringResource(R.string.private_license_title),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.private_license_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = stringResource(R.string.private_license_card_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Made in India Section with subtle Indian-inspired tricolor & Chakra design
+            // 6. Minimalist Origin Footer
             item(key = "made_in_india_card") {
                 MadeInIndiaCard()
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
+}
+
+@Composable
+private fun AboutSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
+}
+
+@Composable
+private fun AboutGroupedActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    trailingIcon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    compact: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 14.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (compact) 36.dp else 40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(if (compact) 18.dp else 20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = trailingIcon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
 @Composable
 private fun MadeInIndiaCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.horizontalGradient(
-                listOf(
-                    IndiaSaffron.copy(alpha = 0.75f),
-                    Color.White.copy(alpha = 0.5f),
-                    IndiaGreen.copy(alpha = 0.75f)
-                )
-            )
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Subtle Tricolor Ribbon Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f).fillMaxSize().background(IndiaSaffron))
-                Box(modifier = Modifier.weight(1f).fillMaxSize().background(Color.White))
-                Box(modifier = Modifier.weight(1f).fillMaxSize().background(IndiaGreen))
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                // Subtle Ashoka Chakra Geometric Emblem
-                Canvas(modifier = Modifier.size(34.dp)) {
-                    val radius = size.minDimension / 2f - 2f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    drawCircle(
-                        color = IndiaNavy,
-                        radius = radius,
-                        center = center,
-                        style = Stroke(width = 2.4f)
-                    )
-                    drawCircle(
-                        color = IndiaNavy,
-                        radius = radius * 0.22f,
-                        center = center
-                    )
-                    val spokes = 24
-                    for (i in 0 until spokes) {
-                        val angle = Math.toRadians((i * (360.0 / spokes)))
-                        val end = Offset(
-                            x = center.x + (radius * cos(angle)).toFloat(),
-                            y = center.y + (radius * sin(angle)).toFloat()
-                        )
-                        drawLine(
-                            color = IndiaNavy,
-                            start = center,
-                            end = end,
-                            strokeWidth = 1.3f
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.made_in_india),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Crafted with pride by Gooin India Pvt. Ltd.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        Text(
+            text = stringResource(R.string.made_in_india),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "Crafted with pride by Gooin India Pvt. Ltd.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
 @Composable
-private fun DeveloperMetaRow(label: String, value: String) {
+private fun DeveloperMetaRow(
+    label: String,
+    value: String,
+    useMonoValue: Boolean = false,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
+            fontFamily = if (useMonoValue) JetBrainsMonoFamily else null,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End
         )
@@ -716,29 +698,28 @@ private fun ContactLinkRow(
     label: String,
     handle: String,
     icon: ImageVector,
-    badgeColor: Color,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("contact_${label.lowercase()}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(badgeColor.copy(alpha = 0.16f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = badgeColor,
-                modifier = Modifier.size(20.dp)
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -746,7 +727,8 @@ private fun ContactLinkRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = handle,

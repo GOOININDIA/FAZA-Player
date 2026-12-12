@@ -46,7 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -57,6 +57,8 @@ import coil.compose.AsyncImage
 import com.example.data.model.UserProfile
 import com.example.ui.components.TopRightSlideBarButton
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LiveStatusGreen
 import java.io.File
 
 @Composable
@@ -120,27 +122,19 @@ fun MeScreen(
         // Custom Local Profile Hero Card (No login / No account required)
         item(key = "profile_hero") {
             Surface(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                )
-                            )
-                        )
                         .padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(100.dp)
                             .testTag("profile_avatar_picker")
                             .clickable {
                                 runCatching {
@@ -155,10 +149,10 @@ fun MeScreen(
                             profile.avatarPath?.let { File(it) }?.takeIf { it.exists() }
                         }
                         Surface(
-                            modifier = Modifier.size(98.dp),
+                            modifier = Modifier.size(94.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                         ) {
                             if (avatarFile != null) {
                                 AsyncImage(
@@ -172,8 +166,8 @@ fun MeScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Person,
                                         contentDescription = "Default Profile Photo",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(48.dp)
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(44.dp)
                                     )
                                 }
                             }
@@ -182,17 +176,17 @@ fun MeScreen(
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(34.dp),
+                                .size(32.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            shadowElevation = 4.dp
+                            shadowElevation = 2.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.CameraAlt,
                                     contentDescription = "Change Profile Picture",
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -207,10 +201,11 @@ fun MeScreen(
                         Text(
                             text = profile.displayName,
                             style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         IconButton(
                             onClick = {
                                 draftName = profile.displayName
@@ -223,18 +218,31 @@ fun MeScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = "Edit Name",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
-                    Text(
-                        text = "Stored privately on this device • No account required",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(LiveStatusGreen)
+                        )
+                        Text(
+                            text = "Stored privately on this device • No account required",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     if (profile.avatarPath != null) {
                         Spacer(modifier = Modifier.height(6.dp))
@@ -323,7 +331,7 @@ private fun ProfileStatCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
@@ -335,17 +343,19 @@ private fun ProfileStatCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

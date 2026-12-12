@@ -39,10 +39,9 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.LiveStatusGreen
 
 /**
  * Clean single top-right slide bar trigger button.
@@ -75,32 +75,36 @@ fun TopRightSlideBarButton(
         modifier = modifier.size(48.dp),
         contentAlignment = Alignment.Center
     ) {
-        FilledTonalIconButton(
+        Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(15.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             ),
             modifier = Modifier
-                .size(44.dp)
+                .size(42.dp)
                 .testTag(testTag)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Menu,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         if (showActivityDot) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 5.dp, end = 5.dp)
-                    .size(9.dp)
+                    .padding(top = 6.dp, end = 6.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(LiveStatusGreen)
             )
         }
     }
@@ -160,10 +164,10 @@ fun RightSlideBarDrawer(
             modifier = Modifier.align(Alignment.CenterEnd)
         ) {
             Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 8.dp,
-                shadowElevation = 18.dp,
+                tonalElevation = 0.dp,
+                shadowElevation = 12.dp,
                 border = BorderStroke(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -184,7 +188,7 @@ fun RightSlideBarDrawer(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                            .padding(start = 20.dp, end = 10.dp, top = 16.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -204,17 +208,17 @@ fun RightSlideBarDrawer(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        FilledTonalIconButton(
+                        IconButton(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .testTag("${drawerTestTag}_close")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.slide_bar_close_desc),
-                                modifier = Modifier.size(20.dp)
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -266,40 +270,40 @@ fun SlideBarOptionRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (highlighted) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
             width = 1.dp,
             color = if (highlighted) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             }
         ),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = 56.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(
                         if (highlighted) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -321,9 +325,9 @@ fun SlideBarOptionRow(
                         tint = if (highlighted) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onSurface
                         },
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -348,7 +352,7 @@ fun SlideBarOptionRow(
             if (!badgeText.isNullOrBlank()) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(4.dp),
                     color = if (highlighted) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -362,11 +366,11 @@ fun SlideBarOptionRow(
                         color = if (highlighted) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             } else {
@@ -375,7 +379,7 @@ fun SlideBarOptionRow(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }

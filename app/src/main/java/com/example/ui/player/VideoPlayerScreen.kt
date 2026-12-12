@@ -28,7 +28,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -166,12 +166,25 @@ import com.example.util.BreakTimerNotificationManager
 import com.example.util.BreakTimerSource
 import com.example.viewmodel.PlaybackSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+
+private enum class ActivePlayerGesture {
+    NONE,
+    HORIZONTAL_SEEK,
+    BRIGHTNESS,
+    VOLUME,
+    PINCH_ZOOM,
+    SPEED_BOOST,
+    IGNORED
+}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -212,6 +225,7 @@ fun VideoPlayerScreen(
     var playWhenReady by remember(session) { mutableStateOf(true) }
     var isBuffering by remember(session) { mutableStateOf(false) }
     var currentPositionMs by remember(session) { mutableLongStateOf(session.resumePositionMs) }
+    var bufferedPositionMs by remember(session) { mutableLongStateOf(0L) }
     var durationMs by remember(session) { mutableLongStateOf(currentVideo?.durationMs ?: 0L) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var showSpeedOverlay by remember { mutableStateOf(false) }
@@ -262,13 +276,17 @@ fun VideoPlayerScreen(
     var gestureFeedbackToken by remember { mutableIntStateOf(0) }
     var isSpeedBoostActive by remember { mutableStateOf(false) }
     var isHorizontalScrubbing by remember { mutableStateOf(false) }
+    var isGestureInProgress by remember { mutableStateOf(false) }
     var lastDoubleTapTimeMs by remember { mutableLongStateOf(0L) }
     var lastDoubleTapWasForward by remember { mutableStateOf(true) }
     var lastDoubleTapAccumSeconds by remember { mutableIntStateOf(0) }
+    val latestPlayerUi by rememberUpdatedState(playerUi)
+    val latestControlsLocked by rememberUpdatedState(controlsLocked)
 
     // Automatic Break Timer state (supports Recurring Interval + Single-Shot Percentage / Custom Timestamp)
     val triggeredBreakVideoIds = remember(session) { mutableSetOf<String>() }
     var isBreakActive by remember { mutableStateOf(false) }
+    val latestIsBreakActive by rememberUpdatedState(isBreakActive)
     var breakCountdownSeconds by remember { mutableIntStateOf(breakSettings.durationSeconds) }
     var breakPausedTimestampMs by remember { mutableLongStateOf(0L) }
     var lastPolledPositionMs by remember { mutableLongStateOf(session.resumePositionMs) }
@@ -699,10 +717,12 @@ fun VideoPlayerScreen(
             delay(pollStepMs)
             if (!isBreakActive && !isHorizontalScrubbing) {
                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                val buffered = exoPlayer.bufferedPosition.coerceAtLeast(pos)
                 val dur = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET }
                     ?: currentVideo?.durationMs ?: 0L
                 val previousPos = lastPolledPositionMs
                 if (currentPositionMs != pos) currentPositionMs = pos
+                if (abs(bufferedPositionMs - buffered) >= 500L) bufferedPositionMs = buffered
                 if (dur > 0L && durationMs != dur) durationMs = dur
 
                 val videoId = currentVideo?.id
@@ -800,6 +820,7 @@ fun VideoPlayerScreen(
         showBookmarksOverlay,
         showEqualizerOverlay,
         isHorizontalScrubbing,
+        isGestureInProgress,
         playerUi.autoHideControlsSeconds
     ) {
         if (controlsVisible &&
@@ -811,16 +832,25 @@ fun VideoPlayerScreen(
             activeTrackOverlayTab == null &&
             !showBookmarksOverlay &&
             !showEqualizerOverlay &&
-            !isHorizontalScrubbing
+            !isHorizontalScrubbing &&
+            !isGestureInProgress
         ) {
             delay(playerUi.autoHideControlsSeconds.coerceIn(2, 12) * 1000L)
             controlsVisible = false
         }
     }
 
+    // Safety reset if lock or break activates mid-speed-boost
+    LaunchedEffect(controlsLocked, isBreakActive) {
+        if ((controlsLocked || isBreakActive) && isSpeedBoostActive) {
+            isSpeedBoostActive = false
+            exoPlayer.setPlaybackSpeed(playbackSpeed)
+        }
+    }
+
     // Clear gesture HUD indicator smoothly after gesture ends
-    LaunchedEffect(gestureFeedbackToken, isHorizontalScrubbing) {
-        if (gestureFeedback != null && !isHorizontalScrubbing) {
+    LaunchedEffect(gestureFeedbackToken, isHorizontalScrubbing, isGestureInProgress) {
+        if (gestureFeedback != null && !isHorizontalScrubbing && !isGestureInProgress) {
             delay(950L)
             gestureFeedback = null
         }
@@ -1102,113 +1132,74 @@ fun VideoPlayerScreen(
             }
         )
 
-        // 2. Full Playing UI Gesture Layer
-        // Supports: Tap (HUD), Double-Tap Left/Right (±10s stacked), Double-Tap Center (Play/Pause),
-        // Hold-to-2x Speed, Horizontal Timeline Scrub Seek, Left Brightness / Right Volume Drag, Pinch-to-Zoom
+        // 2. Unified Single-Gesture Playing UI Layer
+        // Strict one-gesture-at-a-time lock: once a gesture activates (Tap, Double-Tap, Hold-2x,
+        // Horizontal Seek, Brightness, Volume, or Pinch-to-Zoom), no other gesture can trigger
+        // or hijack the interaction until all fingers are lifted.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(
-                    controlsLocked,
-                    playerUi.gestureControlsEnabled,
-                    playerUi.doubleTapSeekEnabled,
-                    isBreakActive
-                ) {
-                    detectTapGestures(
-                        onPress = {
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                if (isSpeedBoostActive) {
-                                    isSpeedBoostActive = false
-                                    exoPlayer.setPlaybackSpeed(playbackSpeed)
-                                }
-                            }
-                        },
-                        onLongPress = {
-                            if (!controlsLocked && playerUi.gestureControlsEnabled && !isBreakActive && exoPlayer.isPlaying) {
-                                isSpeedBoostActive = true
-                                exoPlayer.setPlaybackSpeed(2.0f)
-                            }
-                        },
-                        onTap = {
-                            if (showEqualizerOverlay) {
-                                showEqualizerOverlay = false
-                            } else if (showBookmarksOverlay) {
-                                showBookmarksOverlay = false
-                            } else if (activeTrackOverlayTab != null) {
-                                activeTrackOverlayTab = null
-                            } else if (showSpeedOverlay) {
-                                showSpeedOverlay = false
-                            } else if (showExtraVolumeOverlay) {
-                                showExtraVolumeOverlay = false
-                            } else if (playerUi.showOnScreenControls || controlsLocked) {
-                                controlsVisible = !controlsVisible
-                            }
-                        },
-                        onDoubleTap = { offset ->
-                            if (!controlsLocked && !isBreakActive) {
-                                val third = size.width / 3f
-                                when {
-                                    offset.x < third && playerUi.doubleTapSeekEnabled -> {
-                                        val now = System.currentTimeMillis()
-                                        val stacked = if (!lastDoubleTapWasForward && (now - lastDoubleTapTimeMs) <= 850L) {
-                                            lastDoubleTapAccumSeconds + 10
-                                        } else {
-                                            10
-                                        }
-                                        lastDoubleTapWasForward = false
-                                        lastDoubleTapAccumSeconds = stacked
-                                        lastDoubleTapTimeMs = now
-
-                                        val target = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
-                                        exoPlayer.seekTo(target)
-                                        lastPolledPositionMs = target
-                                        currentPositionMs = target
-                                        gestureFeedback = PlayerGestureFeedback.DoubleTapSeek(
-                                            isForward = false,
-                                            totalDeltaSeconds = stacked
-                                        )
-                                        gestureFeedbackToken++
-                                    }
-
-                                    offset.x > third * 2f && playerUi.doubleTapSeekEnabled -> {
-                                        val now = System.currentTimeMillis()
-                                        val stacked = if (lastDoubleTapWasForward && (now - lastDoubleTapTimeMs) <= 850L) {
-                                            lastDoubleTapAccumSeconds + 10
-                                        } else {
-                                            10
-                                        }
-                                        lastDoubleTapWasForward = true
-                                        lastDoubleTapAccumSeconds = stacked
-                                        lastDoubleTapTimeMs = now
-
-                                        val target = (exoPlayer.currentPosition + 10_000L)
-                                            .coerceAtMost(durationMs.coerceAtLeast(0L))
-                                        exoPlayer.seekTo(target)
-                                        lastPolledPositionMs = target
-                                        currentPositionMs = target
-                                        gestureFeedback = PlayerGestureFeedback.DoubleTapSeek(
-                                            isForward = true,
-                                            totalDeltaSeconds = stacked
-                                        )
-                                        gestureFeedbackToken++
-                                    }
-
-                                    else -> {
-                                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                    }
-                                }
-                            }
+                .pointerInput(exoPlayer) {
+                    fun triggerDoubleTapSeek(isForward: Boolean) {
+                        val now = System.currentTimeMillis()
+                        val stacked = if (lastDoubleTapWasForward == isForward && (now - lastDoubleTapTimeMs) <= 850L) {
+                            lastDoubleTapAccumSeconds + 10
+                        } else {
+                            10
                         }
-                    )
-                }
-                .pointerInput(controlsLocked, playerUi.gestureControlsEnabled, isBreakActive) {
-                    if (!controlsLocked && playerUi.gestureControlsEnabled && !isBreakActive) {
-                        val touchSlop = viewConfiguration.touchSlop
+                        lastDoubleTapWasForward = isForward
+                        lastDoubleTapAccumSeconds = stacked
+                        lastDoubleTapTimeMs = now
+
+                        val target = if (isForward) {
+                            (exoPlayer.currentPosition + 10_000L).coerceAtMost(durationMs.coerceAtLeast(0L))
+                        } else {
+                            (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                        }
+                        exoPlayer.seekTo(target)
+                        lastPolledPositionMs = target
+                        currentPositionMs = target
+                        gestureFeedback = PlayerGestureFeedback.DoubleTapSeek(
+                            isForward = isForward,
+                            totalDeltaSeconds = stacked
+                        )
+                        gestureFeedbackToken++
+                    }
+
+                    fun thirdZone(x: Float): Int {
+                        val third = size.width / 3f
+                        return when {
+                            x < third -> 0
+                            x > third * 2f -> 2
+                            else -> 1
+                        }
+                    }
+
+                    coroutineScope {
+                        var pendingSingleTapJob: Job? = null
+                        var lastSingleTapTimeMs = 0L
+                        var lastSingleTapOffset = Offset.Zero
+
                         awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val down = awaitFirstDown(requireUnconsumed = true)
+                            val ui = latestPlayerUi
+                            val locked = latestControlsLocked
+                            val breakActive = latestIsBreakActive
+                            val hasOpenOverlay = showEqualizerOverlay ||
+                                showBookmarksOverlay ||
+                                activeTrackOverlayTab != null ||
+                                showSpeedOverlay ||
+                                showExtraVolumeOverlay
+                            val canUsePlaybackGestures = !locked && ui.gestureControlsEnabled && !breakActive && !hasOpenOverlay
+
+                            val primaryId = down.id
+                            val startPos = down.position
                             val startX = down.position.x
+                            val touchSlop = viewConfiguration.touchSlop
+                            val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
+                            val doubleTapTimeoutMs = viewConfiguration.doubleTapTimeoutMillis.coerceIn(180L, 260L)
+                            val doubleTapSlopPx = touchSlop * 4f
+
                             val startPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                             val initialSysVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol.toFloat()
@@ -1221,12 +1212,124 @@ fun VideoPlayerScreen(
                                 ?.takeIf { it >= 0f }
                                 ?: 0.5f
 
-                            var totalDx = 0f
-                            var totalDy = 0f
-                            var mode = 0 // 0=none, 1=horizontal seek, 2=brightness, 3=volume, 4=pinch
+                            var lockedGesture = ActivePlayerGesture.NONE
                             var cumulativeZoom = 1f
                             var pinchCommitted = false
                             var pendingSeekTargetMs: Long? = null
+                            var sawMultiTouch = false
+
+                            val nowDown = System.currentTimeMillis()
+                            val isPotentialDoubleTap = !locked && !breakActive && !hasOpenOverlay &&
+                                pendingSingleTapJob?.isActive == true &&
+                                (nowDown - lastSingleTapTimeMs) <= doubleTapTimeoutMs &&
+                                (hypot(startPos.x - lastSingleTapOffset.x, startPos.y - lastSingleTapOffset.y) <= doubleTapSlopPx ||
+                                    thirdZone(startPos.x) == thirdZone(lastSingleTapOffset.x))
+
+                            var longPressJob: Job? = if (canUsePlaybackGestures && !isPotentialDoubleTap && exoPlayer.isPlaying) {
+                                launch {
+                                    delay(longPressTimeoutMs)
+                                    if (lockedGesture == ActivePlayerGesture.NONE && !sawMultiTouch) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
+                                        lastSingleTapTimeMs = 0L
+                                        lockedGesture = ActivePlayerGesture.SPEED_BOOST
+                                        isGestureInProgress = true
+                                        isSpeedBoostActive = true
+                                        exoPlayer.setPlaybackSpeed(2.0f)
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+
+                            fun applyHorizontalSeek(primaryX: Float) {
+                                val totalDx = primaryX - startPos.x
+                                val seekSpanMs = (durationMs.coerceAtLeast(60_000L) * 0.25f)
+                                    .coerceIn(60_000f, 180_000f)
+                                val deltaMs = ((totalDx / size.width.toFloat().coerceAtLeast(1f)) * seekSpanMs).toLong()
+                                val targetMs = (startPosMs + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
+                                pendingSeekTargetMs = targetMs
+                                currentPositionMs = targetMs
+                                gestureFeedback = PlayerGestureFeedback.HorizontalSeek(
+                                    targetMs = targetMs,
+                                    deltaMs = targetMs - startPosMs,
+                                    durationMs = durationMs
+                                )
+                                gestureFeedbackToken++
+                            }
+
+                            fun applyBrightnessDelta(deltaY: Float) {
+                                val window = activity?.window ?: return
+                                val deltaFrac = -deltaY / (size.height.toFloat().coerceAtLeast(1f)) * 1.35f
+                                brightnessFloat = (brightnessFloat + deltaFrac).coerceIn(0.02f, 1.0f)
+                                val lp = window.attributes
+                                lp.screenBrightness = brightnessFloat
+                                window.attributes = lp
+                                gestureFeedback = PlayerGestureFeedback.Brightness(brightnessFloat)
+                                gestureFeedbackToken++
+                            }
+
+                            fun applyVolumeDelta(deltaY: Float) {
+                                val allowBoost = latestExtraVolumeEnabled
+                                val maxRange = if (allowBoost) 2f else 1f
+                                val sensitivity = if (allowBoost) 1.75f else 1.35f
+                                val deltaFrac = -deltaY / (size.height.toFloat().coerceAtLeast(1f)) * sensitivity
+                                volFloat = (volFloat + deltaFrac).coerceIn(0f, maxRange)
+                                if (volFloat <= 1f) {
+                                    val targetIntVol = (volFloat * maxVol).roundToInt().coerceIn(0, maxVol)
+                                    AndroidCompatHelper.setSafeMediaVolume(audioManager, targetIntVol)
+                                    if (extraVolumePercent > 100) {
+                                        extraVolumePercent = 100
+                                    }
+                                    if (targetIntVol > 0 && isMuted) {
+                                        isMuted = false
+                                        exoPlayer.volume = 1f
+                                    }
+                                    gestureFeedback = PlayerGestureFeedback.Volume(
+                                        fraction = volFloat,
+                                        isMuted = targetIntVol == 0 || isMuted
+                                    )
+                                } else {
+                                    AndroidCompatHelper.setSafeMediaVolume(audioManager, maxVol)
+                                    if (isMuted) {
+                                        isMuted = false
+                                        exoPlayer.volume = 1f
+                                    }
+                                    val boostPct = (volFloat * 100f).roundToInt().coerceIn(100, 200)
+                                    extraVolumePercent = boostPct
+                                    gestureFeedback = PlayerGestureFeedback.Volume(
+                                        fraction = boostPct / 100f,
+                                        isMuted = false
+                                    )
+                                }
+                                gestureFeedbackToken++
+                            }
+
+                            fun applyPinchZoom(zoom: Float) {
+                                if (zoom == 1f) return
+                                cumulativeZoom *= zoom
+                                if (!pinchCommitted && cumulativeZoom > 1.16f) {
+                                    pinchCommitted = true
+                                    activeResizeMode = if (activeResizeMode == ResizeModeOption.FIT) {
+                                        ResizeModeOption.ZOOM
+                                    } else {
+                                        ResizeModeOption.FILL
+                                    }
+                                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                                        label = "Layout: ${activeResizeMode.label}",
+                                        icon = Icons.Rounded.AspectRatio
+                                    )
+                                    gestureFeedbackToken++
+                                } else if (!pinchCommitted && cumulativeZoom < 0.86f) {
+                                    pinchCommitted = true
+                                    activeResizeMode = ResizeModeOption.FIT
+                                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                                        label = "Layout: ${activeResizeMode.label}",
+                                        icon = Icons.Rounded.AspectRatio
+                                    )
+                                    gestureFeedbackToken++
+                                }
+                            }
 
                             try {
                                 while (true) {
@@ -1234,136 +1337,186 @@ fun VideoPlayerScreen(
                                     val pressed = event.changes.filter { it.pressed }
                                     if (pressed.isEmpty()) break
 
-                                    if (pressed.size >= 2) {
-                                        if (isSpeedBoostActive) {
-                                            isSpeedBoostActive = false
-                                            exoPlayer.setPlaybackSpeed(playbackSpeed)
-                                        }
-                                        mode = 4
-                                        val zoom = event.calculateZoom()
-                                        if (zoom != 1f) {
-                                            cumulativeZoom *= zoom
-                                            if (!pinchCommitted && cumulativeZoom > 1.16f) {
-                                                pinchCommitted = true
-                                                activeResizeMode = if (activeResizeMode == ResizeModeOption.FIT) {
-                                                    ResizeModeOption.ZOOM
+                                    when (lockedGesture) {
+                                        ActivePlayerGesture.NONE -> {
+                                            if (pressed.size >= 2) {
+                                                sawMultiTouch = true
+                                                longPressJob?.cancel()
+                                                longPressJob = null
+                                                pendingSingleTapJob?.cancel()
+                                                pendingSingleTapJob = null
+                                                lastSingleTapTimeMs = 0L
+
+                                                if (canUsePlaybackGestures) {
+                                                    lockedGesture = ActivePlayerGesture.PINCH_ZOOM
+                                                    isGestureInProgress = true
+                                                    applyPinchZoom(event.calculateZoom())
                                                 } else {
-                                                    ResizeModeOption.FILL
+                                                    lockedGesture = ActivePlayerGesture.IGNORED
                                                 }
-                                                gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                                                    label = "Layout: ${activeResizeMode.label}",
-                                                    icon = Icons.Rounded.AspectRatio
-                                                )
-                                                gestureFeedbackToken++
-                                            } else if (!pinchCommitted && cumulativeZoom < 0.86f) {
-                                                pinchCommitted = true
-                                                activeResizeMode = ResizeModeOption.FIT
-                                                gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                                                    label = "Layout: ${activeResizeMode.label}",
-                                                    icon = Icons.Rounded.AspectRatio
-                                                )
-                                                gestureFeedbackToken++
+                                                event.changes.forEach { it.consume() }
+                                            } else {
+                                                val primary = pressed.firstOrNull { it.id == primaryId } ?: pressed.first()
+                                                val dxFromStart = primary.position.x - startPos.x
+                                                val dyFromStart = primary.position.y - startPos.y
+                                                if (hypot(dxFromStart, dyFromStart) > touchSlop) {
+                                                    longPressJob?.cancel()
+                                                    longPressJob = null
+                                                    pendingSingleTapJob?.cancel()
+                                                    pendingSingleTapJob = null
+                                                    lastSingleTapTimeMs = 0L
+
+                                                    if (canUsePlaybackGestures) {
+                                                        val delta = primary.positionChange()
+                                                        lockedGesture = if (abs(dxFromStart) > abs(dyFromStart) * 1.2f && durationMs > 0L) {
+                                                            isHorizontalScrubbing = true
+                                                            isGestureInProgress = true
+                                                            applyHorizontalSeek(primary.position.x)
+                                                            ActivePlayerGesture.HORIZONTAL_SEEK
+                                                        } else if (startX < size.width / 2f) {
+                                                            isGestureInProgress = true
+                                                            applyBrightnessDelta(delta.y)
+                                                            ActivePlayerGesture.BRIGHTNESS
+                                                        } else {
+                                                            isGestureInProgress = true
+                                                            applyVolumeDelta(delta.y)
+                                                            ActivePlayerGesture.VOLUME
+                                                        }
+                                                    } else {
+                                                        lockedGesture = ActivePlayerGesture.IGNORED
+                                                    }
+                                                    primary.consume()
+                                                }
+                                            }
+                                        }
+
+                                        ActivePlayerGesture.SPEED_BOOST -> {
+                                            // Locked strictly to 2x hold: never switch to drag or pinch
+                                            event.changes.forEach { it.consume() }
+                                        }
+
+                                        ActivePlayerGesture.PINCH_ZOOM -> {
+                                            // Locked strictly to pinch: if a finger lifts, never switch to drag
+                                            if (pressed.size >= 2) {
+                                                applyPinchZoom(event.calculateZoom())
                                             }
                                             event.changes.forEach { it.consume() }
                                         }
-                                    } else if (mode != 4) {
-                                        val primary = pressed.first()
-                                        val delta = primary.positionChange()
-                                        totalDx += delta.x
-                                        totalDy += delta.y
 
-                                        if (mode == 0 && (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop)) {
-                                            if (isSpeedBoostActive) {
-                                                isSpeedBoostActive = false
-                                                exoPlayer.setPlaybackSpeed(playbackSpeed)
+                                        ActivePlayerGesture.HORIZONTAL_SEEK -> {
+                                            // Locked strictly to horizontal seek: ignore 2nd finger & vertical motion
+                                            val primary = pressed.firstOrNull { it.id == primaryId }
+                                            if (primary != null) {
+                                                applyHorizontalSeek(primary.position.x)
                                             }
-                                            mode = if (abs(totalDx) > abs(totalDy) * 1.15f && durationMs > 0L) {
-                                                isHorizontalScrubbing = true
-                                                1
-                                            } else if (startX < size.width / 2f) {
-                                                2
-                                            } else {
-                                                3
-                                            }
+                                            event.changes.forEach { it.consume() }
                                         }
 
-                                        when (mode) {
-                                            1 -> {
-                                                val seekSpanMs = (durationMs.coerceAtLeast(60_000L) * 0.25f)
-                                                    .coerceIn(60_000f, 180_000f)
-                                                val deltaMs = ((totalDx / size.width.toFloat().coerceAtLeast(1f)) * seekSpanMs).toLong()
-                                                val targetMs = (startPosMs + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
-                                                pendingSeekTargetMs = targetMs
-                                                currentPositionMs = targetMs
-                                                gestureFeedback = PlayerGestureFeedback.HorizontalSeek(
-                                                    targetMs = targetMs,
-                                                    deltaMs = targetMs - startPosMs,
-                                                    durationMs = durationMs
-                                                )
-                                                gestureFeedbackToken++
-                                                primary.consume()
+                                        ActivePlayerGesture.BRIGHTNESS -> {
+                                            // Locked strictly to brightness: ignore 2nd finger & horizontal motion
+                                            val primary = pressed.firstOrNull { it.id == primaryId }
+                                            if (primary != null) {
+                                                applyBrightnessDelta(primary.positionChange().y)
                                             }
+                                            event.changes.forEach { it.consume() }
+                                        }
 
-                                            2 -> {
-                                                val window = activity?.window
-                                                if (window != null) {
-                                                    val deltaFrac = -delta.y / (size.height.toFloat().coerceAtLeast(1f)) * 1.35f
-                                                    brightnessFloat = (brightnessFloat + deltaFrac).coerceIn(0.02f, 1.0f)
-                                                    val lp = window.attributes
-                                                    lp.screenBrightness = brightnessFloat
-                                                    window.attributes = lp
-                                                    gestureFeedback = PlayerGestureFeedback.Brightness(brightnessFloat)
-                                                    gestureFeedbackToken++
-                                                }
-                                                primary.consume()
+                                        ActivePlayerGesture.VOLUME -> {
+                                            // Locked strictly to volume: ignore 2nd finger & horizontal motion
+                                            val primary = pressed.firstOrNull { it.id == primaryId }
+                                            if (primary != null) {
+                                                applyVolumeDelta(primary.positionChange().y)
                                             }
+                                            event.changes.forEach { it.consume() }
+                                        }
 
-                                            3 -> {
-                                                val allowBoost = latestExtraVolumeEnabled
-                                                val maxRange = if (allowBoost) 2f else 1f
-                                                val sensitivity = if (allowBoost) 1.75f else 1.35f
-                                                val deltaFrac = -delta.y / (size.height.toFloat().coerceAtLeast(1f)) * sensitivity
-                                                volFloat = (volFloat + deltaFrac).coerceIn(0f, maxRange)
-                                                if (volFloat <= 1f) {
-                                                    val targetIntVol = (volFloat * maxVol).roundToInt().coerceIn(0, maxVol)
-                                                    AndroidCompatHelper.setSafeMediaVolume(audioManager, targetIntVol)
-                                                    if (extraVolumePercent > 100) {
-                                                        extraVolumePercent = 100
-                                                    }
-                                                    if (targetIntVol > 0 && isMuted) {
-                                                        isMuted = false
-                                                        exoPlayer.volume = 1f
-                                                    }
-                                                    gestureFeedback = PlayerGestureFeedback.Volume(
-                                                        fraction = volFloat,
-                                                        isMuted = targetIntVol == 0 || isMuted
-                                                    )
-                                                } else {
-                                                    AndroidCompatHelper.setSafeMediaVolume(audioManager, maxVol)
-                                                    if (isMuted) {
-                                                        isMuted = false
-                                                        exoPlayer.volume = 1f
-                                                    }
-                                                    val boostPct = (volFloat * 100f).roundToInt().coerceIn(100, 200)
-                                                    extraVolumePercent = boostPct
-                                                    gestureFeedback = PlayerGestureFeedback.Volume(
-                                                        fraction = boostPct / 100f,
-                                                        isMuted = false
-                                                    )
-                                                }
-                                                gestureFeedbackToken++
-                                                primary.consume()
+                                        ActivePlayerGesture.IGNORED -> {
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
+
+                                // Clean release: only handle Tap / Double-Tap if NO other gesture activated
+                                longPressJob?.cancel()
+                                longPressJob = null
+
+                                if (lockedGesture == ActivePlayerGesture.NONE && !sawMultiTouch) {
+                                    val nowUp = System.currentTimeMillis()
+                                    if (hasOpenOverlay) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
+                                        lastSingleTapTimeMs = 0L
+                                        when {
+                                            showEqualizerOverlay -> showEqualizerOverlay = false
+                                            showBookmarksOverlay -> showBookmarksOverlay = false
+                                            activeTrackOverlayTab != null -> activeTrackOverlayTab = null
+                                            showSpeedOverlay -> showSpeedOverlay = false
+                                            showExtraVolumeOverlay -> showExtraVolumeOverlay = false
+                                        }
+                                    } else if (locked || breakActive) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
+                                        lastSingleTapTimeMs = 0L
+                                        if (locked) {
+                                            controlsVisible = !controlsVisible
+                                        }
+                                    } else if (isPotentialDoubleTap) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
+                                        lastSingleTapTimeMs = 0L
+                                        when (thirdZone(startPos.x)) {
+                                            0 -> if (ui.doubleTapSeekEnabled) {
+                                                triggerDoubleTapSeek(isForward = false)
+                                            } else {
+                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                            }
+                                            2 -> if (ui.doubleTapSeekEnabled) {
+                                                triggerDoubleTapSeek(isForward = true)
+                                            } else {
+                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                            }
+                                            else -> {
+                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                            }
+                                        }
+                                    } else if (
+                                        ui.doubleTapSeekEnabled &&
+                                        (nowUp - lastDoubleTapTimeMs) <= 850L &&
+                                        ((thirdZone(startPos.x) == 0 && !lastDoubleTapWasForward) ||
+                                            (thirdZone(startPos.x) == 2 && lastDoubleTapWasForward))
+                                    ) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
+                                        lastSingleTapTimeMs = 0L
+                                        triggerDoubleTapSeek(isForward = thirdZone(startPos.x) == 2)
+                                    } else {
+                                        pendingSingleTapJob?.cancel()
+                                        lastSingleTapTimeMs = nowUp
+                                        lastSingleTapOffset = startPos
+                                        pendingSingleTapJob = launch {
+                                            delay(doubleTapTimeoutMs)
+                                            lastSingleTapTimeMs = 0L
+                                            if (latestPlayerUi.showOnScreenControls || latestControlsLocked) {
+                                                controlsVisible = !controlsVisible
                                             }
                                         }
                                     }
                                 }
                             } finally {
-                                pendingSeekTargetMs?.let { target ->
-                                    exoPlayer.seekTo(target)
-                                    lastPolledPositionMs = target
-                                    currentPositionMs = target
+                                longPressJob?.cancel()
+                                if (lockedGesture == ActivePlayerGesture.SPEED_BOOST || isSpeedBoostActive) {
+                                    isSpeedBoostActive = false
+                                    exoPlayer.setPlaybackSpeed(playbackSpeed)
+                                }
+                                if (lockedGesture == ActivePlayerGesture.HORIZONTAL_SEEK) {
+                                    pendingSeekTargetMs?.let { target ->
+                                        exoPlayer.seekTo(target)
+                                        lastPolledPositionMs = target
+                                        currentPositionMs = target
+                                    }
                                 }
                                 isHorizontalScrubbing = false
+                                isGestureInProgress = false
                             }
                         }
                     }
@@ -1372,7 +1525,16 @@ fun VideoPlayerScreen(
 
         // 3. PERMANENT CUSTOMIZABLE OVERLAYS (Visible even when controls auto-hide!)
         // A. Permanent Now Playing Information (Minimalist transparent NOW label + original filename)
-        if (playerUi.nowPlaying.enabled && currentVideo != null) {
+        // Avoid overlapping the redesigned HUD Top Bar title when controls are visible in top-left.
+        val hudTopBarShowing = controlsVisible &&
+            !controlsLocked &&
+            !isBreakActive &&
+            !showGestureTutorial &&
+            playerUi.showOnScreenControls
+        val nowPlayingCollidesWithTopBar = hudTopBarShowing &&
+            playerUi.nowPlaying.resolvedY < 0.25f &&
+            playerUi.nowPlaying.resolvedX < 0.65f
+        if (playerUi.nowPlaying.enabled && currentVideo != null && !nowPlayingCollidesWithTopBar) {
             val filenameSizeSp = (playerUi.nowPlaying.fontSizeSp * metrics.overlayScale).coerceIn(10f, 28f)
             val labelSizeSp = (filenameSizeSp * 0.78f).coerceIn(9f, 22f)
             val nowHorizontalAlignment = when {
@@ -1643,15 +1805,26 @@ fun VideoPlayerScreen(
             )
         }
 
-        // 6. Redesigned Frosted Cinema Transport Controls HUD
+        // 6. Redesigned Minimalist Cinema Transport Controls HUD
+        val appFallbackTitle = stringResource(R.string.app_name)
+        val (hudVideoTitle, hudVideoFormatBadge) = remember(currentVideo?.displayName, currentVideo?.mimeType, appFallbackTitle) {
+            val (title, badge) = extractTitleAndFormatBadge(
+                displayName = currentVideo?.displayName,
+                mimeType = currentVideo?.mimeType
+            )
+            title.ifBlank { appFallbackTitle } to badge
+        }
         PlayerTransportHud(
             visible = controlsVisible && playerUi.showOnScreenControls && !isBreakActive && !showGestureTutorial,
             controlsLocked = controlsLocked,
+            videoTitle = hudVideoTitle,
+            videoFormatBadge = hudVideoFormatBadge,
             isPlaying = isPlaying,
             isVideoPlayback = isVideoPlayback,
             isMuted = isMuted,
             hasNextVideo = nextVideo != null,
             currentPositionMs = currentPositionMs,
+            bufferedPositionMs = bufferedPositionMs,
             durationMs = durationMs,
             playbackSpeed = playbackSpeed,
             showSpeedOverlay = showSpeedOverlay,

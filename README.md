@@ -15,7 +15,7 @@
 
 <p>
   <a href="https://github.com/GOOININDIA/FAZA-Player/releases">
-    <img src="https://img.shields.io/badge/Download_APK-v1.3_(BETA)-E91E63?style=for-the-badge&logo=android&logoColor=white" alt="Download v1.3 BETA APK" />
+    <img src="https://img.shields.io/badge/Download_APK-v1.4_(BETA)-E91E63?style=for-the-badge&logo=android&logoColor=white" alt="Download v1.4 BETA APK" />
   </a>
   <a href="https://gooinindia.github.io/FAZA-Player/">
     <img src="https://img.shields.io/badge/Privacy_Policy-100%25_Local-00BFA5?style=for-the-badge&logo=shield&logoColor=white" alt="Privacy Policy" />
@@ -37,7 +37,7 @@
 
 <p>
   <a href="#app-preview">App Preview</a> &nbsp;·&nbsp;
-  <a href="#whats-new-in-v13-beta">What's New</a> &nbsp;·&nbsp;
+  <a href="#whats-new-in-v14-beta">What's New</a> &nbsp;·&nbsp;
   <a href="#feature-overview">Features</a> &nbsp;·&nbsp;
   <a href="#quick-playback-gestures">Gestures</a> &nbsp;·&nbsp;
   <a href="#installation-guide">Install Guide</a> &nbsp;·&nbsp;
@@ -98,18 +98,20 @@
 
 ---
 
-## What's New in `v1.3 (BETA)`
+## What's New in `v1.4 (BETA)`
 
 > [!NOTE]
-> Highlights upgraded from **`v1.0 (BETA)` → `v1.3 (BETA)`** — also shown automatically in-app after updating under **Setting → About & Update → What's New**.
+> Highlights upgraded from **`v1.3 (BETA)` → `v1.4 (BETA)`** — also shown automatically in-app after updating under **Setting → About & Update → What's New**.
 
 | Update | What Improved |
 | :--- | :--- |
-| **System Default Display & Text Size** | Uses Android's native System Default typography scale across the entire app, automatically adapting to your device's system font and display size settings. |
-| **Compact Floating Continue Playing** | Sleek circular FAZA button on Home immediately resumes your last video from its exact saved timestamp or reopens the active mini-player. |
-| **Auto GitHub Updates & Direct Download** | Automatically checks `GOOININDIA/FAZA-Player` releases and downloads release APKs directly in-app with live progress and one-tap **Open Downloads**. |
-| **Built-in Privacy & License Viewer** | Read the official **Privacy & Policy** via a crash-safe in-app web viewer and view the **Apache 2.0 License** directly inside **About & Update**. |
-| **Cleaner Home UI & Updated Guide** | Streamlined Home screen without clutter, clean version display, updated **Application Guide**, and Video Equalizer & stability refinements. |
+| **Minimalist Video Playing UI** | Redesigned the full-screen video player overlay with cleaner controls, balanced spacing, and a distraction-free minimalist HUD. |
+| **Unified App-Wide Design** | Aligned Home, Me, Tools, and secondary screens with the crisp minimalist visual language of the new Playing UI. |
+| **Redesigned Setting Tab** | Rebuilt Settings with sleek rounded accordion cards for **Theme** and **HW Settings**, segmented pill selectors, and streamlined navigation cards. |
+| **Redesigned About & Update UI** | New elevated app identity card, side-by-side pill update actions, grouped **Guide & Support**, **Contact Us**, and **Legal** cards, plus quick UPI copy feedback. |
+| **Strict Single-Gesture Lock** | Unified the Playing UI gesture layer and timeline scrubber so only one gesture runs per touch interaction with zero accidental crossover between seek, brightness, volume, pinch, or 2× hold. |
+| **Latest-Only GitHub Updates** | Streamlined in-app GitHub updates to cleanly display only the single latest official release with direct APK download support. |
+| **Performance & Bug Fixes** | Eliminated UI lag across lists and playback screens, improved responsiveness, and refreshed the built-in **Application Guide**. |
 
 ---
 
@@ -169,18 +171,21 @@
 | **Press & Hold** | Anywhere | Temporary `2×` fast playback |
 | **Pinch In / Out** | Anywhere | Smooth zoom in / fit to screen |
 
+> [!TIP]
+> **One-Gesture-at-a-Time Lock:** Once a gesture activates during a touch, all other gestures stay locked out until you lift your fingers so brightness, volume, seek, pinch, and `2×` hold never interfere with each other.
+
 ---
 
 ## Installation Guide
 
 > [!TIP]
-> Download **`FAZA-Player-v1.3-BETA.apk`** from [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases), then follow the visual steps below. If prompted to allow unknown apps from your file manager or browser, toggle **Allow from this source** once.
+> Download **`FAZA-Player-v1.4-BETA.apk`** from [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases), then follow the visual steps below. If prompted to allow unknown apps from your file manager or browser, toggle **Allow from this source** once.
 
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
       <strong>Step 1 — Open APK with Package Installer</strong><br />
-      <sub>Open <strong>Downloads</strong>, tap <code>FAZA-Player-v1.3-BETA.apk</code>, and choose <strong>Package installer</strong>.</sub><br /><br />
+      <sub>Open <strong>Downloads</strong>, tap <code>FAZA-Player-v1.4-BETA.apk</code>, and choose <strong>Package installer</strong>.</sub><br /><br />
       <img src="01_installationguide.jpg" alt="Step 1: Open APK with Package Installer" width="240" />
     </td>
     <td align="center" valign="top" width="50%">
