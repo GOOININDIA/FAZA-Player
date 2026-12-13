@@ -4,11 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.hardware.SensorManager
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
+import android.os.SystemClock
+import android.view.OrientationEventListener
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -21,6 +24,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -40,6 +45,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -62,6 +68,9 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ScreenLockRotation
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -183,6 +192,7 @@ private enum class ActivePlayerGesture {
     VOLUME,
     PINCH_ZOOM,
     SPEED_BOOST,
+    SPEED_SWIPE,
     IGNORED
 }
 
@@ -205,7 +215,10 @@ fun VideoPlayerScreen(
     onRenameBookmark: (Long, String) -> Unit = { _, _ -> },
     onDeleteBookmark: (Long) -> Unit = {},
     videoEqualizer: VideoEqualizerSettings = VideoEqualizerSettings(),
-    onUpdateVideoEqualizer: (VideoEqualizerSettings) -> Unit = {}
+    onUpdateVideoEqualizer: (VideoEqualizerSettings) -> Unit = {},
+    onToggleAutoRotate: (Boolean) -> Unit = {},
+    continueVideoPlaying: Boolean = true,
+    continueVideoDuringCall: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -214,6 +227,13 @@ fun VideoPlayerScreen(
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val latestIsMiniPlayer by rememberUpdatedState(isMiniPlayer)
     val latestOnRecordProgress by rememberUpdatedState(onRecordProgress)
+    val latestContinueVideoDuringCall by rememberUpdatedState(continueVideoDuringCall)
+    val videoAudioAttributes = remember {
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+    }
 
     var currentIndex by remember(session) {
         mutableIntStateOf(session.startIndex.coerceIn(0, (session.playlist.size - 1).coerceAtLeast(0)))
@@ -229,9 +249,24 @@ fun VideoPlayerScreen(
     var durationMs by remember(session) { mutableLongStateOf(currentVideo?.durationMs ?: 0L) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var showSpeedOverlay by remember { mutableStateOf(false) }
-    var extraVolumeEnabled by remember { mutableStateOf(false) }
-    var extraVolumePercent by remember { mutableIntStateOf(100) }
+    var extraVolumeEnabled by remember { mutableStateOf(playerUi.extraVolumeEnabled) }
+    var extraVolumePercent by remember {
+        mutableIntStateOf(
+            if (playerUi.extraVolumeEnabled) playerUi.extraVolumePercent.coerceIn(100, 200) else 100
+        )
+    }
     var showExtraVolumeOverlay by remember { mutableStateOf(false) }
+    LaunchedEffect(playerUi.extraVolumeEnabled, playerUi.extraVolumePercent) {
+        extraVolumeEnabled = playerUi.extraVolumeEnabled
+        extraVolumePercent = if (playerUi.extraVolumeEnabled) {
+            playerUi.extraVolumePercent.coerceIn(100, 200)
+        } else {
+            100
+        }
+        if (!playerUi.extraVolumeEnabled) {
+            showExtraVolumeOverlay = false
+        }
+    }
     var activeTrackOverlayTab by remember { mutableStateOf<TrackOverlayTab?>(null) }
     var showBookmarksOverlay by remember { mutableStateOf(false) }
     var showEqualizerOverlay by remember { mutableStateOf(false) }
@@ -254,7 +289,17 @@ fun VideoPlayerScreen(
     var audioTracks by remember { mutableStateOf<List<PlayerTrackOption>>(emptyList()) }
     var hasVideoTrack by remember(session) { mutableStateOf<Boolean?>(null) }
     val isVideoPlayback = hasVideoTrack ?: !(currentVideo?.mimeType?.startsWith("audio/", ignoreCase = true) == true)
-    val startOverLabel = stringResource(R.string.player_start_over)
+    val startOverLabel = stringResource(R.string.player_quick_restart_feedback)
+    var showQuickRestartPrompt by remember(session, currentIndex) { mutableStateOf(true) }
+    var quickRestartRemainingSec by remember(session, currentIndex) { mutableIntStateOf(5) }
+    LaunchedEffect(session, currentIndex, showQuickRestartPrompt) {
+        if (!showQuickRestartPrompt) return@LaunchedEffect
+        for (sec in 5 downTo 1) {
+            quickRestartRemainingSec = sec
+            delay(1_000L)
+        }
+        showQuickRestartPrompt = false
+    }
     val customSubtitlesByVideoId = remember(session) {
         mutableMapOf<String, MutableList<MediaItem.SubtitleConfiguration>>()
     }
@@ -267,6 +312,7 @@ fun VideoPlayerScreen(
         mutableStateOf(initialRatio)
     }
     var controlsVisible by remember { mutableStateOf(true) }
+    var topBarOptionsExpanded by remember { mutableStateOf(false) }
     var controlsLocked by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
     var playerErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -282,11 +328,14 @@ fun VideoPlayerScreen(
     var lastDoubleTapAccumSeconds by remember { mutableIntStateOf(0) }
     val latestPlayerUi by rememberUpdatedState(playerUi)
     val latestControlsLocked by rememberUpdatedState(controlsLocked)
+    val latestPlaybackSpeed by rememberUpdatedState(playbackSpeed)
 
     // Automatic Break Timer state (supports Recurring Interval + Single-Shot Percentage / Custom Timestamp)
     val triggeredBreakVideoIds = remember(session) { mutableSetOf<String>() }
     var isBreakActive by remember { mutableStateOf(false) }
     val latestIsBreakActive by rememberUpdatedState(isBreakActive)
+    var isLandscapeMode by remember { mutableStateOf(false) }
+    val latestIsLandscape by rememberUpdatedState(isLandscapeMode)
     var breakCountdownSeconds by remember { mutableIntStateOf(breakSettings.durationSeconds) }
     var breakPausedTimestampMs by remember { mutableLongStateOf(0L) }
     var lastPolledPositionMs by remember { mutableLongStateOf(session.resumePositionMs) }
@@ -329,14 +378,9 @@ fun VideoPlayerScreen(
             )
         }
 
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-            .build()
-
         ExoPlayer.Builder(context, renderersFactory)
             .setTrackSelector(trackSelector)
-            .setAudioAttributes(audioAttributes, true)
+            .setAudioAttributes(videoAudioAttributes, !continueVideoDuringCall)
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
@@ -350,9 +394,18 @@ fun VideoPlayerScreen(
                 if (!hwSettings.matchFrameRate) {
                     videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
                 }
+                pauseAtEndOfMediaItems = !continueVideoPlaying
                 prepare()
                 playWhenReady = true
             }
+    }
+
+    LaunchedEffect(exoPlayer, continueVideoPlaying) {
+        exoPlayer.pauseAtEndOfMediaItems = !continueVideoPlaying
+    }
+
+    LaunchedEffect(exoPlayer, continueVideoDuringCall) {
+        exoPlayer.setAudioAttributes(videoAudioAttributes, !continueVideoDuringCall)
     }
 
     // Optional Extra Volume software amplifier (LoudnessEnhancer attached to ExoPlayer audioSessionId)
@@ -514,6 +567,14 @@ fun VideoPlayerScreen(
         }
     }
 
+    var autoRotateActive by remember(playerUi.autoRotateEnabled) {
+        mutableStateOf(playerUi.autoRotateEnabled)
+    }
+    var manualOrientationOverride by remember { mutableStateOf<Int?>(null) }
+    var lastAppliedOrientation by remember {
+        mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+    }
+
     // Keep screen on, handle Android 9–17 display cutouts, and use true edge-to-edge immersive fullscreen across Android 7–17.
     // When minimized into the floating corner mini-player, restore normal system bars and orientation so folder browsing feels native.
     DisposableEffect(activity, isMiniPlayer) {
@@ -530,6 +591,8 @@ fun VideoPlayerScreen(
             cutoutMode
         } else {
             controller?.show(WindowInsetsCompat.Type.systemBars())
+            manualOrientationOverride = null
+            lastAppliedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             runCatching {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
@@ -542,8 +605,71 @@ fun VideoPlayerScreen(
                 AndroidCompatHelper.restoreCutoutMode(window, previousCutoutMode)
             }
             controller?.show(WindowInsetsCompat.Type.systemBars())
+            manualOrientationOverride = null
+            lastAppliedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             runCatching {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
+    // Device-position auto-rotate in Playing UI using hardware orientation sensor with dead-zone bands & debounce.
+    // Works even when Android's system auto-rotate is off, pauses cleanly while controls are locked or minimized,
+    // and respects manual Rotate button overrides until the device is tilted into the matching orientation.
+    DisposableEffect(activity, context, isMiniPlayer, controlsLocked, autoRotateActive) {
+        if (activity == null || isMiniPlayer || controlsLocked || !autoRotateActive) {
+            onDispose {}
+        } else {
+            var candidateOrientation: Int? = null
+            var candidateSinceMs = 0L
+
+            val orientationListener = object : OrientationEventListener(
+                context,
+                SensorManager.SENSOR_DELAY_NORMAL
+            ) {
+                override fun onOrientationChanged(orientation: Int) {
+                    if (orientation == ORIENTATION_UNKNOWN) return
+
+                    val detected = when (orientation) {
+                        in 0..30, in 330..359 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        in 240..300 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        in 60..120 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        else -> null // dead-zone / upside-down: hold current orientation
+                    } ?: return
+
+                    val now = SystemClock.elapsedRealtime()
+                    if (candidateOrientation != detected) {
+                        candidateOrientation = detected
+                        candidateSinceMs = now
+                        return
+                    }
+                    if (now - candidateSinceMs < 320L) return
+
+                    val overrideTarget = manualOrientationOverride
+                    if (overrideTarget != null) {
+                        val samePosture = isLandscapeOrientation(overrideTarget) == isLandscapeOrientation(detected)
+                        if (!samePosture) return
+                        // User tilted device into the manually selected orientation; resume seamless auto-rotate.
+                        manualOrientationOverride = null
+                    }
+
+                    if (lastAppliedOrientation != detected) {
+                        lastAppliedOrientation = detected
+                        runCatching {
+                            activity.requestedOrientation = detected
+                        }
+                    }
+                }
+            }
+
+            runCatching {
+                if (orientationListener.canDetectOrientation()) {
+                    orientationListener.enable()
+                }
+            }
+
+            onDispose {
+                runCatching { orientationListener.disable() }
             }
         }
     }
@@ -564,7 +690,8 @@ fun VideoPlayerScreen(
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    if (exoPlayer.isPlaying) {
+                    val keepPlayingForCall = latestContinueVideoDuringCall && isCallAudioModeActive(audioManager)
+                    if (exoPlayer.isPlaying && !keepPlayingForCall) {
                         exoPlayer.pause()
                     }
                     val active = session.playlist.getOrNull(currentIndex)
@@ -726,7 +853,7 @@ fun VideoPlayerScreen(
                 if (dur > 0L && durationMs != dur) durationMs = dur
 
                 val videoId = currentVideo?.id
-                if (videoId != null && exoPlayer.isPlaying && breakSettings.enabled) {
+                if (videoId != null && exoPlayer.isPlaying && breakSettings.enabled && latestIsLandscape) {
                     if (breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL) {
                         accumulatedWatchMs += pollStepMs
                         val targetIntervalMs = if (snoozeNextBreakIntervalMs > 0L) {
@@ -812,6 +939,7 @@ fun VideoPlayerScreen(
     // Auto-hide HUD controls
     LaunchedEffect(
         controlsVisible,
+        topBarOptionsExpanded,
         isPlaying,
         controlsLocked,
         showSpeedOverlay,
@@ -958,6 +1086,16 @@ fun VideoPlayerScreen(
         val containerHeightPx = constraints.maxHeight.coerceAtLeast(1)
         val metrics = remember(maxWidth, maxHeight) {
             computeAdaptivePlayerMetrics(maxWidth, maxHeight)
+        }
+        LaunchedEffect(metrics.isLandscape) {
+            isLandscapeMode = metrics.isLandscape
+            if (!metrics.isLandscape && isBreakActive) {
+                isBreakActive = false
+                accumulatedWatchMs = 0L
+                BreakTimerNotificationManager.cancelBreakNotification(context)
+                exoPlayer.seekTo(breakPausedTimestampMs)
+                exoPlayer.play()
+            }
         }
         val density = LocalDensity.current
         val layoutDirection = LocalLayoutDirection.current
@@ -1197,7 +1335,7 @@ fun VideoPlayerScreen(
                             val startX = down.position.x
                             val touchSlop = viewConfiguration.touchSlop
                             val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
-                            val doubleTapTimeoutMs = viewConfiguration.doubleTapTimeoutMillis.coerceIn(180L, 260L)
+                            val doubleTapTimeoutMs = viewConfiguration.doubleTapTimeoutMillis.coerceIn(220L, 320L)
                             val doubleTapSlopPx = touchSlop * 4f
 
                             val startPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -1217,6 +1355,11 @@ fun VideoPlayerScreen(
                             var pinchCommitted = false
                             var pendingSeekTargetMs: Long? = null
                             var sawMultiTouch = false
+                            var lastPrimaryPos = startPos
+                            var speedGestureBase = latestPlaybackSpeed
+                            var speedGestureOriginPos = startPos
+                            var activeGestureSpeed = latestPlaybackSpeed
+                            var speedBoostWasSwiped = false
 
                             val nowDown = System.currentTimeMillis()
                             val isPotentialDoubleTap = !locked && !breakActive && !hasOpenOverlay &&
@@ -1232,6 +1375,10 @@ fun VideoPlayerScreen(
                                         pendingSingleTapJob?.cancel()
                                         pendingSingleTapJob = null
                                         lastSingleTapTimeMs = 0L
+                                        speedGestureBase = 2.0f
+                                        speedGestureOriginPos = lastPrimaryPos
+                                        activeGestureSpeed = 2.0f
+                                        speedBoostWasSwiped = false
                                         lockedGesture = ActivePlayerGesture.SPEED_BOOST
                                         isGestureInProgress = true
                                         isSpeedBoostActive = true
@@ -1240,6 +1387,27 @@ fun VideoPlayerScreen(
                                 }
                             } else {
                                 null
+                            }
+
+                            fun applySpeedSwipe(currentPos: Offset) {
+                                val dx = currentPos.x - speedGestureOriginPos.x
+                                val dy = speedGestureOriginPos.y - currentPos.y
+                                val widthDenom = (size.width.toFloat().coerceAtLeast(1f) * 0.55f)
+                                val heightDenom = (size.height.toFloat().coerceAtLeast(1f) * 0.55f)
+                                val deltaNorm = (dx / widthDenom) + (dy / heightDenom)
+                                val rawSpeed = (speedGestureBase + deltaNorm * 2.25f)
+                                    .coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
+                                val snapped = snapPlaybackSpeed(rawSpeed)
+                                if (abs(snapped - activeGestureSpeed) >= 0.005f) {
+                                    activeGestureSpeed = snapped
+                                    playbackSpeed = snapped
+                                    exoPlayer.setPlaybackSpeed(snapped)
+                                }
+                                gestureFeedback = PlayerGestureFeedback.PlaybackSpeed(
+                                    speed = activeGestureSpeed,
+                                    baseSpeed = speedGestureBase
+                                )
+                                gestureFeedbackToken++
                             }
 
                             fun applyHorizontalSeek(primaryX: Float) {
@@ -1357,6 +1525,7 @@ fun VideoPlayerScreen(
                                                 event.changes.forEach { it.consume() }
                                             } else {
                                                 val primary = pressed.firstOrNull { it.id == primaryId } ?: pressed.first()
+                                                lastPrimaryPos = primary.position
                                                 val dxFromStart = primary.position.x - startPos.x
                                                 val dyFromStart = primary.position.y - startPos.y
                                                 if (hypot(dxFromStart, dyFromStart) > touchSlop) {
@@ -1368,7 +1537,14 @@ fun VideoPlayerScreen(
 
                                                     if (canUsePlaybackGestures) {
                                                         val delta = primary.positionChange()
-                                                        lockedGesture = if (abs(dxFromStart) > abs(dyFromStart) * 1.2f && durationMs > 0L) {
+                                                        lockedGesture = if (isPotentialDoubleTap && ui.speedSwipeGestureEnabled) {
+                                                            speedGestureBase = latestPlaybackSpeed
+                                                            speedGestureOriginPos = startPos
+                                                            activeGestureSpeed = latestPlaybackSpeed
+                                                            isGestureInProgress = true
+                                                            applySpeedSwipe(primary.position)
+                                                            ActivePlayerGesture.SPEED_SWIPE
+                                                        } else if (abs(dxFromStart) > abs(dyFromStart) * 1.2f && durationMs > 0L) {
                                                             isHorizontalScrubbing = true
                                                             isGestureInProgress = true
                                                             applyHorizontalSeek(primary.position.x)
@@ -1391,7 +1567,33 @@ fun VideoPlayerScreen(
                                         }
 
                                         ActivePlayerGesture.SPEED_BOOST -> {
-                                            // Locked strictly to 2x hold: never switch to drag or pinch
+                                            // Hold-for-2x speed; swiping while holding smoothly adjusts speed (0.5x–5x)
+                                            val primary = pressed.firstOrNull { it.id == primaryId }
+                                            if (primary != null && ui.speedSwipeGestureEnabled) {
+                                                if (!speedBoostWasSwiped) {
+                                                    val moved = hypot(
+                                                        primary.position.x - speedGestureOriginPos.x,
+                                                        primary.position.y - speedGestureOriginPos.y
+                                                    )
+                                                    if (moved > touchSlop * 1.25f) {
+                                                        speedBoostWasSwiped = true
+                                                        isSpeedBoostActive = false
+                                                        playbackSpeed = activeGestureSpeed
+                                                        applySpeedSwipe(primary.position)
+                                                    }
+                                                } else {
+                                                    applySpeedSwipe(primary.position)
+                                                }
+                                            }
+                                            event.changes.forEach { it.consume() }
+                                        }
+
+                                        ActivePlayerGesture.SPEED_SWIPE -> {
+                                            // Locked strictly to tap-and-swipe playback speed adjustment
+                                            val primary = pressed.firstOrNull { it.id == primaryId }
+                                            if (primary != null) {
+                                                applySpeedSwipe(primary.position)
+                                            }
                                             event.changes.forEach { it.consume() }
                                         }
 
@@ -1506,7 +1708,16 @@ fun VideoPlayerScreen(
                                 longPressJob?.cancel()
                                 if (lockedGesture == ActivePlayerGesture.SPEED_BOOST || isSpeedBoostActive) {
                                     isSpeedBoostActive = false
-                                    exoPlayer.setPlaybackSpeed(playbackSpeed)
+                                    if (speedBoostWasSwiped) {
+                                        playbackSpeed = activeGestureSpeed
+                                        exoPlayer.setPlaybackSpeed(activeGestureSpeed)
+                                    } else {
+                                        exoPlayer.setPlaybackSpeed(latestPlaybackSpeed)
+                                    }
+                                }
+                                if (lockedGesture == ActivePlayerGesture.SPEED_SWIPE) {
+                                    playbackSpeed = activeGestureSpeed
+                                    exoPlayer.setPlaybackSpeed(activeGestureSpeed)
                                 }
                                 if (lockedGesture == ActivePlayerGesture.HORIZONTAL_SEEK) {
                                     pendingSeekTargetMs?.let { target ->
@@ -1534,7 +1745,7 @@ fun VideoPlayerScreen(
         val nowPlayingCollidesWithTopBar = hudTopBarShowing &&
             playerUi.nowPlaying.resolvedY < 0.25f &&
             playerUi.nowPlaying.resolvedX < 0.65f
-        if (playerUi.nowPlaying.enabled && currentVideo != null && !nowPlayingCollidesWithTopBar) {
+        if (metrics.isLandscape && playerUi.nowPlaying.enabled && currentVideo != null && !nowPlayingCollidesWithTopBar) {
             val filenameSizeSp = (playerUi.nowPlaying.fontSizeSp * metrics.overlayScale).coerceIn(10f, 28f)
             val labelSizeSp = (filenameSizeSp * 0.78f).coerceIn(9f, 22f)
             val nowHorizontalAlignment = when {
@@ -1628,7 +1839,7 @@ fun VideoPlayerScreen(
         }
 
         // B. Permanent Channel Watermark (Custom .png or default App Icon + optional Channel Name)
-        if (playerUi.appIcon.enabled) {
+        if (metrics.isLandscape && playerUi.appIcon.enabled) {
             val iconDp = (playerUi.appIcon.fontSizeSp * metrics.overlayScale).coerceIn(18f, 76.dp.value).dp
             val nameSizeSp = (playerUi.appIcon.fontSizeSp * 0.48f * metrics.overlayScale).coerceIn(10f, 28f).sp
             val customIconFile = remember(playerUi.channelCustomIconPath) {
@@ -1700,7 +1911,7 @@ fun VideoPlayerScreen(
         }
 
         // C. Permanent Running Time (Transparent background with configurable time theme)
-        if (playerUi.runningTime.enabled) {
+        if (metrics.isLandscape && playerUi.runningTime.enabled) {
             val runningTimeSizeSp = (playerUi.runningTime.fontSizeSp * metrics.overlayScale).coerceIn(10f, 28f).sp
             val compactTimeLineHeightStyle = remember {
                 LineHeightStyle(
@@ -1740,8 +1951,8 @@ fun VideoPlayerScreen(
             }
         }
 
-        // D. Next Video Information (Shown only in the last 10:00 minutes; hidden when no next video)
-        val showNextVideo = shouldShowNextVideoOverlay(
+        // D. Next Video Information (Shown only in the last 10:00 minutes in Landscape; hidden in Portrait or when no next video)
+        val showNextVideo = metrics.isLandscape && shouldShowNextVideoOverlay(
             enabled = playerUi.nextVideo.enabled,
             hasNextVideo = nextVideo != null,
             currentPositionMs = currentPositionMs,
@@ -1801,6 +2012,7 @@ fun VideoPlayerScreen(
             PlayerGestureFeedbackOverlay(
                 feedback = gestureFeedback,
                 isSpeedBoostActive = isSpeedBoostActive,
+                speedSwipeEnabled = playerUi.speedSwipeGestureEnabled,
                 metrics = metrics
             )
         }
@@ -1828,6 +2040,7 @@ fun VideoPlayerScreen(
             durationMs = durationMs,
             playbackSpeed = playbackSpeed,
             showSpeedOverlay = showSpeedOverlay,
+            extraVolumeOptionEnabled = playerUi.extraVolumeEnabled,
             extraVolumeEnabled = extraVolumeEnabled,
             extraVolumePercent = extraVolumePercent,
             showExtraVolumeOverlay = showExtraVolumeOverlay,
@@ -1844,6 +2057,7 @@ fun VideoPlayerScreen(
             onClose = onClose,
             onUnlockControls = { controlsLocked = false },
             onLockControls = {
+                topBarOptionsExpanded = false
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
                 activeTrackOverlayTab = null
@@ -1861,6 +2075,7 @@ fun VideoPlayerScreen(
                 gestureFeedbackToken++
             },
             onEnterMiniPlayer = {
+                topBarOptionsExpanded = false
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
                 activeTrackOverlayTab = null
@@ -1889,14 +2104,40 @@ fun VideoPlayerScreen(
                 showEqualizerOverlay = false
                 showBookmarksOverlay = !showBookmarksOverlay
             },
+            autoRotateEnabled = autoRotateActive,
             onToggleOrientation = {
-                runCatching {
-                    activity?.requestedOrientation = if (metrics.isLandscape) {
-                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    } else {
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    }
+                val target = if (metrics.isLandscape) {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 }
+                manualOrientationOverride = if (autoRotateActive) target else null
+                lastAppliedOrientation = target
+                runCatching {
+                    activity?.requestedOrientation = target
+                }
+                gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                    label = context.getString(
+                        if (metrics.isLandscape) R.string.player_orientation_portrait_badge
+                        else R.string.player_orientation_landscape_badge
+                    ),
+                    icon = Icons.Rounded.ScreenRotation
+                )
+                gestureFeedbackToken++
+            },
+            onToggleAutoRotate = {
+                val next = !autoRotateActive
+                autoRotateActive = next
+                manualOrientationOverride = null
+                onToggleAutoRotate(next)
+                gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                    label = context.getString(
+                        if (next) R.string.player_auto_rotate_on_badge
+                        else R.string.player_auto_rotate_off_badge
+                    ),
+                    icon = if (next) Icons.Rounded.ScreenRotation else Icons.Rounded.ScreenLockRotation
+                )
+                gestureFeedbackToken++
             },
             onPreviousVideo = {
                 if (exoPlayer.hasPreviousMediaItem()) exoPlayer.seekToPreviousMediaItem()
@@ -1926,17 +2167,16 @@ fun VideoPlayerScreen(
                 exoPlayer.seekTo(ms)
             },
             onStartOver = {
-                if (isVideoPlayback) {
-                    currentPositionMs = 0L
-                    lastPolledPositionMs = 0L
-                    exoPlayer.seekTo(0L)
-                    exoPlayer.play()
-                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                        label = startOverLabel,
-                        icon = Icons.Rounded.Replay
-                    )
-                    gestureFeedbackToken++
-                }
+                showQuickRestartPrompt = false
+                currentPositionMs = 0L
+                lastPolledPositionMs = 0L
+                exoPlayer.seekTo(0L)
+                exoPlayer.play()
+                gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                    label = startOverLabel,
+                    icon = Icons.Rounded.RestartAlt
+                )
+                gestureFeedbackToken++
             },
             onToggleSpeedOverlay = {
                 activeTrackOverlayTab = null
@@ -1989,8 +2229,102 @@ fun VideoPlayerScreen(
                     icon = if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp
                 )
                 gestureFeedbackToken++
+            },
+            topBarExpanded = topBarOptionsExpanded,
+            onToggleTopBarExpanded = {
+                topBarOptionsExpanded = !topBarOptionsExpanded
             }
         )
+
+        // 6A-2. 5-SECOND QUICK "RESTART" PILL (Tap to restart from 00:00:00, auto-hides after 5s)
+        val hasBlockingOverlay = showSpeedOverlay ||
+            showExtraVolumeOverlay ||
+            activeTrackOverlayTab != null ||
+            showBookmarksOverlay ||
+            showEqualizerOverlay
+        val restartBottomOffset by animateDpAsState(
+            targetValue = if (controlsVisible && playerUi.showOnScreenControls && !controlsLocked) {
+                if (metrics.isCompactHeight) 114.dp else 132.dp
+            } else {
+                24.dp
+            },
+            animationSpec = tween(220),
+            label = "quickRestartBottomOffset"
+        )
+        AnimatedVisibility(
+            visible = showQuickRestartPrompt &&
+                !controlsLocked &&
+                !isBreakActive &&
+                !showGestureTutorial &&
+                !hasBlockingOverlay,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 },
+            exit = fadeOut(tween(220)) + slideOutVertically(tween(200)) { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(
+                    start = metrics.hudHorizontalPadding,
+                    bottom = restartBottomOffset
+                )
+        ) {
+            Surface(
+                onClick = {
+                    showQuickRestartPrompt = false
+                    currentPositionMs = 0L
+                    lastPolledPositionMs = 0L
+                    exoPlayer.seekTo(0L)
+                    exoPlayer.play()
+                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
+                        label = startOverLabel,
+                        icon = Icons.Rounded.RestartAlt
+                    )
+                    gestureFeedbackToken++
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF10151F).copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                shadowElevation = 8.dp,
+                modifier = Modifier.testTag("player_quick_restart_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = stringResource(R.string.player_quick_restart_desc),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.player_quick_restart_label),
+                        color = Color.White,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            text = "${quickRestartRemainingSec}s",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         // 6B. PLAYBACK SPEED CONTROL OVERLAY (0.5x to 5.0x)
         PlaybackSpeedOverlay(
@@ -2006,7 +2340,7 @@ fun VideoPlayerScreen(
 
         // 6B-2. OPTIONAL EXTRA VOLUME BOOST OVERLAY (100% - 200%)
         ExtraVolumeOverlay(
-            visible = showExtraVolumeOverlay && !controlsLocked && !isBreakActive,
+            visible = showExtraVolumeOverlay && playerUi.extraVolumeEnabled && !controlsLocked && !isBreakActive,
             enabled = extraVolumeEnabled,
             boostPercent = extraVolumePercent,
             onToggleEnabled = { enabled ->
@@ -2223,9 +2557,9 @@ fun VideoPlayerScreen(
             onDismiss = { showEqualizerOverlay = false }
         )
 
-        // 7. AUTOMATIC BREAK OVERLAY (Recurring & Single-Shot)
+        // 7. AUTOMATIC BREAK OVERLAY (Recurring & Single-Shot; shown only in Landscape Playing UI)
         AnimatedVisibility(
-            visible = isBreakActive,
+            visible = isBreakActive && metrics.isLandscape,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize()
@@ -2749,6 +3083,19 @@ internal fun shouldShowNextVideoOverlay(
     if (!enabled || !hasNextVideo || durationMs <= 0L) return false
     val remainingMs = (durationMs - currentPositionMs).coerceAtLeast(0L)
     return remainingMs <= NEXT_VIDEO_SHOW_WINDOW_MS
+}
+
+private fun isLandscapeOrientation(orientation: Int): Boolean =
+    orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+        orientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
+        orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
+        orientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+
+private fun isCallAudioModeActive(audioManager: AudioManager): Boolean {
+    val mode = runCatching { audioManager.mode }.getOrDefault(AudioManager.MODE_NORMAL)
+    return mode == AudioManager.MODE_RINGTONE ||
+        mode == AudioManager.MODE_IN_CALL ||
+        mode == AudioManager.MODE_IN_COMMUNICATION
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

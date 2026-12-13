@@ -121,7 +121,9 @@ data class MusicPlayerSettings(
     val bassBoostPercent: Int = 0,
     val pauseOnHeadsetDisconnect: Boolean = true,
     val minTrackDurationSeconds: Int = 0,
-    val defaultSortOption: MusicSortOption = MusicSortOption.NAME
+    val defaultSortOption: MusicSortOption = MusicSortOption.NAME,
+    val continueAudioPlaying: Boolean = true,
+    val continueAudioDuringCall: Boolean = false
 ) {
     val activeEqBandsDb: List<Float>
         get() {

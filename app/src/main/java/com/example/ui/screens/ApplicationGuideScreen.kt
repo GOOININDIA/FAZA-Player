@@ -46,10 +46,14 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Pinch
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
@@ -89,6 +93,8 @@ private enum class GuideCategory(val label: String) {
     ALL("All"),
     VIDEO_PLAYER("Video Player"),
     GESTURES("Gestures"),
+    PHOTOS_TRANSFER("Photos & Transfer"),
+    PRIVATE_VAULT("Private Vault"),
     AUDIO_EQ("Audio & EQ"),
     BOOKMARKS("Bookmarks"),
     MUSIC("Music"),
@@ -114,27 +120,28 @@ private data class GestureQuickItem(
 
 private val QUICK_GESTURES = listOf(
     GestureQuickItem("Left Swipe", "Adjust screen brightness", Icons.Rounded.Brightness6),
-    GestureQuickItem("Right Swipe", "Volume & up to 200% boost", Icons.Rounded.VolumeUp),
+    GestureQuickItem("Right Swipe", "Volume (optional 200% boost)", Icons.Rounded.VolumeUp),
     GestureQuickItem("Horizontal Swipe", "Precision timeline scrub", Icons.Rounded.Swipe),
     GestureQuickItem("Double-Tap Sides", "Jump -10s / +10s (stackable)", Icons.Rounded.TouchApp),
-    GestureQuickItem("Long-Press Screen", "Temporary 2x fast playback", Icons.Rounded.FastForward),
+    GestureQuickItem("Tap & Swipe", "Adjust speed 0.5x–5.0x live", Icons.Rounded.Speed),
+    GestureQuickItem("Long-Press Screen", "2x hold (swipe for speed)", Icons.Rounded.FastForward),
     GestureQuickItem("Pinch Screen", "Smooth zoom in / fit", Icons.Rounded.Pinch)
 )
 
 private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "getting_started",
-        title = "Getting Started & Video Library",
-        summary = "Discover local folders automatically or pin custom storage folders",
+        title = "Getting Started, Video Library & NEW Tags",
+        summary = "Auto-scan folders, pin custom storage, and track newly modified videos with NEW tags",
         category = GuideCategory.VIDEO_PLAYER,
         icon = Icons.Rounded.FolderOpen,
         steps = listOf(
             "Grant video library permission on first launch to automatically scan all device video folders.",
             "Tap More Options (top-right slide bar) -> Add New Folder to pin any custom folder via Android Storage Access Framework.",
             "Tap Open File on Home or Open Video File in More Options to play any single video file directly.",
-            "Tap the Refresh icon next to Video Folders anytime to rescan newly downloaded or recorded videos."
+            "Folders and videos modified within your configured NEW tag period display a glowing NEW badge until you open them."
         ),
-        proTip = "All video folders are deduplicated automatically so your Home screen stays clean and clutter-free."
+        proTip = "Customize the NEW tag period (such as 1, 3, 7, 14, or 30 days) anytime inside Setting -> General."
     ),
     GuideTopic(
         id = "continue_playing_button",
@@ -152,31 +159,73 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "playback_gestures",
-        title = "Video Controls, Speed & Mini-Player",
-        summary = "Master touch gestures, playback speed, screen lock, and Picture-in-Picture",
+        title = "Video Controls, Speed Gesture & Quick Restart",
+        summary = "Use Tap & Swipe speed control, Show Less/More top controls, 5s Restart pill, and PiP",
         category = GuideCategory.GESTURES,
         icon = Icons.Rounded.TouchApp,
         steps = listOf(
-            "Tap the screen to toggle the playback HUD; tap the Help (?) button in the top-left of the player to practice gestures interactively.",
-            "Tap the 1x Speed pill in the bottom bar to fine-tune playback speed from 0.5x up to 5.0x, or press and hold anywhere on the screen for instant 2x speed.",
-            "Use the top-right pill to cycle Fit / Fill / Zoom aspect ratios, launch the floating Picture-in-Picture mini-player, or rotate screen orientation.",
-            "Tap the Lock icon in the bottom-right corner to prevent accidental touches while watching."
+            "Tap the screen to toggle the playback HUD; tap Show More / Show Less in the top bar to expand or collapse quick controls on demand.",
+            "Tap then swipe (or press-and-hold & swipe) anywhere on the video player to smoothly adjust playback speed from 0.5x up to 5.0x with live speed HUD feedback.",
+            "When resuming a video or audio track past the beginning, a compact Restart pill appears for 5 seconds—tap it to jump straight back to 00:00:00.",
+            "Use the player controls to cycle Fit / Fill / Zoom aspect ratios, launch the floating Picture-in-Picture mini-player, rotate orientation, or lock touches."
         ),
-        proTip = "You can drag the floating mini-player to any corner of the app while browsing folders, music, or built-in tools."
+        proTip = "Enable or disable the Tap & Swipe Playback Speed Gesture anytime inside Setting -> Player UI & Break Studio -> Controls."
+    ),
+    GuideTopic(
+        id = "photos_gallery",
+        title = "Photos Gallery & Auto-Scan Folders",
+        summary = "Browse all device photo folders automatically, pinch-to-zoom, and pin custom folders",
+        category = GuideCategory.PHOTOS_TRANSFER,
+        icon = Icons.Rounded.PhotoLibrary,
+        steps = listOf(
+            "Open More Options (top-right slide bar) -> Photos to launch the built-in Photos gallery.",
+            "Grant photo access when prompted to automatically scan and organize all photo folders on your device into Folders and All Photos views.",
+            "Use Add Folder to pin additional storage folders via Android Storage Access Framework, or Pick Photos to select individual images.",
+            "Tap any photo for full-screen pinch-to-zoom viewing, file details, or one-tap sharing."
+        ),
+        proTip = "Switch grid density or search by photo or folder name right from the Photos top bar."
+    ),
+    GuideTopic(
+        id = "faza_transfer",
+        title = "FAZA TRANSFER — Fast Offline File Sharing",
+        summary = "Send & receive videos, photos, installed apps (APKs), and files over local Wi-Fi or hotspot",
+        category = GuideCategory.PHOTOS_TRANSFER,
+        icon = Icons.Rounded.SwapHoriz,
+        steps = listOf(
+            "Open More Options (top-right slide bar) -> FAZA TRANSFER to share files offline without mobile data or cables.",
+            "On the sending device, choose Videos, Photos, Apps (APKs), Audio, or Any Files and tap Start Local Server to generate a fast LAN link and QR code.",
+            "Connect both devices to the same Wi-Fi network or mobile hotspot, then scan the QR code or enter the local transfer address on the receiving device.",
+            "Download files at full local Wi-Fi speed directly to the receiving device—compatible with both FAZA Player and any web browser on Android, iOS, or PC."
+        ),
+        proTip = "FAZA TRANSFER works 100% locally on your private Wi-Fi or hotspot—zero internet bandwidth and zero cloud uploads."
+    ),
+    GuideTopic(
+        id = "private_vault_policy",
+        title = "Private Vault & Privacy Policy",
+        summary = "Encrypt private videos, photos, audio & files with AES-256-GCM, PIN, biometrics, and recovery code",
+        category = GuideCategory.PRIVATE_VAULT,
+        icon = Icons.Rounded.Shield,
+        steps = listOf(
+            "Open Private Vault from the Slide Bar or Me tab and create a 4-digit PIN using the randomized anti-shoulder-surfing keypad.",
+            "Save your one-time 8-character Recovery Code (XXXX-XXXX) in a safe place; enable Fingerprint / Face unlock anytime from the vault settings menu.",
+            "Tap Add Files to move videos, photos, audio, or documents into AES-256-GCM encrypted app-private storage, hidden from public galleries and Recents previews.",
+            "Tap Privacy & Policy on the lock screen, empty vault view, or top-right settings menu to review Private Vault's full offline security guarantees and uninstall warnings."
+        ),
+        proTip = "Private Vault has no cloud backup—always restore your locked files back to device storage before uninstalling FAZA Player or clearing app data."
     ),
     GuideTopic(
         id = "audio_equalizer",
-        title = "Video Audio Equalizer & Extra Volume",
-        summary = "Shape sound with Bass Boost, Vocal, Cinema presets, and up to 200% boost",
+        title = "Video Audio Equalizer & Optional Extra Volume",
+        summary = "Shape sound with Bass Boost, Vocal, Cinema presets, and optional 200% volume boost",
         category = GuideCategory.AUDIO_EQ,
         icon = Icons.Rounded.Equalizer,
         steps = listOf(
-            "While watching a video, tap the Equalizer icon in the bottom player controls to open the live Audio Equalizer overlay.",
+            "While watching a video, tap the Equalizer icon in the player controls to open the live 5-band Audio Equalizer overlay.",
             "Pick an instant sound profile: Flat, Bass Boost, Vocal, Cinema, Night Mode, or Crisp Treble.",
             "Drag any of the 5 vertical frequency bands (60Hz to 14kHz) to create your own Custom sound curve, and adjust the Bass Boost slider (0%–100%).",
-            "For quiet videos, tap the Extra Volume icon to enable software loudness amplification up to 200%."
+            "Enable Extra Volume optionally inside Setting -> Player UI & Break Studio -> Extra Volume to unlock the Extra Vol control and up to 200% swipe volume boost."
         ),
-        proTip = "Your chosen Video Equalizer profile and custom band levels are saved automatically across videos."
+        proTip = "Your chosen Video Equalizer profile, custom band levels, and Extra Volume preference are saved automatically across sessions."
     ),
     GuideTopic(
         id = "subtitles_tracks",
@@ -185,7 +234,7 @@ private val APP_GUIDE_TOPICS = listOf(
         category = GuideCategory.AUDIO_EQ,
         icon = Icons.Rounded.ClosedCaption,
         steps = listOf(
-            "Tap the CC icon in the bottom player bar to turn subtitles On/Off, select embedded tracks, or pick a Subtitle Style (Transparent, Shadow, Cinema Yellow, Frosted Box, High Contrast).",
+            "Tap the CC icon in the player bar to turn subtitles On/Off, select embedded tracks, or pick a Subtitle Style (Transparent, Shadow, Cinema Yellow, Frosted Box, High Contrast).",
             "Tap Add Custom Subtitle inside the Subtitles panel to import external .srt, .vtt, or .ass subtitle files.",
             "Tap the Audio Note icon next to CC to switch between embedded audio language tracks in multi-audio MKV/MP4 files."
         ),
@@ -198,7 +247,7 @@ private val APP_GUIDE_TOPICS = listOf(
         category = GuideCategory.BOOKMARKS,
         icon = Icons.Rounded.Bookmarks,
         steps = listOf(
-            "In the top-left of the video player, tap the Bookmark+ button for a one-tap instant save of the current timestamp.",
+            "In the video player, tap the Bookmark+ button for a one-tap instant save of the current timestamp.",
             "Tap the Bookmarks button next to it to save a timestamp with a custom note, view all saved marks for the video, or jump using Prev Mark / Next Mark.",
             "Saved timestamps appear as glowing tick markers directly along the video seek bar.",
             "Open More Options -> Video Bookmarks from the Home screen to search, edit, delete, or jump straight into any bookmarked moment across your library."
@@ -208,13 +257,13 @@ private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "player_overlays",
         title = "Player UI & Custom Overlays Studio",
-        summary = "Customize permanent Now Playing, Channel Logo, Running Time, and Next Video badges",
+        summary = "Customize overlays, Playback Speed Gesture, optional Extra Volume, and playback controls",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Tune,
         steps = listOf(
             "Open Setting -> Player UI & Break Studio (or More Options -> Player UI & Break Studio).",
             "Toggle and position permanent on-screen overlays: Now Playing title, Channel Icon & custom name/gradient/PNG logo, Running Time format, and Next Video preview.",
-            "Configure on-screen control auto-hide timeout, gesture controls, double-tap seek, and default resize mode."
+            "Use the Controls and Extra Volume sections to customize auto-hide timeout, double-tap seek, Tap & Swipe Playback Speed Gesture, and optional Extra Volume (up to 200%)."
         ),
         proTip = "You can upload your own transparent PNG icon for the Channel Badge right inside the Channel tab."
     ),
@@ -234,17 +283,17 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "local_online_music",
-        title = "Local Music Player & Online Music",
-        summary = "Play device audio with 5-band EQ, crossfade, playlists, and sleep timer",
+        title = "Offline Music Player & Quick Restart",
+        summary = "Play device audio 100% offline with 5-band EQ, crossfade, playlists, sleep timer & 5s Restart",
         category = GuideCategory.MUSIC,
         icon = Icons.Rounded.LibraryMusic,
         steps = listOf(
-            "Open More Options -> Music Player to choose between Local Music (offline device storage) or Online Music (YouTube Music).",
+            "Open More Options -> Music Player to launch the streamlined 100% offline Local Music Player for your device storage.",
             "Browse local audio by Songs, Albums, Folders, Playlists, or Recent tracks with instant search and sort options.",
-            "Open Music Settings inside Local Music to adjust the 5-band Music Equalizer, Bass Boost, Crossfade (0–12s), Skip Silence, and Sleep Timer.",
-            "Control active playback from the persistent floating mini-player above the bottom bar or add the Local Music Home Screen Widget."
+            "When opening a playing track past the start, tap the 5-second Restart pill in the Audio Playing UI to jump straight back to 00:00:00.",
+            "Open Music Settings inside Music Player to adjust the 5-band Music Equalizer, Bass Boost, Crossfade (0–12s), Skip Silence, and Sleep Timer."
         ),
-        proTip = "Local Music continues playing cleanly in the background with lock-screen media notification controls."
+        proTip = "Local Music continues playing cleanly in the background with lock-screen media notification controls and a Home Screen Widget."
     ),
     GuideTopic(
         id = "tools_utilities",

@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -251,6 +252,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val pendingControllerActions = mutableListOf<(MediaController) -> Unit>()
     private val _isPollingActive = MutableStateFlow(false)
     private var hasScannedOnce = false
+    private var hasRestoredLastAudio = false
     private var lastRecordedRecentUri: String? = null
 
     private val playerListener = object : Player.Listener {
@@ -312,9 +314,64 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     pendingControllerActions.clear()
                     queued.forEach { action -> action(controller) }
                 }
+                maybeRestoreLastAudioSession()
             },
             ContextCompat.getMainExecutor(appContext)
         )
+    }
+
+    private fun maybeRestoreLastAudioSession() {
+        if (hasRestoredLastAudio) return
+        val controller = mediaController ?: return
+        if (controller.mediaItemCount > 0) {
+            hasRestoredLastAudio = true
+            return
+        }
+        viewModelScope.launch {
+            if (hasRestoredLastAudio) return@launch
+            val savedSettings = settingsStore.musicSettingsFlow.first()
+            if (!savedSettings.continueAudioPlaying) {
+                hasRestoredLastAudio = true
+                return@launch
+            }
+            val lastPlayback = settingsStore.getLastMusicPlayback() ?: return@launch
+            val libraryTracks = _allSongs.value + _pickedSongs.value
+            val matchingIndex = libraryTracks.indexOfFirst { it.uriString == lastPlayback.uriString }
+            val restoreQueue: List<MusicTrack>
+            val restoreIndex: Int
+            if (matchingIndex >= 0) {
+                restoreQueue = libraryTracks
+                restoreIndex = matchingIndex
+            } else {
+                val recentMatch = musicDao.observeRecentSongs().first()
+                    .firstOrNull { it.uriString == lastPlayback.uriString }
+                    ?.toMusicTrack()
+                    ?: return@launch
+                restoreQueue = listOf(recentMatch)
+                restoreIndex = 0
+            }
+
+            val latestController = mediaController ?: return@launch
+            if (latestController.mediaItemCount > 0) {
+                hasRestoredLastAudio = true
+                return@launch
+            }
+
+            val targetTrack = restoreQueue[restoreIndex]
+            val safePos = lastPlayback.positionMs.takeIf {
+                it > 0L && (targetTrack.durationMs <= 0L || it < targetTrack.durationMs - 3_000L)
+            } ?: 0L
+
+            hasRestoredLastAudio = true
+            latestController.setMediaItems(
+                restoreQueue.map { it.toMediaItem() },
+                restoreIndex,
+                safePos
+            )
+            latestController.playWhenReady = false
+            latestController.prepare()
+            syncPlaybackState(includeQueue = true)
+        }
     }
 
     private fun startPositionPolling() {
@@ -374,6 +431,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 val discovered = musicRepo.scanDeviceMusic()
                 _allSongs.value = discovered
                 hasScannedOnce = true
+                maybeRestoreLastAudioSession()
             } finally {
                 _isScanning.value = false
             }
@@ -412,13 +470,37 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playQueue(tracks: List<MusicTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        val targetTrack = tracks[safeIndex]
         val mediaItems = tracks.map { it.toMediaItem() }
-        withController { controller ->
-            controller.setMediaItems(mediaItems, safeIndex, 0L)
-            controller.prepare()
-            controller.play()
-            syncPlaybackState()
-            recordRecentTrack(tracks[safeIndex])
+        hasRestoredLastAudio = true
+        viewModelScope.launch {
+            val savedSettings = settingsStore.musicSettingsFlow.first()
+            val resumePos = if (savedSettings.continueAudioPlaying) {
+                val saved = settingsStore.getLastMusicPlayback()
+                if (saved != null &&
+                    saved.uriString == targetTrack.uriString &&
+                    saved.positionMs > 2_000L &&
+                    (targetTrack.durationMs <= 0L || saved.positionMs < targetTrack.durationMs - 3_000L)
+                ) {
+                    saved.positionMs
+                } else {
+                    0L
+                }
+            } else {
+                0L
+            }
+            withController { controller ->
+                controller.setMediaItems(mediaItems, safeIndex, resumePos)
+                controller.prepare()
+                controller.play()
+                syncPlaybackState()
+                recordRecentTrack(targetTrack)
+                if (savedSettings.continueAudioPlaying) {
+                    viewModelScope.launch {
+                        settingsStore.saveLastMusicPlayback(targetTrack.uriString, resumePos)
+                    }
+                }
+            }
         }
     }
 
@@ -437,7 +519,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePlayPause() {
         withController { controller ->
             if (controller.isPlaying) {
+                val trackUri = _playbackState.value.currentTrack?.uriString
+                val pos = controller.currentPosition.coerceAtLeast(0L)
                 controller.pause()
+                if (musicSettings.value.continueAudioPlaying && !trackUri.isNullOrBlank()) {
+                    viewModelScope.launch {
+                        settingsStore.saveLastMusicPlayback(trackUri, pos)
+                    }
+                }
             } else {
                 if (controller.playbackState == Player.STATE_ENDED) {
                     controller.seekTo(0L)
@@ -478,6 +567,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun seekTo(positionMs: Long) {
         val safePos = positionMs.coerceAtLeast(0L)
         _playbackState.value = _playbackState.value.copy(positionMs = safePos)
+        val trackUri = _playbackState.value.currentTrack?.uriString
+        if (musicSettings.value.continueAudioPlaying && !trackUri.isNullOrBlank()) {
+            viewModelScope.launch {
+                settingsStore.saveLastMusicPlayback(trackUri, safePos)
+            }
+        }
         withController { controller ->
             controller.seekTo(safePos)
         }
@@ -502,6 +597,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopAndClearMiniPlayer() {
+        hasRestoredLastAudio = true
+        viewModelScope.launch {
+            settingsStore.clearLastMusicPlayback()
+        }
         withController { controller ->
             controller.stop()
             controller.clearMediaItems()

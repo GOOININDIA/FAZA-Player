@@ -62,6 +62,51 @@ object AndroidCompatHelper {
     }
 
     /**
+     * Returns the runtime photo library permissions appropriate for the running Android version:
+     * - Android 14–17+ (API 34+): READ_MEDIA_IMAGES + READ_MEDIA_VISUAL_USER_SELECTED
+     * - Android 13 (API 33): READ_MEDIA_IMAGES
+     * - Android 7–12 (API 24–32): READ_EXTERNAL_STORAGE
+     */
+    fun requiredPhotoPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES
+        )
+        else -> arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        )
+    }
+
+    /**
+     * Checks whether the app currently holds full or selected photo library access across API 24–37+.
+     */
+    fun hasPhotoLibraryAccess(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val full = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_MEDIA_IMAGES
+            ) == PackageManager.PERMISSION_GRANTED
+            val partial = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                false
+            }
+            full || partial
+        } else {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    /**
      * Returns the runtime audio library permissions appropriate for the running Android version:
      * - Android 13+ (API 33+): READ_MEDIA_AUDIO (+ POST_NOTIFICATIONS for media playback controls)
      * - Android 7–12 (API 24–32): READ_EXTERNAL_STORAGE

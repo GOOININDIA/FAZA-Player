@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
@@ -114,6 +115,7 @@ object FazaContactLinks {
     const val INSTAGRAM = "https://www.instagram.com/heyrajbir_?bqrl=cTVuYXdqc2lpenVz"
     const val TELEGRAM = "https://t.me/fazaplayer"
     const val GITHUB = "https://github.com/GOOININDIA"
+    const val WEBSITE = "https://gooinindia.github.io/Gooin-India-Pvt.-Ltd.-/"
     const val BUY_ME_A_COFFEE = "https://buymeacoffee.com/FGa6Tc98UN"
     const val PRIVACY_POLICY = "https://gooinindia.github.io/FAZA-Player/"
     const val UPI_ID = "rajbirsinghrx-1@okaxis"
@@ -487,6 +489,13 @@ fun AboutUpdateScreen(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             ContactLinkRow(
+                                label = "Official Website",
+                                handle = "gooinindia.github.io/Gooin-India-Pvt.-Ltd.-",
+                                icon = Icons.Rounded.Language,
+                                onClick = { openExternalUrl(context, FazaContactLinks.WEBSITE) }
+                            )
+                            HorizontalDivider(color = dividerColor)
+                            ContactLinkRow(
                                 label = "Gmail",
                                 handle = FazaContactLinks.GMAIL,
                                 icon = Icons.Rounded.Email,
@@ -641,10 +650,14 @@ private fun AboutGroupedActionRow(
 
 @Composable
 private fun MadeInIndiaCard() {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 12.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { openExternalUrl(context, FazaContactLinks.WEBSITE) }
+            .padding(top = 4.dp, bottom = 12.dp)
+            .testTag("about_company_website_footer"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -658,7 +671,7 @@ private fun MadeInIndiaCard() {
         Text(
             text = "Crafted with pride by Gooin India Pvt. Ltd.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center
         )
     }

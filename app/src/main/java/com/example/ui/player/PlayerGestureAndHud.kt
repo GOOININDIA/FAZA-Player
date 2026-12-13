@@ -4,10 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -17,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +48,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.FitScreen
@@ -56,6 +63,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ScreenLockRotation
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -118,6 +127,10 @@ internal sealed interface PlayerGestureFeedback {
         val isForward: Boolean,
         val totalDeltaSeconds: Int
     ) : PlayerGestureFeedback
+    data class PlaybackSpeed(
+        val speed: Float,
+        val baseSpeed: Float
+    ) : PlayerGestureFeedback
     data class StatusBadge(val label: String, val icon: ImageVector) : PlayerGestureFeedback
 }
 
@@ -125,6 +138,7 @@ internal sealed interface PlayerGestureFeedback {
 internal fun PlayerGestureFeedbackOverlay(
     feedback: PlayerGestureFeedback?,
     isSpeedBoostActive: Boolean,
+    speedSwipeEnabled: Boolean = true,
     metrics: AdaptivePlayerMetrics,
     modifier: Modifier = Modifier
 ) {
@@ -160,7 +174,11 @@ internal fun PlayerGestureFeedbackOverlay(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "2x Speed",
+                        text = if (speedSwipeEnabled) {
+                            stringResource(R.string.player_speed_boost_slide_hint)
+                        } else {
+                            "2x Speed"
+                        },
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -358,6 +376,155 @@ internal fun PlayerGestureFeedbackOverlay(
             }
         }
 
+        // Center Tap-and-Swipe Playback Speed HUD
+        val speedFeedback = feedback as? PlayerGestureFeedback.PlaybackSpeed
+        AnimatedVisibility(
+            visible = speedFeedback != null,
+            enter = fadeIn(tween(110)) + scaleIn(tween(140), initialScale = 0.94f),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            speedFeedback?.let { speedState ->
+                val clamped = speedState.speed.coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
+                val progress = ((clamped - MIN_PLAYBACK_SPEED) / (MAX_PLAYBACK_SPEED - MIN_PLAYBACK_SPEED))
+                    .coerceIn(0f, 1f)
+                val normalMarkFraction = ((1.0f - MIN_PLAYBACK_SPEED) / (MAX_PLAYBACK_SPEED - MIN_PLAYBACK_SPEED))
+                    .coerceIn(0f, 1f)
+                val speedTag = when {
+                    abs(clamped - 1.0f) < 0.01f -> "Normal"
+                    clamped > 1.0f -> "Faster"
+                    else -> "Slower"
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF0C1017).copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .widthIn(min = 210.dp, max = 270.dp)
+                        .testTag("player_speed_gesture_hud")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.player_speed_title),
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = speedTag,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = formatPlaybackSpeed(clamped),
+                            color = Color.White,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.2f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(progress)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                            // 1.0x Normal speed tick indicator
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(normalMarkFraction)
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.85f))
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatPlaybackSpeed(MIN_PLAYBACK_SPEED),
+                                color = Color.White.copy(alpha = 0.55f),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp
+                            )
+                            Text(
+                                text = stringResource(R.string.player_speed_gesture_hud_hint),
+                                color = Color.White.copy(alpha = 0.65f),
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                text = formatPlaybackSpeed(MAX_PLAYBACK_SPEED),
+                                color = Color.White.copy(alpha = 0.55f),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Center Status Pill (Pinch Resize Mode / Quick Mute / Layout)
         val statusFeedback = feedback as? PlayerGestureFeedback.StatusBadge
         AnimatedVisibility(
@@ -501,6 +668,7 @@ internal fun PlayerTransportHud(
     durationMs: Long,
     playbackSpeed: Float,
     showSpeedOverlay: Boolean,
+    extraVolumeOptionEnabled: Boolean = true,
     extraVolumeEnabled: Boolean,
     extraVolumePercent: Int,
     showExtraVolumeOverlay: Boolean,
@@ -522,7 +690,9 @@ internal fun PlayerTransportHud(
     onQuickAddBookmark: () -> Unit,
     onToggleBookmarksOverlay: () -> Unit,
     onCycleResizeMode: () -> Unit,
+    autoRotateEnabled: Boolean,
     onToggleOrientation: () -> Unit,
+    onToggleAutoRotate: () -> Unit,
     onPreviousVideo: () -> Unit,
     onRewind10: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -536,6 +706,8 @@ internal fun PlayerTransportHud(
     onOpenSubtitlesOverlay: () -> Unit,
     onOpenAudioOverlay: () -> Unit,
     onToggleMute: () -> Unit,
+    topBarExpanded: Boolean = false,
+    onToggleTopBarExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
@@ -594,16 +766,22 @@ internal fun PlayerTransportHud(
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Subtle Top & Bottom Gradient Scrims (clean cinema framing without heavy boxes)
+                val topScrimHeight by animateDpAsState(
+                    targetValue = (if (metrics.isCompactHeight) 92.dp else 118.dp) +
+                        if (topBarExpanded) 58.dp else 0.dp,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "top_scrim_height"
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (metrics.isCompactHeight) 92.dp else 118.dp)
+                        .height(topScrimHeight)
                         .align(Alignment.TopCenter)
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to Color.Black.copy(alpha = 0.80f),
-                                    0.52f to Color.Black.copy(alpha = 0.35f),
+                                    0.0f to Color.Black.copy(alpha = 0.84f),
+                                    0.58f to Color.Black.copy(alpha = 0.42f),
                                     1.0f to Color.Transparent
                                 )
                             )
@@ -634,8 +812,12 @@ internal fun PlayerTransportHud(
                         .statusBarsPadding()
                         .navigationBarsPadding()
                 ) {
-                    // 1. Minimalist Top Bar: Back + Live Dot + Title + Format Badge | Bookmark + Fit Pill + PiP + Rotate + Help
-                    Row(
+                    // 1. Minimalist Top Bar + Expandable "Show More / Show Less" Options Tray
+                    val hasHiddenActiveFeature = bookmarkPositionsMs.isNotEmpty() ||
+                        equalizerEnabled ||
+                        (extraVolumeOptionEnabled && extraVolumeEnabled && extraVolumePercent > 100) ||
+                        abs(playbackSpeed - 1.0f) >= 0.01f
+                    Column(
                         modifier = Modifier
                             .widthIn(max = metrics.hudBarMaxWidth)
                             .fillMaxWidth()
@@ -644,201 +826,331 @@ internal fun PlayerTransportHud(
                                 horizontal = metrics.hudHorizontalPadding,
                                 vertical = metrics.hudTopVerticalPadding
                             ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Left: Back + Status Dot + Title + Format Badge
                         Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            MinimalistHudIconButton(
-                                onClick = onClose,
-                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Go back",
-                                size = 44.dp,
-                                iconSize = 22.dp,
-                                tint = OverlayOnSurface,
-                                modifier = Modifier.testTag("player_close_button")
-                            )
-
-                            Box(
+                            // Left: Back + Status Dot + Title + Format Badge
+                            Row(
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isPlaying) OverlayLiveDotGreen else OverlayOnSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                            )
-
-                            Text(
-                                text = videoTitle,
-                                color = OverlayOnSurface,
-                                fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = if (metrics.isNarrowWidth) 15.sp else 18.sp,
-                                lineHeight = if (metrics.isNarrowWidth) 20.sp else 24.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .testTag("player_header_title")
-                            )
-
-                            if (!videoFormatBadge.isNullOrBlank() && !metrics.isNarrowWidth) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = OverlaySurfaceContainerHigh.copy(alpha = 0.82f)
-                                ) {
-                                    Text(
-                                        text = videoFormatBadge,
-                                        color = OverlayOnSurfaceVariant,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 0.25.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Right: Minimalist Utility Actions
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(if (metrics.isNarrowWidth) 2.dp else 4.dp)
-                        ) {
-                            // Bookmark Add (tap = quick add; long-press = bookmarks list) + optional count pill
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .combinedClickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(bounded = true, color = OverlayOnSurface),
-                                        role = Role.Button,
-                                        onClickLabel = stringResource(R.string.bookmark_quick_add_desc),
-                                        onClick = onQuickAddBookmark,
-                                        onLongClick = onToggleBookmarksOverlay
-                                    )
-                                    .testTag("player_quick_bookmark_button"),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BookmarkAdd,
-                                    contentDescription = stringResource(R.string.bookmark_quick_add_desc),
-                                    tint = if (showBookmarksOverlay) accentColor else OverlayOnSurface,
-                                    modifier = Modifier.size(20.dp)
+                                MinimalistHudIconButton(
+                                    onClick = onClose,
+                                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Go back",
+                                    size = 44.dp,
+                                    iconSize = 22.dp,
+                                    tint = OverlayOnSurface,
+                                    modifier = Modifier.testTag("player_close_button")
                                 )
-                            }
 
-                            if (bookmarkPositionsMs.isNotEmpty() || showBookmarksOverlay) {
-                                Surface(
-                                    onClick = onToggleBookmarksOverlay,
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (showBookmarksOverlay) {
-                                        accentColor.copy(alpha = 0.24f)
-                                    } else {
-                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (showBookmarksOverlay) accentColor.copy(alpha = 0.7f)
-                                        else OverlayOutlineVariant.copy(alpha = 0.55f)
-                                    ),
-                                    modifier = Modifier.testTag("player_bookmarks_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Bookmarks,
-                                            contentDescription = stringResource(R.string.bookmark_open_list_desc),
-                                            tint = accentColor,
-                                            modifier = Modifier.size(15.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isPlaying) OverlayLiveDotGreen else OverlayOnSurfaceVariant.copy(alpha = 0.7f)
                                         )
-                                        if (bookmarkPositionsMs.isNotEmpty()) {
-                                            Text(
-                                                text = "${bookmarkPositionsMs.size}",
-                                                color = OverlayOnSurface,
-                                                fontFamily = JetBrainsMonoFamily,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                )
+
+                                Text(
+                                    text = videoTitle,
+                                    color = OverlayOnSurface,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = if (metrics.isNarrowWidth) 15.sp else 18.sp,
+                                    lineHeight = if (metrics.isNarrowWidth) 20.sp else 24.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .testTag("player_header_title")
+                                )
+
+                                if (!videoFormatBadge.isNullOrBlank() && !metrics.isNarrowWidth) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = OverlaySurfaceContainerHigh.copy(alpha = 0.82f)
+                                    ) {
+                                        Text(
+                                            text = videoFormatBadge,
+                                            color = OverlayOnSurfaceVariant,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp,
+                                            letterSpacing = 0.25.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
                             }
 
-                            // Fit / Aspect Ratio Pill matching reference design
-                            Surface(
-                                onClick = onCycleResizeMode,
-                                shape = RoundedCornerShape(999.dp),
-                                color = OverlaySurfaceContainer.copy(alpha = 0.78f),
-                                border = BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.55f)),
-                                modifier = Modifier.testTag("player_resize_button")
+                            // Right: Quick Rotate + Show More / Show Less Toggle
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(
-                                        horizontal = if (metrics.isNarrowWidth) 10.dp else 14.dp,
-                                        vertical = 7.dp
-                                    ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .combinedClickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(bounded = true, color = OverlayOnSurface),
+                                            role = Role.Button,
+                                            onClickLabel = stringResource(R.string.player_rotate_button_desc),
+                                            onClick = onToggleOrientation,
+                                            onLongClick = onToggleAutoRotate
+                                        )
+                                        .testTag("player_orientation_button"),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.FitScreen,
-                                        contentDescription = "Switch aspect ratio",
-                                        tint = OverlayOnSurface,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = activeResizeMode.label,
-                                        color = OverlayOnSurface,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        softWrap = false
+                                        imageVector = if (autoRotateEnabled) {
+                                            Icons.Rounded.ScreenRotation
+                                        } else {
+                                            Icons.Rounded.ScreenLockRotation
+                                        },
+                                        contentDescription = stringResource(R.string.player_rotate_button_desc),
+                                        tint = if (autoRotateEnabled) accentColor else OverlayOnSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
+
+                                Surface(
+                                    onClick = onToggleTopBarExpanded,
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (topBarExpanded) {
+                                        accentColor.copy(alpha = 0.24f)
+                                    } else {
+                                        OverlaySurfaceContainer.copy(alpha = 0.82f)
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        when {
+                                            topBarExpanded -> accentColor.copy(alpha = 0.72f)
+                                            hasHiddenActiveFeature -> accentColor.copy(alpha = 0.45f)
+                                            else -> OverlayOutlineVariant.copy(alpha = 0.62f)
+                                        }
+                                    ),
+                                    modifier = Modifier.testTag("player_top_more_less_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        if (!topBarExpanded && hasHiddenActiveFeature) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accentColor)
+                                            )
+                                        }
+                                        Text(
+                                            text = stringResource(
+                                                if (topBarExpanded) R.string.player_top_show_less
+                                                else R.string.player_top_show_more
+                                            ),
+                                            color = if (topBarExpanded) accentColor else OverlayOnSurface,
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Icon(
+                                            imageVector = if (topBarExpanded) {
+                                                Icons.Rounded.ExpandLess
+                                            } else {
+                                                Icons.Rounded.ExpandMore
+                                            },
+                                            contentDescription = stringResource(
+                                                if (topBarExpanded) R.string.player_top_show_less_desc
+                                                else R.string.player_top_show_more_desc
+                                            ),
+                                            tint = if (topBarExpanded) accentColor else OverlayOnSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
+                        }
 
-                            MinimalistHudIconButton(
-                                onClick = onEnterMiniPlayer,
-                                icon = Icons.Rounded.PictureInPictureAlt,
-                                contentDescription = stringResource(R.string.player_mini_enter),
-                                size = 44.dp,
-                                iconSize = 20.dp,
-                                tint = OverlayOnSurface,
-                                modifier = Modifier.testTag("player_pip_button")
-                            )
+                        // Expandable Top Options Bar (revealed when "Show More" is tapped)
+                        AnimatedVisibility(
+                            visible = topBarExpanded,
+                            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140))
+                        ) {
+                            val topCcActive = activeTrackOverlayTab == TrackOverlayTab.SUBTITLES ||
+                                (subtitlesEnabled && (hasSubtitles || activeTrackOverlayTab == null))
+                            val topAudioActive = activeTrackOverlayTab == TrackOverlayTab.AUDIO
+                            val topIsCustomSpeed = abs(playbackSpeed - 1.0f) >= 0.01f
+                            val topExtraVolActive = extraVolumeEnabled && extraVolumePercent > 100
 
-                            MinimalistHudIconButton(
-                                onClick = onToggleOrientation,
-                                icon = Icons.Rounded.ScreenRotation,
-                                contentDescription = "Rotate screen",
-                                size = 44.dp,
-                                iconSize = 20.dp,
-                                tint = OverlayOnSurface,
-                                modifier = Modifier.testTag("player_orientation_button")
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("player_top_more_options_bar"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.FitScreen,
+                                    label = activeResizeMode.label,
+                                    contentDescription = "Switch aspect ratio",
+                                    highlighted = activeResizeMode != ResizeModeOption.FIT,
+                                    accentColor = accentColor,
+                                    onClick = onCycleResizeMode,
+                                    modifier = Modifier.testTag("player_resize_button")
+                                )
 
-                            if (!metrics.isNarrowWidth) {
-                                MinimalistHudIconButton(
-                                    onClick = onOpenGestureTutorial,
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.BookmarkAdd,
+                                    label = stringResource(R.string.player_top_option_add_mark),
+                                    contentDescription = stringResource(R.string.bookmark_quick_add_desc),
+                                    highlighted = false,
+                                    accentColor = accentColor,
+                                    onClick = onQuickAddBookmark,
+                                    modifier = Modifier.testTag("player_quick_bookmark_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.Bookmarks,
+                                    label = if (bookmarkPositionsMs.isNotEmpty()) {
+                                        "${stringResource(R.string.player_top_option_marks)} (${bookmarkPositionsMs.size})"
+                                    } else {
+                                        stringResource(R.string.player_top_option_marks)
+                                    },
+                                    contentDescription = stringResource(R.string.bookmark_open_list_desc),
+                                    highlighted = showBookmarksOverlay || bookmarkPositionsMs.isNotEmpty(),
+                                    accentColor = accentColor,
+                                    onClick = onToggleBookmarksOverlay,
+                                    modifier = Modifier.testTag("player_bookmarks_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.PictureInPictureAlt,
+                                    label = stringResource(R.string.player_top_option_mini_player),
+                                    contentDescription = stringResource(R.string.player_mini_enter),
+                                    highlighted = false,
+                                    accentColor = accentColor,
+                                    onClick = onEnterMiniPlayer,
+                                    modifier = Modifier.testTag("player_pip_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = if (autoRotateEnabled) {
+                                        Icons.Rounded.ScreenRotation
+                                    } else {
+                                        Icons.Rounded.ScreenLockRotation
+                                    },
+                                    label = stringResource(R.string.player_top_option_auto_rotate),
+                                    contentDescription = stringResource(R.string.player_auto_rotate_title),
+                                    highlighted = autoRotateEnabled,
+                                    accentColor = accentColor,
+                                    onClick = onToggleAutoRotate,
+                                    modifier = Modifier.testTag("player_top_auto_rotate_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.Speed,
+                                    label = formatPlaybackSpeed(playbackSpeed),
+                                    contentDescription = "Playback speed",
+                                    highlighted = showSpeedOverlay || topIsCustomSpeed,
+                                    accentColor = accentColor,
+                                    onClick = onToggleSpeedOverlay,
+                                    modifier = Modifier.testTag("player_top_speed_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.GraphicEq,
+                                    label = if (equalizerEnabled) {
+                                        "EQ · $equalizerPresetLabel"
+                                    } else {
+                                        stringResource(R.string.player_top_option_equalizer)
+                                    },
+                                    contentDescription = stringResource(R.string.video_eq_open_desc),
+                                    highlighted = showEqualizerOverlay || equalizerEnabled,
+                                    accentColor = accentColor,
+                                    onClick = onToggleEqualizerOverlay,
+                                    modifier = Modifier.testTag("player_top_equalizer_button")
+                                )
+
+                                if (extraVolumeOptionEnabled) {
+                                    TopHudOptionChip(
+                                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        label = if (topExtraVolActive) {
+                                            "${stringResource(R.string.player_top_option_extra_vol)} $extraVolumePercent%"
+                                        } else {
+                                            stringResource(R.string.player_top_option_extra_vol)
+                                        },
+                                        contentDescription = stringResource(R.string.player_extra_volume_title),
+                                        highlighted = showExtraVolumeOverlay || topExtraVolActive,
+                                        accentColor = accentColor,
+                                        onClick = onToggleExtraVolumeOverlay,
+                                        modifier = Modifier.testTag("player_top_extra_volume_button")
+                                    )
+                                }
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.ClosedCaption,
+                                    label = stringResource(R.string.player_top_option_subtitles),
+                                    contentDescription = "Subtitles",
+                                    highlighted = topCcActive,
+                                    accentColor = accentColor,
+                                    onClick = onOpenSubtitlesOverlay,
+                                    modifier = Modifier.testTag("player_top_subtitles_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.MusicNote,
+                                    label = stringResource(R.string.player_top_option_audio),
+                                    contentDescription = "Audio track",
+                                    highlighted = topAudioActive,
+                                    accentColor = accentColor,
+                                    onClick = onOpenAudioOverlay,
+                                    modifier = Modifier.testTag("player_top_audio_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.RestartAlt,
+                                    label = stringResource(R.string.player_top_option_restart),
+                                    contentDescription = stringResource(R.string.player_top_option_restart),
+                                    highlighted = false,
+                                    accentColor = accentColor,
+                                    onClick = onStartOver,
+                                    modifier = Modifier.testTag("player_top_restart_button")
+                                )
+
+                                TopHudOptionChip(
+                                    icon = Icons.Rounded.LockOpen,
+                                    label = stringResource(R.string.player_top_option_lock),
+                                    contentDescription = "Lock player controls",
+                                    highlighted = false,
+                                    accentColor = accentColor,
+                                    onClick = onLockControls,
+                                    modifier = Modifier.testTag("player_top_lock_button")
+                                )
+
+                                TopHudOptionChip(
                                     icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                                    label = stringResource(R.string.player_top_option_gestures),
                                     contentDescription = stringResource(R.string.gesture_tutorial_open),
-                                    size = 44.dp,
-                                    iconSize = 20.dp,
-                                    tint = OverlayOnSurfaceVariant,
+                                    highlighted = false,
+                                    accentColor = accentColor,
+                                    onClick = onOpenGestureTutorial,
                                     modifier = Modifier.testTag("player_gesture_guide_button")
                                 )
                             }
@@ -986,7 +1298,7 @@ internal fun PlayerTransportHud(
                         ) {
                             if (showGestureHint) {
                                 Text(
-                                    text = "Swipe to seek · Hold 2x · Pinch to zoom",
+                                    text = "Swipe to seek · Tap & swipe speed · Pinch zoom",
                                     color = OverlayOnSurfaceVariant,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Normal,
@@ -1112,8 +1424,8 @@ internal fun PlayerTransportHud(
                                     }
                                 }
 
-                                // Volume / Mute Icon (tap = mute/unmute, long-press = Extra Volume 200% boost)
-                                val extraVolActive = extraVolumeEnabled && extraVolumePercent > 100
+                                // Volume / Mute Icon (tap = mute/unmute, long-press = Extra Volume 200% boost when enabled)
+                                val extraVolActive = extraVolumeOptionEnabled && extraVolumeEnabled && extraVolumePercent > 100
                                 if (extraVolActive) {
                                     val boostTint = if (extraVolumePercent > 150) {
                                         MaterialTheme.colorScheme.tertiary
@@ -1160,7 +1472,7 @@ internal fun PlayerTransportHud(
                                                 role = Role.Button,
                                                 onClickLabel = if (isMuted) "Unmute audio" else "Mute audio",
                                                 onClick = onToggleMute,
-                                                onLongClick = onToggleExtraVolumeOverlay
+                                                onLongClick = if (extraVolumeOptionEnabled) onToggleExtraVolumeOverlay else null
                                             )
                                             .testTag("player_mute_button"),
                                         contentAlignment = Alignment.Center
@@ -1197,6 +1509,55 @@ internal fun PlayerTransportHud(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TopHudOptionChip(
+    icon: ImageVector,
+    label: String,
+    contentDescription: String,
+    highlighted: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = if (highlighted) {
+            accentColor.copy(alpha = 0.24f)
+        } else {
+            OverlaySurfaceContainer.copy(alpha = 0.84f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (highlighted) accentColor.copy(alpha = 0.72f)
+            else OverlayOutlineVariant.copy(alpha = 0.62f)
+        ),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (highlighted) accentColor else OverlayOnSurface,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                color = if (highlighted) accentColor else OverlayOnSurface,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

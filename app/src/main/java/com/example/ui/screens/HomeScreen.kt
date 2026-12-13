@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.Refresh
@@ -92,11 +93,14 @@ import com.example.data.local.PlaybackHistoryEntity
 import com.example.data.model.VideoFolder
 import com.example.data.model.VideoItem
 import com.example.ui.components.FazaLogoBadge
+import com.example.ui.components.NewTagBadge
+import com.example.ui.components.NewTagPeriodDialog
 import com.example.ui.components.TopRightSlideBarButton
 import com.example.ui.components.VideoThumbnail
 import com.example.ui.components.extractMediaTitleAndFormat
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatFileSize
+import com.example.ui.components.formatNewTagPeriodShortLabel
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 import com.example.util.AndroidCompatHelper
@@ -112,26 +116,21 @@ fun HomeScreen(
     onRemoveSafFolder: (String) -> Unit,
     onPlayFolderVideo: (VideoFolder, Int) -> Unit,
     onPickSingleVideo: (Uri) -> Unit,
-    onOpenOnlineMusic: () -> Unit,
     onOpenLocalMusic: () -> Unit,
-    localMusicSongCount: Int = 0,
     isMusicPlaying: Boolean = false,
-    openMusicSheetTrigger: Int = 0,
-    onConsumeMusicSheetTrigger: () -> Unit = {},
     onOpenSlideBar: (() -> Unit)? = null,
     hasActiveVideoSession: Boolean = false,
+    continueVideoPlaying: Boolean = true,
     onContinuePlaying: () -> Unit = {},
+    newTagPeriodDays: Int = 7,
+    seenNewVideoKeys: Set<String> = emptySet(),
+    seenNewFolderKeys: Set<String> = emptySet(),
+    onMarkFolderOpened: (VideoFolder) -> Unit = {},
+    onSetNewTagPeriodDays: (Int) -> Unit = {},
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
-    var showMusicOptionsSheet by remember { mutableStateOf(false) }
-
-    LaunchedEffect(openMusicSheetTrigger) {
-        if (openMusicSheetTrigger > 0) {
-            showMusicOptionsSheet = true
-            onConsumeMusicSheetTrigger()
-        }
-    }
+    var showNewTagPeriodDialog by remember { mutableStateOf(false) }
 
     val selectedFolder = remember(folders, selectedFolderId) {
         folders.firstOrNull { it.id == selectedFolderId }
@@ -155,10 +154,21 @@ fun HomeScreen(
         onRefreshScan()
     }
 
+    if (showNewTagPeriodDialog) {
+        NewTagPeriodDialog(
+            currentDays = newTagPeriodDays,
+            onDismiss = { showNewTagPeriodDialog = false },
+            onSave = onSetNewTagPeriodDays
+        )
+    }
+
     if (selectedFolder != null) {
         BackHandler { selectedFolderId = null }
         FolderVideosScreen(
             folder = selectedFolder,
+            newTagPeriodDays = newTagPeriodDays,
+            seenNewVideoKeys = seenNewVideoKeys,
+            onOpenNewTagPeriod = { showNewTagPeriodDialog = true },
             onBack = { selectedFolderId = null },
             onPlayVideo = { index -> onPlayFolderVideo(selectedFolder, index) },
             onRemoveSafFolder = if (selectedFolder.isSafFolder && selectedFolder.safTreeUri != null) {
@@ -220,7 +230,7 @@ fun HomeScreen(
                     if (onOpenSlideBar != null) {
                         onOpenSlideBar()
                     } else {
-                        showMusicOptionsSheet = true
+                        onOpenLocalMusic()
                     }
                 },
                 showActivityDot = isMusicPlaying || isScanning,
@@ -384,193 +394,32 @@ fun HomeScreen(
                 items(folders, key = { it.id }) { folder ->
                     VideoFolderCard(
                         folder = folder,
-                        onClick = { selectedFolderId = folder.id }
+                        newTagPeriodDays = newTagPeriodDays,
+                        seenNewFolderKeys = seenNewFolderKeys,
+                        seenNewVideoKeys = seenNewVideoKeys,
+                        onClick = {
+                            onMarkFolderOpened(folder)
+                            selectedFolderId = folder.id
+                        }
                     )
                 }
             }
         }
         }
 
-        FloatingContinuePlayingButton(
-            isActiveSession = hasActiveVideoSession,
-            onClick = onContinuePlaying,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .displayCutoutPadding()
-                .padding(
-                    end = 18.dp,
-                    bottom = bottomContentPadding.calculateBottomPadding() + 4.dp
-                )
-        )
-    }
-
-    if (showMusicOptionsSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showMusicOptionsSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ) {
-            Column(
+        if (hasActiveVideoSession || continueVideoPlaying) {
+            FloatingContinuePlayingButton(
+                isActiveSession = hasActiveVideoSession,
+                onClick = onContinuePlaying,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 32.dp)
-                    .testTag("home_music_options_sheet"),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.music_sheet_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(
+                        end = 18.dp,
+                        bottom = bottomContentPadding.calculateBottomPadding() + 4.dp
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.music_sheet_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // 1. Online Music – YouTube Music
-                Surface(
-                    onClick = {
-                        showMusicOptionsSheet = false
-                        onOpenOnlineMusic()
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_online_music_option")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFFF0033).copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, Color(0xFFFF0033).copy(alpha = 0.4f)),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayCircleFilled,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFF2E55),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.music_online_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.music_online_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = "Open YouTube Music",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                // 2. Local Music – Device Storage Music Player
-                Surface(
-                    onClick = {
-                        showMusicOptionsSheet = false
-                        onOpenLocalMusic()
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isMusicPlaying) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                        }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_local_music_option")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Headphones,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.music_local_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = when {
-                                    isMusicPlaying -> "Playing now • Tap to open player"
-                                    localMusicSongCount > 0 -> "Device Storage • $localMusicSongCount songs"
-                                    else -> stringResource(R.string.music_local_subtitle)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isMusicPlaying) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Open Local Music Player",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
+            )
         }
     }
 }
@@ -578,8 +427,22 @@ fun HomeScreen(
 @Composable
 private fun VideoFolderCard(
     folder: VideoFolder,
+    newTagPeriodDays: Int,
+    seenNewFolderKeys: Set<String>,
+    seenNewVideoKeys: Set<String>,
     onClick: () -> Unit
 ) {
+    val showNewTag = remember(folder, newTagPeriodDays, seenNewFolderKeys, seenNewVideoKeys) {
+        folder.shouldShowNewTag(
+            periodDays = newTagPeriodDays,
+            seenFolderKeys = seenNewFolderKeys,
+            seenVideoKeys = seenNewVideoKeys
+        )
+    }
+    val newCount = remember(folder, newTagPeriodDays, seenNewVideoKeys) {
+        folder.newVideoCount(newTagPeriodDays, seenNewVideoKeys)
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -624,14 +487,30 @@ private fun VideoFolderCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = folder.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = folder.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (showNewTag && newCount > 0) {
+                        NewTagBadge(
+                            label = if (newCount == 1) {
+                                stringResource(R.string.folder_new_tag_badge)
+                            } else {
+                                "${stringResource(R.string.folder_new_tag_badge)} · $newCount"
+                            },
+                            modifier = Modifier.testTag("folder_new_badge_${folder.id}")
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -783,11 +662,18 @@ private fun EmptyVideosCard(
 @Composable
 private fun FolderVideosScreen(
     folder: VideoFolder,
+    newTagPeriodDays: Int,
+    seenNewVideoKeys: Set<String>,
+    onOpenNewTagPeriod: () -> Unit,
     onBack: () -> Unit,
     onPlayVideo: (Int) -> Unit,
     onRemoveSafFolder: (() -> Unit)?,
     bottomContentPadding: PaddingValues
 ) {
+    val newCount = remember(folder, newTagPeriodDays, seenNewVideoKeys) {
+        folder.newVideoCount(newTagPeriodDays, seenNewVideoKeys)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -811,13 +697,68 @@ private fun FolderVideosScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folder.name,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${folder.videoCount} videos",
+                    text = if (newCount > 0) {
+                        "${folder.videoCount} videos • $newCount new"
+                    } else {
+                        "${folder.videoCount} videos"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            Surface(
+                onClick = onOpenNewTagPeriod,
+                shape = RoundedCornerShape(999.dp),
+                color = if (newTagPeriodDays > 0) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (newTagPeriodDays > 0) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    }
+                ),
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .testTag("folder_new_tag_period_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NewReleases,
+                        contentDescription = stringResource(R.string.folder_new_tag_period_title),
+                        tint = if (newTagPeriodDays > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "NEW · ${formatNewTagPeriodShortLabel(newTagPeriodDays)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (newTagPeriodDays > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
             if (onRemoveSafFolder != null) {
                 IconButton(onClick = onRemoveSafFolder) {
@@ -855,6 +796,9 @@ private fun FolderVideosScreen(
                 itemsIndexed(folder.videos, key = { _, v -> v.id }) { index, video ->
                     VideoListItemRow(
                         video = video,
+                        isNew = remember(video, newTagPeriodDays, seenNewVideoKeys) {
+                            video.isTaggedNew(newTagPeriodDays, seenNewVideoKeys)
+                        },
                         onClick = { onPlayVideo(index) }
                     )
                 }
@@ -866,6 +810,7 @@ private fun FolderVideosScreen(
 @Composable
 private fun VideoListItemRow(
     video: VideoItem,
+    isNew: Boolean,
     onClick: () -> Unit
 ) {
     val (cleanTitle, formatBadge) = remember(video.displayName, video.mimeType) {
@@ -931,6 +876,12 @@ private fun VideoListItemRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (isNew) {
+                        NewTagBadge(
+                            label = stringResource(R.string.folder_new_tag_badge),
+                            modifier = Modifier.testTag("video_new_badge_${video.id}")
+                        )
+                    }
                     if (formatBadge != null) {
                         Surface(
                             shape = RoundedCornerShape(4.dp),

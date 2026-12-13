@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.HorizontalDivider
@@ -38,10 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.music.MusicPlayerSettings
 import com.example.ui.components.SettingsToggleRow
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -213,6 +216,16 @@ internal fun MusicPlayerSettingsContent(
         MusicSectionDivider()
 
         // 3. Playback Behavior Toggles
+        SettingsToggleRow(
+            title = stringResource(R.string.continue_audio_playing_title),
+            subtitle = stringResource(R.string.continue_audio_playing_subtitle),
+            icon = Icons.Rounded.PlayCircleOutline,
+            checked = musicSettings.continueAudioPlaying,
+            onCheckedChange = {
+                onUpdateMusicSettings(musicSettings.copy(continueAudioPlaying = it))
+            },
+            testTag = "settings_music_continue_audio_toggle"
+        )
         SettingsToggleRow(
             title = "Smooth Fade on Play / Pause",
             subtitle = "Gently ramp audio volume when resuming music playback",

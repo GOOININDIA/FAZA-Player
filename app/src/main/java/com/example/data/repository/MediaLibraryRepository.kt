@@ -95,6 +95,7 @@ class MediaLibraryRepository(private val context: Context) {
             MediaStore.Video.Media.DURATION,
             MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.DATE_MODIFIED,
             MediaStore.Video.Media.WIDTH,
             MediaStore.Video.Media.HEIGHT,
             MediaStore.Video.Media.MIME_TYPE
@@ -119,6 +120,7 @@ class MediaLibraryRepository(private val context: Context) {
                 val durationCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
                 val sizeCol = cursor.getColumnIndex(MediaStore.Video.Media.SIZE)
                 val dateCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_ADDED)
+                val dateModifiedCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
                 val widthCol = cursor.getColumnIndex(MediaStore.Video.Media.WIDTH)
                 val heightCol = cursor.getColumnIndex(MediaStore.Video.Media.HEIGHT)
                 val mimeCol = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE)
@@ -141,6 +143,8 @@ class MediaLibraryRepository(private val context: Context) {
                     val durationMs = if (durationCol >= 0) cursor.getLong(durationCol).coerceAtLeast(0L) else 0L
                     val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L
                     val dateAdded = if (dateCol >= 0) cursor.getLong(dateCol).coerceAtLeast(0L) else 0L
+                    val dateModifiedRaw = if (dateModifiedCol >= 0) cursor.getLong(dateModifiedCol).coerceAtLeast(0L) else 0L
+                    val dateModified = if (dateModifiedRaw > 0L) dateModifiedRaw else dateAdded
                     val width = if (widthCol >= 0) cursor.getInt(widthCol).coerceAtLeast(0) else 0
                     val height = if (heightCol >= 0) cursor.getInt(heightCol).coerceAtLeast(0) else 0
                     val mime = if (mimeCol >= 0) cursor.getString(mimeCol) ?: "video/mp4" else "video/mp4"
@@ -157,6 +161,7 @@ class MediaLibraryRepository(private val context: Context) {
                                 durationMs = durationMs,
                                 sizeBytes = sizeBytes,
                                 dateAddedSeconds = dateAdded,
+                                dateModifiedSeconds = dateModified,
                                 width = width,
                                 height = height,
                                 mimeType = mime,
@@ -197,6 +202,7 @@ class MediaLibraryRepository(private val context: Context) {
                         durationMs = durationMs,
                         sizeBytes = doc.length().coerceAtLeast(0L),
                         dateAddedSeconds = (doc.lastModified() / 1000L).coerceAtLeast(0L),
+                        dateModifiedSeconds = (doc.lastModified() / 1000L).coerceAtLeast(0L),
                         mimeType = doc.type ?: "video/*",
                         isSaf = true
                     )

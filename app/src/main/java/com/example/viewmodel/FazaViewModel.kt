@@ -35,6 +35,8 @@ import com.example.data.model.VideoItem
 import com.example.data.repository.MediaLibraryRepository
 import com.example.data.repository.UpdateRepository
 import com.example.data.repository.VideoBookmarkRepository
+import com.example.photos.PhotoAlbum
+import com.example.photos.PhotoLibraryRepository
 import com.example.util.AndroidCompatHelper
 import com.example.util.ApkDownloadState
 import com.example.util.AppUpdateDownloader
@@ -69,6 +71,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private val historyDao = database.playbackHistoryDao()
     private val bookmarkRepo = VideoBookmarkRepository(database.videoBookmarkDao())
     private val mediaRepo = MediaLibraryRepository(appContext)
+    private val photoRepo = PhotoLibraryRepository(appContext)
     private val updateRepo = UpdateRepository()
     private val updateDownloader = AppUpdateDownloader(appContext)
 
@@ -113,8 +116,19 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
+    private val _photoAlbums = MutableStateFlow<List<PhotoAlbum>>(emptyList())
+    val photoAlbums: StateFlow<List<PhotoAlbum>> = _photoAlbums.asStateFlow()
+
+    private val _isScanningPhotos = MutableStateFlow(false)
+    val isScanningPhotos: StateFlow<Boolean> = _isScanningPhotos.asStateFlow()
+
+    private var hasCompletedInitialPhotoScan = false
+
     private val _hasVideoPermission = MutableStateFlow(checkVideoPermission())
     val hasVideoPermission: StateFlow<Boolean> = _hasVideoPermission.asStateFlow()
+
+    private val _hasPhotoPermission = MutableStateFlow(checkPhotoPermission())
+    val hasPhotoPermission: StateFlow<Boolean> = _hasPhotoPermission.asStateFlow()
 
     private val _activeSession = MutableStateFlow<PlaybackSession?>(null)
     val activeSession: StateFlow<PlaybackSession?> = _activeSession.asStateFlow()
@@ -176,6 +190,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val initialSettings = settingsStore.settingsFlow.first()
             _hasVideoPermission.value = checkVideoPermission()
+            _hasPhotoPermission.value = checkPhotoPermission()
 
             if (initialSettings.onboardingCompleted &&
                 initialSettings.lastSeenWhatsNewVersionCode < BuildConfig.VERSION_CODE
@@ -185,6 +200,13 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
             if (_hasVideoPermission.value || initialSettings.savedFolderUris.isNotEmpty()) {
                 scanLibrary(force = false)
+            }
+
+            if (_hasPhotoPermission.value ||
+                initialSettings.savedPhotoFolderUris.isNotEmpty() ||
+                initialSettings.savedPickedPhotoUris.isNotEmpty()
+            ) {
+                scanPhotos(force = false)
             }
 
             // Quietly check for updates on launch if online
@@ -218,10 +240,18 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun checkVideoPermission(): Boolean = AndroidCompatHelper.hasVideoLibraryAccess(appContext)
 
+    fun checkPhotoPermission(): Boolean = AndroidCompatHelper.hasPhotoLibraryAccess(appContext)
+
     fun refreshPermissionAndScan() {
         val granted = checkVideoPermission()
         _hasVideoPermission.value = granted
         scanLibrary(force = true)
+    }
+
+    fun refreshPhotoPermissionAndScan() {
+        val granted = checkPhotoPermission()
+        _hasPhotoPermission.value = granted
+        scanPhotos(force = true)
     }
 
     fun completeOnboarding() {
@@ -282,15 +312,98 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun scanPhotos(force: Boolean = false) {
+        if (_isScanningPhotos.value) return
+        if (!force && hasCompletedInitialPhotoScan) return
+        viewModelScope.launch {
+            _isScanningPhotos.value = true
+            try {
+                val currentSettings = settingsStore.settingsFlow.first()
+                val includeMediaStore = checkPhotoPermission()
+                _hasPhotoPermission.value = includeMediaStore
+                _photoAlbums.value = photoRepo.scanPhotoAlbums(
+                    includeMediaStore = includeMediaStore,
+                    savedFolderUris = currentSettings.savedPhotoFolderUris,
+                    savedPickedUris = currentSettings.savedPickedPhotoUris
+                )
+                hasCompletedInitialPhotoScan = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed scanning photo library", e)
+            } finally {
+                _isScanningPhotos.value = false
+            }
+        }
+    }
+
+    fun addPickedPhotos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            _isScanningPhotos.value = true
+            try {
+                val imported = photoRepo.importPickedPhotos(uris)
+                if (imported.isNotEmpty()) {
+                    settingsStore.addSavedPickedPhotoUris(imported)
+                }
+                val currentSettings = settingsStore.settingsFlow.first()
+                val includeMediaStore = checkPhotoPermission()
+                _hasPhotoPermission.value = includeMediaStore
+                _photoAlbums.value = photoRepo.scanPhotoAlbums(
+                    includeMediaStore = includeMediaStore,
+                    savedFolderUris = currentSettings.savedPhotoFolderUris,
+                    savedPickedUris = currentSettings.savedPickedPhotoUris
+                )
+                hasCompletedInitialPhotoScan = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed importing picked photos", e)
+            } finally {
+                _isScanningPhotos.value = false
+            }
+        }
+    }
+
+    fun removePickedPhoto(uriString: String) {
+        viewModelScope.launch {
+            photoRepo.removePickedPhoto(uriString)
+            settingsStore.removeSavedPickedPhotoUri(uriString)
+            scanPhotos(force = true)
+        }
+    }
+
+    fun addPhotoSafFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            settingsStore.addSavedPhotoFolderUri(treeUri.toString())
+            scanPhotos(force = true)
+        }
+    }
+
+    fun removePhotoSafFolder(treeUriString: String) {
+        viewModelScope.launch {
+            settingsStore.removeSavedPhotoFolderUri(treeUriString)
+            scanPhotos(force = true)
+        }
+    }
+
     fun playVideoFromFolder(folder: VideoFolder, videoIndex: Int) {
         if (folder.videos.isEmpty()) return
         val safeIndex = videoIndex.coerceIn(0, folder.videos.lastIndex)
         val target = folder.videos[safeIndex]
+        markVideoOpened(target)
+        val shouldContinue = settings.value.continueVideoPlaying
         viewModelScope.launch {
-            val history = historyDao.getByUri(target.uriString)
-            val resumePos = history?.lastPositionMs?.takeIf {
-                target.durationMs <= 0L || it < target.durationMs - 3_000L
-            } ?: 0L
+            val resumePos = if (shouldContinue) {
+                val history = historyDao.getByUri(target.uriString)
+                history?.lastPositionMs?.takeIf {
+                    target.durationMs <= 0L || it < target.durationMs - 3_000L
+                } ?: 0L
+            } else {
+                0L
+            }
             _activeSession.value = PlaybackSession(
                 playlist = folder.videos,
                 startIndex = safeIndex,
@@ -302,12 +415,17 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     fun playRecentVideo(entry: PlaybackHistoryEntity) {
         val allVideos = _folders.value.flatMap { it.videos }
         val matchingIndex = allVideos.indexOfFirst { it.uriString == entry.uriString }
-        val resumePos = entry.lastPositionMs.takeIf {
-            entry.durationMs <= 0L || it < entry.durationMs - 3_000L
-        } ?: 0L
+        val resumePos = if (settings.value.continueVideoPlaying) {
+            entry.lastPositionMs.takeIf {
+                entry.durationMs <= 0L || it < entry.durationMs - 3_000L
+            } ?: 0L
+        } else {
+            0L
+        }
 
         if (matchingIndex >= 0) {
             val video = allVideos[matchingIndex]
+            markVideoOpened(video)
             val folder = _folders.value.firstOrNull { it.id == video.folderId }
             if (folder != null) {
                 val idx = folder.videos.indexOfFirst { it.uriString == entry.uriString }.coerceAtLeast(0)
@@ -332,6 +450,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             dateAddedSeconds = entry.lastPlayedAtMs / 1000L,
             lastPositionMs = resumePos
         )
+        markVideoOpened(standalone)
         _activeSession.value = PlaybackSession(
             playlist = listOf(standalone),
             startIndex = 0,
@@ -340,6 +459,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playExternalVideoUri(uri: Uri) {
+        val shouldContinue = settings.value.continueVideoPlaying
         viewModelScope.launch {
             runCatching {
                 appContext.contentResolver.takePersistableUriPermission(
@@ -348,8 +468,15 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             val item = mediaRepo.resolveSingleVideo(uri)
-            val history = historyDao.getByUri(item.uriString)
-            val resumePos = history?.lastPositionMs ?: 0L
+            markVideoOpened(item)
+            val resumePos = if (shouldContinue) {
+                val history = historyDao.getByUri(item.uriString)
+                history?.lastPositionMs?.takeIf {
+                    item.durationMs <= 0L || it < item.durationMs - 3_000L
+                } ?: 0L
+            } else {
+                0L
+            }
             _activeSession.value = PlaybackSession(
                 playlist = listOf(item),
                 startIndex = 0,
@@ -363,6 +490,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun recordPlaybackProgress(video: VideoItem, positionMs: Long, durationMs: Long) {
+        markVideoOpened(video)
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val existing = historyDao.getByUri(video.uriString)
@@ -453,6 +581,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         val allVideos = _folders.value.flatMap { it.videos }
         val matchingVideo = allVideos.firstOrNull { it.uriString == bookmark.uriString }
         if (matchingVideo != null) {
+            markVideoOpened(matchingVideo)
             val folder = _folders.value.firstOrNull { it.id == matchingVideo.folderId }
             if (folder != null) {
                 val idx = folder.videos.indexOfFirst { it.uriString == bookmark.uriString }.coerceAtLeast(0)
@@ -477,6 +606,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             dateAddedSeconds = bookmark.createdAtMs / 1000L,
             lastPositionMs = targetPos
         )
+        markVideoOpened(standalone)
         _activeSession.value = PlaybackSession(
             playlist = listOf(standalone),
             startIndex = 0,
@@ -507,6 +637,47 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setProfileCalendarFilter(filter: CalendarFilterType) {
         viewModelScope.launch { settingsStore.setProfileCalendarFilter(filter) }
+    }
+
+    fun setNewTagPeriodDays(days: Int) {
+        viewModelScope.launch { settingsStore.setNewTagPeriodDays(days) }
+    }
+
+    fun markFolderOpened(folder: VideoFolder) {
+        val seenKey = folder.newTagSeenKey()
+        if (seenKey in settings.value.seenNewFolderKeys) return
+        viewModelScope.launch {
+            settingsStore.markNewFolderSeen(folderId = folder.id, seenKey = seenKey)
+        }
+    }
+
+    fun markVideoOpened(video: VideoItem) {
+        val matchedLibraryVideo = _folders.value
+            .asSequence()
+            .flatMap { it.videos.asSequence() }
+            .firstOrNull { it.uriString == video.uriString }
+        val targetVideo = matchedLibraryVideo ?: video
+        val seenKey = targetVideo.newTagSeenKey()
+        if (seenKey in settings.value.seenNewVideoKeys) return
+        viewModelScope.launch {
+            settingsStore.markNewVideoSeen(uriString = targetVideo.uriString, seenKey = seenKey)
+        }
+    }
+
+    fun setContinueVideoPlaying(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setContinueVideoPlaying(enabled) }
+    }
+
+    fun setContinueAudioPlaying(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setContinueAudioPlaying(enabled) }
+    }
+
+    fun setContinueVideoDuringCall(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setContinueVideoDuringCall(enabled) }
+    }
+
+    fun setContinueAudioDuringCall(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setContinueAudioDuringCall(enabled) }
     }
 
     fun saveProfilePhoto(sourceUri: Uri) {

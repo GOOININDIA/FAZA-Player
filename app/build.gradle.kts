@@ -16,8 +16,8 @@ android {
     applicationId = "apk.faza.go"
     minSdk = 24
     targetSdk = 36
-    versionCode = 37
-    versionName = "v1.4 (BETA)"
+    versionCode = 67
+    versionName = "v1.5 (BETA)"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

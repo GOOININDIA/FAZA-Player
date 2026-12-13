@@ -36,7 +36,13 @@ import com.example.music.MusicEqPreset
 import com.example.music.MusicPlayerSettings
 import com.example.music.MusicSortOption
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+
+data class LastMusicPlayback(
+    val uriString: String,
+    val positionMs: Long
+)
 
 private val Context.fazaDataStore by preferencesDataStore(name = "faza_player_settings")
 
@@ -51,15 +57,30 @@ class SettingsDataStore(private val context: Context) {
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR_PATH = stringPreferencesKey("profile_avatar_path")
         val SAVED_FOLDER_URIS = stringSetPreferencesKey("saved_folder_uris")
+        val SAVED_PHOTO_FOLDER_URIS = stringSetPreferencesKey("saved_photo_folder_uris")
+        val SAVED_PICKED_PHOTO_URIS = stringSetPreferencesKey("saved_picked_photo_uris")
         val LAST_SEEN_WHATS_NEW = intPreferencesKey("last_seen_whats_new_version_code")
         val PROFILE_CALENDAR_FILTER = stringPreferencesKey("profile_calendar_filter")
         val GESTURE_TUTORIAL_COMPLETED = booleanPreferencesKey("gesture_tutorial_completed")
+        val NEW_TAG_PERIOD_DAYS = intPreferencesKey("folder_new_tag_period_days")
+        val SEEN_NEW_VIDEO_KEYS = stringSetPreferencesKey("seen_new_video_keys")
+        val SEEN_NEW_FOLDER_KEYS = stringSetPreferencesKey("seen_new_folder_keys")
+        val CONTINUE_VIDEO_PLAYING = booleanPreferencesKey("continue_video_playing")
+        val CONTINUE_AUDIO_PLAYING = booleanPreferencesKey("continue_audio_playing")
+        val CONTINUE_VIDEO_DURING_CALL = booleanPreferencesKey("continue_video_during_call")
+        val CONTINUE_AUDIO_DURING_CALL = booleanPreferencesKey("continue_audio_during_call")
+        val MUSIC_LAST_TRACK_URI = stringPreferencesKey("music_last_track_uri")
+        val MUSIC_LAST_POSITION_MS = longPreferencesKey("music_last_position_ms")
 
         // Player UI general
         val SHOW_CONTROLS = booleanPreferencesKey("ui_show_controls")
         val AUTO_HIDE_SEC = intPreferencesKey("ui_auto_hide_sec")
         val GESTURES_ENABLED = booleanPreferencesKey("ui_gestures_enabled")
         val DOUBLE_TAP_SEEK = booleanPreferencesKey("ui_double_tap_seek")
+        val SPEED_SWIPE_GESTURE = booleanPreferencesKey("ui_speed_swipe_gesture")
+        val AUTO_ROTATE_ENABLED = booleanPreferencesKey("ui_auto_rotate_enabled")
+        val EXTRA_VOLUME_ENABLED = booleanPreferencesKey("ui_extra_volume_enabled")
+        val EXTRA_VOLUME_PERCENT = intPreferencesKey("ui_extra_volume_percent")
         val RESIZE_MODE = stringPreferencesKey("ui_resize_mode")
 
         // Now Playing Overlay
@@ -177,7 +198,9 @@ class SettingsDataStore(private val context: Context) {
             minTrackDurationSeconds = (prefs[Keys.MUSIC_MIN_DURATION_SEC] ?: 0).coerceIn(0, 120),
             defaultSortOption = prefs[Keys.MUSIC_DEFAULT_SORT]
                 ?.let { runCatching { MusicSortOption.valueOf(it) }.getOrNull() }
-                ?: MusicSortOption.NAME
+                ?: MusicSortOption.NAME,
+            continueAudioPlaying = prefs[Keys.CONTINUE_AUDIO_PLAYING] ?: true,
+            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false
         )
     }
 
@@ -202,6 +225,10 @@ class SettingsDataStore(private val context: Context) {
                 autoHideControlsSeconds = prefs[Keys.AUTO_HIDE_SEC] ?: defaultUi.autoHideControlsSeconds,
                 gestureControlsEnabled = prefs[Keys.GESTURES_ENABLED] ?: defaultUi.gestureControlsEnabled,
                 doubleTapSeekEnabled = prefs[Keys.DOUBLE_TAP_SEEK] ?: defaultUi.doubleTapSeekEnabled,
+                speedSwipeGestureEnabled = prefs[Keys.SPEED_SWIPE_GESTURE] ?: defaultUi.speedSwipeGestureEnabled,
+                autoRotateEnabled = prefs[Keys.AUTO_ROTATE_ENABLED] ?: defaultUi.autoRotateEnabled,
+                extraVolumeEnabled = prefs[Keys.EXTRA_VOLUME_ENABLED] ?: defaultUi.extraVolumeEnabled,
+                extraVolumePercent = (prefs[Keys.EXTRA_VOLUME_PERCENT] ?: defaultUi.extraVolumePercent).coerceIn(100, 200),
                 resizeMode = prefs[Keys.RESIZE_MODE]?.let { runCatching { ResizeModeOption.valueOf(it) }.getOrNull() }
                     ?: defaultUi.resizeMode,
                 nowPlaying = readOverlay(
@@ -289,11 +316,20 @@ class SettingsDataStore(private val context: Context) {
                 )
             },
             savedFolderUris = prefs[Keys.SAVED_FOLDER_URIS] ?: emptySet(),
+            savedPhotoFolderUris = prefs[Keys.SAVED_PHOTO_FOLDER_URIS] ?: emptySet(),
+            savedPickedPhotoUris = prefs[Keys.SAVED_PICKED_PHOTO_URIS] ?: emptySet(),
             lastSeenWhatsNewVersionCode = prefs[Keys.LAST_SEEN_WHATS_NEW] ?: 0,
             profileCalendarFilter = prefs[Keys.PROFILE_CALENDAR_FILTER]
                 ?.let { runCatching { CalendarFilterType.valueOf(it) }.getOrNull() }
                 ?: CalendarFilterType.ALL,
-            gestureTutorialCompleted = prefs[Keys.GESTURE_TUTORIAL_COMPLETED] ?: false
+            gestureTutorialCompleted = prefs[Keys.GESTURE_TUTORIAL_COMPLETED] ?: false,
+            newTagPeriodDays = (prefs[Keys.NEW_TAG_PERIOD_DAYS] ?: 7).coerceIn(0, 365),
+            seenNewVideoKeys = prefs[Keys.SEEN_NEW_VIDEO_KEYS] ?: emptySet(),
+            seenNewFolderKeys = prefs[Keys.SEEN_NEW_FOLDER_KEYS] ?: emptySet(),
+            continueVideoPlaying = prefs[Keys.CONTINUE_VIDEO_PLAYING] ?: true,
+            continueAudioPlaying = prefs[Keys.CONTINUE_AUDIO_PLAYING] ?: true,
+            continueVideoDuringCall = prefs[Keys.CONTINUE_VIDEO_DURING_CALL] ?: false,
+            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false
         )
     }
 
@@ -376,6 +412,35 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun addSavedPhotoFolderUri(uriString: String) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_PHOTO_FOLDER_URIS] ?: emptySet()
+            prefs[Keys.SAVED_PHOTO_FOLDER_URIS] = current + uriString
+        }
+    }
+
+    suspend fun removeSavedPhotoFolderUri(uriString: String) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_PHOTO_FOLDER_URIS] ?: emptySet()
+            prefs[Keys.SAVED_PHOTO_FOLDER_URIS] = current - uriString
+        }
+    }
+
+    suspend fun addSavedPickedPhotoUris(uriStrings: Collection<String>) {
+        if (uriStrings.isEmpty()) return
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_PICKED_PHOTO_URIS] ?: emptySet()
+            prefs[Keys.SAVED_PICKED_PHOTO_URIS] = current + uriStrings
+        }
+    }
+
+    suspend fun removeSavedPickedPhotoUri(uriString: String) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_PICKED_PHOTO_URIS] ?: emptySet()
+            prefs[Keys.SAVED_PICKED_PHOTO_URIS] = current - uriString
+        }
+    }
+
     suspend fun setLastSeenWhatsNewVersionCode(versionCode: Int) {
         context.fazaDataStore.edit { it[Keys.LAST_SEEN_WHATS_NEW] = versionCode }
     }
@@ -388,12 +453,89 @@ class SettingsDataStore(private val context: Context) {
         context.fazaDataStore.edit { it[Keys.GESTURE_TUTORIAL_COMPLETED] = completed }
     }
 
+    suspend fun setNewTagPeriodDays(days: Int) {
+        context.fazaDataStore.edit { it[Keys.NEW_TAG_PERIOD_DAYS] = days.coerceIn(0, 365) }
+    }
+
+    suspend fun markNewVideoSeen(uriString: String, seenKey: String) {
+        if (uriString.isBlank() || seenKey.isBlank()) return
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SEEN_NEW_VIDEO_KEYS] ?: emptySet()
+            if (seenKey in current) return@edit
+            val prefix = "$uriString@"
+            val updated = current.filterNotTo(LinkedHashSet()) { it.startsWith(prefix) }
+            updated.add(seenKey)
+            prefs[Keys.SEEN_NEW_VIDEO_KEYS] = trimSeenKeys(updated, maxSize = 1500)
+        }
+    }
+
+    suspend fun markNewFolderSeen(folderId: String, seenKey: String) {
+        if (folderId.isBlank() || seenKey.isBlank()) return
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.SEEN_NEW_FOLDER_KEYS] ?: emptySet()
+            if (seenKey in current) return@edit
+            val prefix = "$folderId@"
+            val updated = current.filterNotTo(LinkedHashSet()) { it.startsWith(prefix) }
+            updated.add(seenKey)
+            prefs[Keys.SEEN_NEW_FOLDER_KEYS] = trimSeenKeys(updated, maxSize = 500)
+        }
+    }
+
+    private fun trimSeenKeys(keys: Set<String>, maxSize: Int): Set<String> {
+        if (keys.size <= maxSize) return keys
+        return keys.sortedByDescending { entry ->
+            entry.substringAfterLast('@', "0").toLongOrNull() ?: 0L
+        }.take(maxSize).toSet()
+    }
+
+    suspend fun setContinueVideoPlaying(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.CONTINUE_VIDEO_PLAYING] = enabled }
+    }
+
+    suspend fun setContinueAudioPlaying(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.CONTINUE_AUDIO_PLAYING] = enabled }
+    }
+
+    suspend fun setContinueVideoDuringCall(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.CONTINUE_VIDEO_DURING_CALL] = enabled }
+    }
+
+    suspend fun setContinueAudioDuringCall(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.CONTINUE_AUDIO_DURING_CALL] = enabled }
+    }
+
+    suspend fun saveLastMusicPlayback(uriString: String, positionMs: Long) {
+        if (uriString.isBlank()) return
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.MUSIC_LAST_TRACK_URI] = uriString
+            prefs[Keys.MUSIC_LAST_POSITION_MS] = positionMs.coerceAtLeast(0L)
+        }
+    }
+
+    suspend fun clearLastMusicPlayback() {
+        context.fazaDataStore.edit { prefs ->
+            prefs.remove(Keys.MUSIC_LAST_TRACK_URI)
+            prefs.remove(Keys.MUSIC_LAST_POSITION_MS)
+        }
+    }
+
+    suspend fun getLastMusicPlayback(): LastMusicPlayback? {
+        val prefs = context.fazaDataStore.data.first()
+        val uri = prefs[Keys.MUSIC_LAST_TRACK_URI]?.takeIf { it.isNotBlank() } ?: return null
+        val pos = (prefs[Keys.MUSIC_LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L)
+        return LastMusicPlayback(uriString = uri, positionMs = pos)
+    }
+
     suspend fun updatePlayerUi(ui: PlayerUiSettings) {
         context.fazaDataStore.edit { prefs ->
             prefs[Keys.SHOW_CONTROLS] = ui.showOnScreenControls
             prefs[Keys.AUTO_HIDE_SEC] = ui.autoHideControlsSeconds
             prefs[Keys.GESTURES_ENABLED] = ui.gestureControlsEnabled
             prefs[Keys.DOUBLE_TAP_SEEK] = ui.doubleTapSeekEnabled
+            prefs[Keys.SPEED_SWIPE_GESTURE] = ui.speedSwipeGestureEnabled
+            prefs[Keys.AUTO_ROTATE_ENABLED] = ui.autoRotateEnabled
+            prefs[Keys.EXTRA_VOLUME_ENABLED] = ui.extraVolumeEnabled
+            prefs[Keys.EXTRA_VOLUME_PERCENT] = ui.extraVolumePercent.coerceIn(100, 200)
             prefs[Keys.RESIZE_MODE] = ui.resizeMode.name
 
             prefs[Keys.NP_ENABLED] = ui.nowPlaying.enabled
@@ -521,6 +663,8 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.MUSIC_PAUSE_ON_NOISY] = music.pauseOnHeadsetDisconnect
             prefs[Keys.MUSIC_MIN_DURATION_SEC] = music.minTrackDurationSeconds.coerceIn(0, 120)
             prefs[Keys.MUSIC_DEFAULT_SORT] = music.defaultSortOption.name
+            prefs[Keys.CONTINUE_AUDIO_PLAYING] = music.continueAudioPlaying
+            prefs[Keys.CONTINUE_AUDIO_DURING_CALL] = music.continueAudioDuringCall
         }
     }
 

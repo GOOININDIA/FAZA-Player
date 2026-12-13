@@ -29,44 +29,49 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 11, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.3 (BETA) → v1.4 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 13, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.4 (BETA) → v1.5 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "Minimalist Video Playing UI",
-                description = "Redesigned the full-screen Video Playing UI with a sleek minimalist overlay, cleaner playback controls, and distraction-free HUD styling.",
-                category = "Player UI"
+                title = "FAZA TRANSFER — Fast Offline File Sharing",
+                description = "Transfer videos, photos, installed apps (APKs), music, and any files offline over local Wi-Fi or hotspot using high-speed local servers — right from the Slide Bar.",
+                category = "Transfer"
             ),
             ReleaseHighlight(
-                title = "Unified App-Wide Design Language",
-                description = "Refreshed the entire FAZA Player interface to match the crisp minimalist aesthetic of the new Playing UI across Home, Me, Tools, and sub-screens.",
-                category = "Design"
+                title = "Photos Gallery & Auto-Scan Folders",
+                description = "Added a dedicated Photos section in the Slide Bar that automatically scans all device photo folders with album browsing, pinch-to-zoom, and custom folder support.",
+                category = "Photos"
             ),
             ReleaseHighlight(
-                title = "Redesigned Setting Tab",
-                description = "Rebuilt Settings with clean rounded accordion cards for Theme and HW Settings, segmented pill controls, and streamlined navigation cards.",
-                category = "Settings"
+                title = "Private Vault Privacy & Policy",
+                description = "Added a dedicated Privacy & Policy sheet inside Private Vault (accessible from lock/PIN setup, empty vault, and settings) detailing AES-256-GCM encryption and offline safeguards.",
+                category = "Private Vault"
             ),
             ReleaseHighlight(
-                title = "Redesigned About & Update Screen",
-                description = "Introduced an elevated app identity card, side-by-side pill update actions, grouped Guide & Support, Contact Us, and Legal cards, plus instant UPI copy feedback.",
-                category = "About & Update"
-            ),
-            ReleaseHighlight(
-                title = "Strict Single-Gesture Lock in Playing UI",
-                description = "Unified touch handling across the video player and timeline scrubber so only one gesture (brightness, volume, seek, pinch-to-zoom, 2x hold, or tap) runs per touch with zero accidental conflicts.",
+                title = "Playback Speed Gesture (Tap & Swipe)",
+                description = "Tap then swipe (or hold & swipe) directly on the video player to smoothly adjust playback speed between 0.5x and 5.0x with live HUD feedback.",
                 category = "Gestures"
             ),
             ReleaseHighlight(
-                title = "Latest-Only GitHub App Updates",
-                description = "Simplified in-app GitHub updates to display only the single latest official release cleanly with direct APK download support.",
-                category = "Updates"
+                title = "Show Less / More Top Bar & 5s Quick Restart",
+                description = "Toggle compact or expanded top controls in Video Playing UI, and tap the 5-second auto-hiding Restart pill in Video & Audio players to jump straight to 00:00:00.",
+                category = "Player UI"
             ),
             ReleaseHighlight(
-                title = "UI Lag Fixes, Bug Fixes & Updated Guide",
-                description = "Resolved UI frame drops and playback bugs for noticeably smoother scrolling and scrubbing, and refreshed the built-in Application Guide.",
-                category = "Performance"
+                title = "Optional Extra Volume & \"NEW\" Period Tags",
+                description = "Enable or disable Extra Volume (up to 200% boost) optionally in Playing UI Studio, and automatically tag recently modified folders and videos as NEW until opened.",
+                category = "Audio & Library"
+            ),
+            ReleaseHighlight(
+                title = "Cleaner Offline Music Player",
+                description = "Removed Online Music from Music Player for a faster, distraction-free 100% offline local music experience.",
+                category = "Music"
+            ),
+            ReleaseHighlight(
+                title = "Bug Fixes & Stability Improvements",
+                description = "Fixed playback gesture edge cases, media & photo folder refresh issues, player overlay layout bugs, and improved overall stability alongside an updated Application Guide.",
+                category = "Bug Fixes"
             )
         )
 

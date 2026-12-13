@@ -8,11 +8,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -36,32 +42,48 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.StayCurrentLandscape
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,9 +97,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +135,14 @@ import com.example.util.BreakTimerNotificationManager
 import java.io.File
 import kotlin.math.roundToInt
 
+private data class PlayingUiSectionSpec(
+    val index: Int,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val isActiveFeature: Boolean?
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerUiSettingsScreen(
@@ -121,9 +153,17 @@ fun PlayerUiSettingsScreen(
     onUpdateBreakSettings: (BreakSettings) -> Unit,
     onSelectChannelIconPng: (Uri) -> Unit = {},
     onResetChannelIcon: () -> Unit = {},
+    continueVideoPlaying: Boolean = true,
+    onSetContinueVideoPlaying: (Boolean) -> Unit = {},
+    continueVideoDuringCall: Boolean = false,
+    continueAudioDuringCall: Boolean = false,
+    onSetContinueVideoDuringCall: (Boolean) -> Unit = {},
+    onSetContinueAudioDuringCall: (Boolean) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+
+    val context = LocalContext.current
 
     // Zero-permission SAF picker restricted strictly to .png images
     val pngPickerLauncher = rememberLauncherForActivityResult(
@@ -133,9 +173,6 @@ fun PlayerUiSettingsScreen(
             onSelectChannelIconPng(uri)
         }
     }
-
-    val tabs = listOf("Now Playing", "Channel", "Running Time", "Next Video", "Controls", "Auto Break")
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, tabs.lastIndex)) }
 
     // Instant local mirror of PlayerUiSettings for 60fps zero-lag slider & live preview updates
     // while persisting every change immediately to SettingsDataStore without thumb rubber-banding.
@@ -157,495 +194,1110 @@ fun PlayerUiSettingsScreen(
         onUpdatePlayerUi(updated)
     }
 
+    val sectionSpecs = listOf(
+        PlayingUiSectionSpec(
+            index = 0,
+            title = "Now Playing",
+            subtitle = if (livePlayerUi.nowPlaying.enabled) {
+                "${livePlayerUi.nowPlaying.anchor.label} • ${livePlayerUi.nowPlaying.fontSizeSp.roundToInt()}sp"
+            } else {
+                "Hidden in Landscape Playing UI"
+            },
+            icon = Icons.Rounded.SmartDisplay,
+            isActiveFeature = livePlayerUi.nowPlaying.enabled
+        ),
+        PlayingUiSectionSpec(
+            index = 1,
+            title = "Channel",
+            subtitle = if (livePlayerUi.appIcon.enabled) {
+                val namePart = if (livePlayerUi.channelShowName) livePlayerUi.resolvedChannelName else "Icon only"
+                "$namePart • ${livePlayerUi.appIcon.anchor.label}"
+            } else {
+                "Hidden in Landscape Playing UI"
+            },
+            icon = Icons.Rounded.Tv,
+            isActiveFeature = livePlayerUi.appIcon.enabled
+        ),
+        PlayingUiSectionSpec(
+            index = 2,
+            title = "Running Time",
+            subtitle = if (livePlayerUi.runningTime.enabled) {
+                "${livePlayerUi.runningTimeTheme.label} • ${livePlayerUi.runningTime.anchor.label}"
+            } else {
+                "Hidden in Landscape Playing UI"
+            },
+            icon = Icons.Rounded.Schedule,
+            isActiveFeature = livePlayerUi.runningTime.enabled
+        ),
+        PlayingUiSectionSpec(
+            index = 3,
+            title = "Next Video",
+            subtitle = if (livePlayerUi.nextVideo.enabled) {
+                "Last 10 min • ${livePlayerUi.nextVideo.anchor.label}"
+            } else {
+                "Hidden in Landscape Playing UI"
+            },
+            icon = Icons.Rounded.SkipNext,
+            isActiveFeature = livePlayerUi.nextVideo.enabled
+        ),
+        PlayingUiSectionSpec(
+            index = 4,
+            title = "Controls",
+            subtitle = buildString {
+                append(if (livePlayerUi.gestureControlsEnabled) "Gestures On" else "Gestures Off")
+                append(" • ")
+                append(if (livePlayerUi.autoRotateEnabled) "Auto-Rotate" else "Manual Rotate")
+                append(" • ")
+                append(livePlayerUi.resizeMode.label)
+            },
+            icon = Icons.Rounded.Tune,
+            isActiveFeature = null
+        ),
+        PlayingUiSectionSpec(
+            index = 5,
+            title = "Auto Break",
+            subtitle = breakSettings.summaryLabel(),
+            icon = Icons.Rounded.Timer,
+            isActiveFeature = breakSettings.enabled
+        ),
+        PlayingUiSectionSpec(
+            index = 6,
+            title = stringResource(R.string.continue_during_call_section_title),
+            subtitle = when {
+                continueVideoDuringCall && continueAudioDuringCall -> "Video & Audio stay playing • Optional"
+                continueVideoDuringCall -> "Video stays playing • Optional"
+                continueAudioDuringCall -> "Audio stays playing • Optional"
+                else -> "Pause on call (default) • Optional"
+            },
+            icon = Icons.Rounded.PhoneInTalk,
+            isActiveFeature = continueVideoDuringCall || continueAudioDuringCall
+        ),
+        PlayingUiSectionSpec(
+            index = 7,
+            title = stringResource(R.string.player_ui_extra_volume_section_title),
+            subtitle = if (livePlayerUi.extraVolumeEnabled) {
+                "Boost ${livePlayerUi.extraVolumePercent}% • Optional"
+            } else {
+                "Off (100% max) • Optional"
+            },
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            isActiveFeature = livePlayerUi.extraVolumeEnabled
+        )
+    )
+    var expandedSection by rememberSaveable {
+        mutableStateOf(if (initialTabIndex > 0) initialTabIndex.coerceIn(0, sectionSpecs.lastIndex) else null)
+    }
+    val sectionsListState = rememberLazyListState()
     var showGestureTutorial by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("player_ui_back_button")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Player UI & Break Studio",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "Live preview of permanent overlays & break timer",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(
-                onClick = {
-                    onResetChannelIcon()
-                    applyPlayerUiChange(PlayerUiSettings())
-                    onUpdateBreakSettings(BreakSettings())
-                }
-            ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Reset", maxLines = 1, softWrap = false)
-            }
+    LaunchedEffect(expandedSection) {
+        val target = expandedSection
+        if (target != null) {
+            sectionsListState.animateScrollToItem(target)
         }
+    }
 
-        // Live Mini-Player Preview Canvas
-        PlayerOverlayLivePreview(
-            playerUi = livePlayerUi,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            edgePadding = 16.dp,
-            containerColor = MaterialTheme.colorScheme.background
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
+            // Top Studio Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("player_ui_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Playing UI Studio",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Landscape overlays, controls & break timer",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    onClick = {
+                        onResetChannelIcon()
+                        applyPlayerUiChange(PlayerUiSettings())
+                        onUpdateBreakSettings(BreakSettings())
+                        onSetContinueVideoDuringCall(false)
+                        onSetContinueAudioDuringCall(false)
+                        Toast.makeText(context, "Playing UI reset to defaults", Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("player_ui_reset_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = "Reset Playing UI",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "Reset",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             softWrap = false
                         )
                     }
-                )
+                }
             }
-        }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            when (selectedTab) {
-                0 -> item(key = "now_playing_editor") {
-                    OverlayConfigEditor(
-                        elementTitle = "Permanent Now Playing Info",
-                        elementSubtitle = "Displays \"NOW PLAYING\" and the active video filename automatically.",
-                        config = livePlayerUi.nowPlaying,
-                        sizeRange = 9f..24f,
-                        sizeLabel = "Font Size",
-                        alwaysShowPositionSliders = true,
-                        testTagPrefix = "now_playing",
-                        onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(nowPlaying = it)) }
-                    )
-                }
+            // Live 16:9 Cinema Monitor Preview
+            PlayerOverlayLivePreview(
+                playerUi = livePlayerUi,
+                breakSettings = breakSettings,
+                selectedTab = expandedSection ?: -1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
 
-                1 -> {
-                    item(key = "channel_branding_editor") {
-                        val customIconFile = remember(livePlayerUi.channelCustomIconPath) {
-                            livePlayerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 16.dp)
-                                    .alpha(if (livePlayerUi.appIcon.enabled) 1f else 0.45f)
-                            ) {
-                                SettingsToggleRow(
-                                    title = "Show Channel Name (Optional)",
-                                    subtitle = "Display channel name beside the icon. Turn off for icon only.",
-                                    checked = livePlayerUi.channelShowName,
-                                    onCheckedChange = { enabled ->
-                                        if (livePlayerUi.appIcon.enabled) {
-                                            applyPlayerUiChange(livePlayerUi.copy(channelShowName = enabled))
-                                        }
-                                    },
-                                    testTag = "channel_show_name_toggle"
-                                )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                modifier = Modifier.padding(top = 8.dp)
+            )
 
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                ) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "Channel Icon (.png)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = if (customIconFile != null) {
-                                            "Using custom .png channel icon."
-                                        } else {
-                                            "Using default FAZA Player icon. Upload any transparent .png logo."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = Color(0xFF10131A),
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                if (customIconFile != null) {
-                                                    AsyncImage(
-                                                        model = customIconFile,
-                                                        contentDescription = "Selected Channel Icon",
-                                                        modifier = Modifier.size(30.dp),
-                                                        contentScale = ContentScale.Fit
-                                                    )
-                                                } else {
-                                                    Image(
-                                                        painter = painterResource(id = R.drawable.faza_logo),
-                                                        contentDescription = "Default Channel Icon",
-                                                        modifier = Modifier.size(30.dp),
-                                                        contentScale = ContentScale.Fit
-                                                    )
-                                                }
-                                                if (livePlayerUi.channelShowName) {
-                                                    Text(
-                                                        text = livePlayerUi.resolvedChannelName,
-                                                        style = buildChannelNameTextStyle(
-                                                            playerUi = livePlayerUi,
-                                                            baseFontSizeSp = 13.5f
-                                                        ),
-                                                        modifier = Modifier.widthIn(max = 128.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Button(
-                                            onClick = { pngPickerLauncher.launch(arrayOf("image/png")) },
-                                            enabled = livePlayerUi.appIcon.enabled,
-                                            shape = RoundedCornerShape(14.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp),
-                                            modifier = Modifier.testTag("channel_pick_png_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Image,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Pick .PNG", maxLines = 1, softWrap = false)
-                                        }
-                                    }
-
-                                    if (customIconFile != null) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        OutlinedButton(
-                                            onClick = onResetChannelIcon,
-                                            enabled = livePlayerUi.appIcon.enabled,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.testTag("channel_reset_png_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.RestartAlt,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Use Default App Icon")
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    OutlinedTextField(
-                                        value = livePlayerUi.channelCustomName,
-                                        onValueChange = { updated ->
-                                            applyPlayerUiChange(livePlayerUi.copy(channelCustomName = updated.take(36)))
-                                        },
-                                        enabled = livePlayerUi.appIcon.enabled && livePlayerUi.channelShowName,
-                                        label = { Text("Channel Name (Optional)") },
-                                        placeholder = { Text("FAZA Player") },
-                                        supportingText = {
-                                            Text("Leave blank to show default \"FAZA Player\"")
-                                        },
-                                        singleLine = true,
-                                        trailingIcon = if (livePlayerUi.channelCustomName.isNotEmpty()) {
-                                            {
-                                                IconButton(
-                                                    onClick = {
-                                                        applyPlayerUiChange(livePlayerUi.copy(channelCustomName = ""))
-                                                    },
-                                                    modifier = Modifier.testTag("channel_clear_name_button")
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Close,
-                                                        contentDescription = "Reset Channel Name"
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("channel_name_input")
-                                    )
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    ChannelNameStyleEditor(
-                                        playerUi = livePlayerUi,
-                                        enabled = livePlayerUi.appIcon.enabled && livePlayerUi.channelShowName,
-                                        onUpdate = { applyPlayerUiChange(it) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "channel_overlay_editor") {
-                        OverlayConfigEditor(
-                            elementTitle = "Permanent Channel Overlay",
-                            elementSubtitle = "Shows your custom or default channel icon and optional name on the playback canvas.",
-                            config = livePlayerUi.appIcon,
-                            sizeRange = 20f..64f,
-                            sizeLabel = "Icon Size",
-                            alwaysShowPositionSliders = true,
-                            testTagPrefix = "channel",
-                            onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(appIcon = it)) }
-                        )
-                    }
-                }
-
-                2 -> {
-                    item(key = "running_time_theme_editor") {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
-                                    .alpha(if (livePlayerUi.runningTime.enabled) 1f else 0.45f)
-                            ) {
-                                Text(
-                                    text = "Running Time Theme (Optional)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Choose how the transparent live playback timer is formatted.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    RunningTimeTheme.entries.forEach { theme ->
-                                        FilterChip(
-                                            selected = livePlayerUi.runningTimeTheme == theme,
-                                            enabled = livePlayerUi.runningTime.enabled,
-                                            onClick = {
-                                                applyPlayerUiChange(livePlayerUi.copy(runningTimeTheme = theme))
-                                            },
-                                            label = {
-                                                Column(modifier = Modifier.padding(vertical = 2.dp)) {
-                                                    Text(
-                                                        text = theme.example,
-                                                        fontFamily = JetBrainsMonoFamily,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                    Text(
-                                                        text = theme.label,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            },
-                                            modifier = Modifier.testTag("running_time_theme_${theme.name.lowercase()}")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item(key = "running_time_editor") {
-                        OverlayConfigEditor(
-                            elementTitle = "Permanent Running Time",
-                            elementSubtitle = "Transparent live playback clock updated automatically during playback.",
-                            config = livePlayerUi.runningTime,
-                            sizeRange = 9f..24f,
-                            sizeLabel = "Clock Size",
-                            alwaysShowPositionSliders = true,
-                            testTagPrefix = "running_time",
-                            onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(runningTime = it)) }
-                        )
-                    }
-                }
-
-                3 -> item(key = "next_video_editor") {
-                    OverlayConfigEditor(
-                        elementTitle = "Next Video Information",
-                        elementSubtitle = "Shows the upcoming playlist video only in the last 10:00 minutes; hidden on the last video.",
-                        config = livePlayerUi.nextVideo,
-                        sizeRange = 9f..22f,
-                        sizeLabel = "Text Size",
-                        alwaysShowPositionSliders = false,
-                        testTagPrefix = "next_video",
-                        onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(nextVideo = it)) }
-                    )
-                }
-
-                4 -> item(key = "controls_editor") {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            // Vertical List-by-List Settings
+            LazyColumn(
+                state = sectionsListState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1. Now Playing
+                item(key = "section_now_playing") {
+                    val spec = sectionSpecs[0]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 0,
+                        onToggle = { expandedSection = if (expandedSection == 0) null else 0 }
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            SettingsToggleRow(
-                                title = "Show On-Screen Controls",
-                                subtitle = "Display transport controls when tapping the screen",
-                                checked = livePlayerUi.showOnScreenControls,
-                                onCheckedChange = {
-                                    applyPlayerUiChange(livePlayerUi.copy(showOnScreenControls = it))
-                                }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LandscapeOnlyNoticeBanner(isBreakTab = false)
+                            OverlayConfigEditor(
+                                elementTitle = "Permanent Now Playing Info",
+                                elementSubtitle = "Displays \"NOW PLAYING\" and the active video filename automatically.",
+                                icon = Icons.Rounded.SmartDisplay,
+                                config = livePlayerUi.nowPlaying,
+                                sizeRange = 9f..24f,
+                                sizeLabel = "Font Size",
+                                sizeUnit = "sp",
+                                alwaysShowPositionSliders = true,
+                                testTagPrefix = "now_playing",
+                                onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(nowPlaying = it)) }
                             )
-                            SettingsToggleRow(
-                                title = "Playing UI Gestures",
-                                subtitle = "Swipe horizontally to seek, left/right vertically for brightness & volume, hold for 2x speed, pinch to zoom",
-                                checked = livePlayerUi.gestureControlsEnabled,
-                                onCheckedChange = {
-                                    applyPlayerUiChange(livePlayerUi.copy(gestureControlsEnabled = it))
-                                }
-                            )
-                            SettingsToggleRow(
-                                title = "Double-Tap Seek (±10s) & Play/Pause",
-                                subtitle = "Double-tap left/right to seek (±10s stacked) or center to play/pause",
-                                checked = livePlayerUi.doubleTapSeekEnabled,
-                                onCheckedChange = {
-                                    applyPlayerUiChange(livePlayerUi.copy(doubleTapSeekEnabled = it))
-                                }
-                            )
+                        }
+                    }
+                }
 
+                // 2. Channel
+                item(key = "section_channel") {
+                    val spec = sectionSpecs[1]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 1,
+                        onToggle = { expandedSection = if (expandedSection == 1) null else 1 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LandscapeOnlyNoticeBanner(isBreakTab = false)
+                            val customIconFile = remember(livePlayerUi.channelCustomIconPath) {
+                                livePlayerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
+                            }
                             Surface(
-                                onClick = { showGestureTutorial = true },
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(
                                     1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 16.dp)
+                                            .alpha(if (livePlayerUi.appIcon.enabled) 1f else 0.45f)
+                                    ) {
+                                        SettingsToggleRow(
+                                            title = "Show Channel Name (Optional)",
+                                            subtitle = "Display channel name beside the icon. Turn off for icon only.",
+                                            icon = Icons.Rounded.Tv,
+                                            checked = livePlayerUi.channelShowName,
+                                            onCheckedChange = { enabled ->
+                                                if (livePlayerUi.appIcon.enabled) {
+                                                    applyPlayerUiChange(livePlayerUi.copy(channelShowName = enabled))
+                                                }
+                                            },
+                                            testTag = "channel_show_name_toggle"
+                                        )
+
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                        )
+
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                        ) {
+                                            StudioSectionLabel("CHANNEL ICON (.PNG)")
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = if (customIconFile != null) {
+                                                    "Using custom transparent .png channel icon."
+                                                } else {
+                                                    "Using default FAZA Player icon. Upload any transparent .png logo."
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = Color(0xFF0E1118),
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                                    ),
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        if (customIconFile != null) {
+                                                            AsyncImage(
+                                                                model = customIconFile,
+                                                                contentDescription = "Selected Channel Icon",
+                                                                modifier = Modifier.size(30.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Image(
+                                                                painter = painterResource(id = R.drawable.faza_logo),
+                                                                contentDescription = "Default Channel Icon",
+                                                                modifier = Modifier.size(30.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        }
+                                                        if (livePlayerUi.channelShowName) {
+                                                            Text(
+                                                                text = livePlayerUi.resolvedChannelName,
+                                                                style = buildChannelNameTextStyle(
+                                                                    playerUi = livePlayerUi,
+                                                                    baseFontSizeSp = 13.5f
+                                                                ),
+                                                                modifier = Modifier.widthIn(max = 128.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                Button(
+                                                    onClick = { pngPickerLauncher.launch(arrayOf("image/png")) },
+                                                    enabled = livePlayerUi.appIcon.enabled,
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("channel_pick_png_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Image,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Pick .PNG", maxLines = 1, softWrap = false)
+                                                }
+                                            }
+
+                                            if (customIconFile != null) {
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                                OutlinedButton(
+                                                    onClick = onResetChannelIcon,
+                                                    enabled = livePlayerUi.appIcon.enabled,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.testTag("channel_reset_png_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.RestartAlt,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Use Default App Icon")
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            OutlinedTextField(
+                                                value = livePlayerUi.channelCustomName,
+                                                onValueChange = { updated ->
+                                                    applyPlayerUiChange(livePlayerUi.copy(channelCustomName = updated.take(36)))
+                                                },
+                                                enabled = livePlayerUi.appIcon.enabled && livePlayerUi.channelShowName,
+                                                label = { Text("Channel Name (Optional)") },
+                                                placeholder = { Text("FAZA Player") },
+                                                supportingText = {
+                                                    Text("Leave blank to show default \"FAZA Player\"")
+                                                },
+                                                singleLine = true,
+                                                trailingIcon = if (livePlayerUi.channelCustomName.isNotEmpty()) {
+                                                    {
+                                                        IconButton(
+                                                            onClick = {
+                                                                applyPlayerUiChange(livePlayerUi.copy(channelCustomName = ""))
+                                                            },
+                                                            modifier = Modifier.testTag("channel_clear_name_button")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Close,
+                                                                contentDescription = "Reset Channel Name"
+                                                            )
+                                                        }
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("channel_name_input")
+                                            )
+
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            ChannelNameStyleEditor(
+                                                playerUi = livePlayerUi,
+                                                enabled = livePlayerUi.appIcon.enabled && livePlayerUi.channelShowName,
+                                                onUpdate = { applyPlayerUiChange(it) }
+                                            )
+                                        }
+                                    }
+                            }
+
+                            OverlayConfigEditor(
+                                elementTitle = "Permanent Channel Overlay",
+                                elementSubtitle = "Shows your custom or default channel icon and optional name on the playback canvas.",
+                                icon = Icons.Rounded.Tv,
+                                config = livePlayerUi.appIcon,
+                                sizeRange = 20f..64f,
+                                sizeLabel = "Icon Size",
+                                sizeUnit = "dp",
+                                alwaysShowPositionSliders = true,
+                                testTagPrefix = "channel",
+                                onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(appIcon = it)) }
+                            )
+                        }
+                    }
+                }
+
+                // 3. Running Time
+                item(key = "section_running_time") {
+                    val spec = sectionSpecs[2]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 2,
+                        onToggle = { expandedSection = if (expandedSection == 2) null else 2 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LandscapeOnlyNoticeBanner(isBreakTab = false)
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp)
+                                            .alpha(if (livePlayerUi.runningTime.enabled) 1f else 0.45f)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            StudioIconBadge(icon = Icons.Rounded.Schedule)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Clock Display Format",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Choose how the transparent playback timer appears",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            RunningTimeTheme.entries.forEach { theme ->
+                                                val isSelected = livePlayerUi.runningTimeTheme == theme
+                                                Surface(
+                                                    onClick = {
+                                                        if (livePlayerUi.runningTime.enabled) {
+                                                            applyPlayerUiChange(livePlayerUi.copy(runningTimeTheme = theme))
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                                                    },
+                                                    border = BorderStroke(
+                                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                                        color = if (isSelected) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                        }
+                                                    ),
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("running_time_theme_${theme.name.lowercase()}")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Column {
+                                                            Text(
+                                                                text = theme.example,
+                                                                fontFamily = JetBrainsMonoFamily,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = if (isSelected) {
+                                                                    MaterialTheme.colorScheme.primary
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurface
+                                                                },
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
+                                                            Text(
+                                                                text = theme.label,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
+                                                        }
+                                                        if (isSelected) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                            }
+                            OverlayConfigEditor(
+                                elementTitle = "Permanent Running Time",
+                                elementSubtitle = "Transparent live playback clock updated automatically during playback.",
+                                icon = Icons.Rounded.Schedule,
+                                config = livePlayerUi.runningTime,
+                                sizeRange = 9f..24f,
+                                sizeLabel = "Clock Size",
+                                sizeUnit = "sp",
+                                alwaysShowPositionSliders = true,
+                                testTagPrefix = "running_time",
+                                onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(runningTime = it)) }
+                            )
+                        }
+                    }
+                }
+
+                // 4. Next Video
+                item(key = "section_next_video") {
+                    val spec = sectionSpecs[3]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 3,
+                        onToggle = { expandedSection = if (expandedSection == 3) null else 3 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LandscapeOnlyNoticeBanner(isBreakTab = false)
+                            OverlayConfigEditor(
+                                elementTitle = "Next Video Information",
+                                elementSubtitle = "Shows the upcoming playlist video only in the last 10:00 minutes; hidden on the last video.",
+                                icon = Icons.Rounded.SkipNext,
+                                config = livePlayerUi.nextVideo,
+                                sizeRange = 9f..22f,
+                                sizeLabel = "Text Size",
+                                sizeUnit = "sp",
+                                alwaysShowPositionSliders = false,
+                                testTagPrefix = "next_video",
+                                onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(nextVideo = it)) }
+                            )
+                        }
+                    }
+                }
+
+                // 5. Controls
+                item(key = "section_controls") {
+                    val spec = sectionSpecs[4]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 4,
+                        onToggle = { expandedSection = if (expandedSection == 4) null else 4 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                    Column(modifier = Modifier.padding(top = 14.dp, bottom = 10.dp)) {
+                                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                            StudioSectionLabel("INTERACTION & ORIENTATION")
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        SettingsToggleRow(
+                                            title = "Show On-Screen Controls",
+                                            subtitle = "Display transport controls when tapping the screen",
+                                            icon = Icons.Rounded.Visibility,
+                                            checked = livePlayerUi.showOnScreenControls,
+                                            onCheckedChange = {
+                                                applyPlayerUiChange(livePlayerUi.copy(showOnScreenControls = it))
+                                            }
+                                        )
+                                        SettingsToggleRow(
+                                            title = "Playing UI Gestures",
+                                            subtitle = "Swipe to seek, brightness & volume, tap & swipe for speed, hold for 2x, pinch to zoom",
+                                            icon = Icons.Rounded.Swipe,
+                                            checked = livePlayerUi.gestureControlsEnabled,
+                                            onCheckedChange = {
+                                                applyPlayerUiChange(livePlayerUi.copy(gestureControlsEnabled = it))
+                                            }
+                                        )
+                                        SettingsToggleRow(
+                                            title = "Double-Tap Seek (±10s) & Play/Pause",
+                                            subtitle = "Double-tap left/right to seek (±10s stacked) or center to play/pause",
+                                            icon = Icons.Rounded.FastForward,
+                                            checked = livePlayerUi.doubleTapSeekEnabled,
+                                            onCheckedChange = {
+                                                applyPlayerUiChange(livePlayerUi.copy(doubleTapSeekEnabled = it))
+                                            }
+                                        )
+                                        SettingsToggleRow(
+                                            title = stringResource(R.string.player_speed_gesture_title),
+                                            subtitle = stringResource(R.string.player_speed_gesture_subtitle),
+                                            icon = Icons.Rounded.Speed,
+                                            checked = livePlayerUi.speedSwipeGestureEnabled,
+                                            onCheckedChange = {
+                                                applyPlayerUiChange(livePlayerUi.copy(speedSwipeGestureEnabled = it))
+                                            },
+                                            testTag = "player_ui_speed_gesture_toggle"
+                                        )
+                                        SettingsToggleRow(
+                                            title = stringResource(R.string.player_auto_rotate_title),
+                                            subtitle = stringResource(R.string.player_auto_rotate_subtitle),
+                                            icon = Icons.Rounded.ScreenRotation,
+                                            checked = livePlayerUi.autoRotateEnabled,
+                                            onCheckedChange = {
+                                                applyPlayerUiChange(livePlayerUi.copy(autoRotateEnabled = it))
+                                            },
+                                            testTag = "player_ui_auto_rotate_toggle"
+                                        )
+                                        SettingsToggleRow(
+                                            title = stringResource(R.string.continue_video_playing_title),
+                                            subtitle = stringResource(R.string.continue_video_playing_subtitle),
+                                            icon = Icons.Rounded.PlayCircleOutline,
+                                            checked = continueVideoPlaying,
+                                            onCheckedChange = onSetContinueVideoPlaying,
+                                            testTag = "player_ui_continue_video_toggle"
+                                        )
+
+                                        Surface(
+                                            onClick = { showGestureTutorial = true },
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                                .testTag("settings_open_gesture_tutorial_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                StudioIconBadge(icon = Icons.Rounded.TouchApp)
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = stringResource(R.string.gesture_tutorial_settings_title),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        text = stringResource(R.string.gesture_tutorial_settings_subtitle),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = MaterialTheme.colorScheme.primary
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.gesture_tutorial_settings_cta),
+                                                        color = MaterialTheme.colorScheme.onPrimary,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp)
+                                    ) {
+                                        StudioSectionLabel("TIMING & SCREEN FIT")
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        SliderMetricHeader(
+                                            label = "Auto-Hide Controls Delay",
+                                            valueBadge = "${livePlayerUi.autoHideControlsSeconds}s"
+                                        )
+                                        Slider(
+                                            value = livePlayerUi.autoHideControlsSeconds.toFloat(),
+                                            onValueChange = {
+                                                applyPlayerUiChange(
+                                                    livePlayerUi.copy(autoHideControlsSeconds = it.roundToInt())
+                                                )
+                                            },
+                                            valueRange = 2f..10f,
+                                            steps = 7
+                                        )
+
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                            modifier = Modifier.padding(vertical = 10.dp)
+                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AspectRatio,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = "Default Playback Screen Layout",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            ResizeModeOption.entries.forEach { option ->
+                                                val selected = livePlayerUi.resizeMode == option
+                                                FilterChip(
+                                                    selected = selected,
+                                                    onClick = { applyPlayerUiChange(livePlayerUi.copy(resizeMode = option)) },
+                                                    leadingIcon = if (selected) {
+                                                        {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    label = { Text(option.label, maxLines = 1, softWrap = false) }
+                                                )
+                                            }
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                }
+
+                // 6. Auto Break
+                item(key = "section_auto_break") {
+                    val spec = sectionSpecs[5]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 5,
+                        onToggle = { expandedSection = if (expandedSection == 5) null else 5 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LandscapeOnlyNoticeBanner(isBreakTab = true)
+                            BreakSettingsEditor(
+                                breakSettings = breakSettings,
+                                onUpdate = onUpdateBreakSettings
+                            )
+                        }
+                    }
+                }
+
+                // 7. Continue Video & Audio Playing During Call (Optional)
+                item(key = "section_continue_during_call") {
+                    val spec = sectionSpecs[6]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 6,
+                        onToggle = { expandedSection = if (expandedSection == 6) null else 6 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                 ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .testTag("settings_open_gesture_tutorial_button")
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.TouchApp,
+                                        imageVector = Icons.Rounded.PhoneInTalk,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.gesture_tutorial_settings_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.gesture_tutorial_settings_subtitle),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.primary
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.gesture_tutorial_settings_cta),
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.continue_during_call_optional_note),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
 
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                Text(
-                                    text = "Auto-Hide Controls Delay: ${livePlayerUi.autoHideControlsSeconds}s",
-                                    style = MaterialTheme.typography.titleSmall
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                 )
-                                Slider(
-                                    value = livePlayerUi.autoHideControlsSeconds.toFloat(),
-                                    onValueChange = {
-                                        applyPlayerUiChange(livePlayerUi.copy(autoHideControlsSeconds = it.roundToInt()))
-                                    },
-                                    valueRange = 2f..10f,
-                                    steps = 7
-                                )
+                            ) {
+                                Column(modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        StudioSectionLabel("DURING CALL (OPTIONAL)")
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SettingsToggleRow(
+                                        title = stringResource(R.string.continue_video_during_call_title),
+                                        subtitle = stringResource(R.string.continue_video_during_call_subtitle),
+                                        icon = Icons.Rounded.SmartDisplay,
+                                        checked = continueVideoDuringCall,
+                                        onCheckedChange = onSetContinueVideoDuringCall,
+                                        testTag = "player_ui_continue_video_call_toggle"
+                                    )
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                                    )
+                                    SettingsToggleRow(
+                                        title = stringResource(R.string.continue_audio_during_call_title),
+                                        subtitle = stringResource(R.string.continue_audio_during_call_subtitle),
+                                        icon = Icons.Rounded.LibraryMusic,
+                                        checked = continueAudioDuringCall,
+                                        onCheckedChange = onSetContinueAudioDuringCall,
+                                        testTag = "player_ui_continue_audio_call_toggle"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Default Playback Screen Layout",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // 8. Extra Volume in Playing UI (Optional)
+                item(key = "section_extra_volume") {
+                    val spec = sectionSpecs[7]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 7,
+                        onToggle = { expandedSection = if (expandedSection == 7) null else 7 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    ResizeModeOption.entries.forEach { option ->
-                                        FilterChip(
-                                            selected = livePlayerUi.resizeMode == option,
-                                            onClick = { applyPlayerUiChange(livePlayerUi.copy(resizeMode = option)) },
-                                            label = { Text(option.label, maxLines = 1, softWrap = false) }
-                                        )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.player_ui_extra_volume_optional_note),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)) {
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        StudioSectionLabel("EXTRA VOLUME (OPTIONAL)")
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SettingsToggleRow(
+                                        title = stringResource(R.string.player_ui_extra_volume_toggle_title),
+                                        subtitle = stringResource(R.string.player_ui_extra_volume_toggle_subtitle),
+                                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        checked = livePlayerUi.extraVolumeEnabled,
+                                        onCheckedChange = { enabled ->
+                                            val nextPercent = if (enabled && livePlayerUi.extraVolumePercent <= 100) {
+                                                125
+                                            } else {
+                                                livePlayerUi.extraVolumePercent
+                                            }
+                                            applyPlayerUiChange(
+                                                livePlayerUi.copy(
+                                                    extraVolumeEnabled = enabled,
+                                                    extraVolumePercent = nextPercent
+                                                )
+                                            )
+                                        },
+                                        testTag = "player_ui_extra_volume_toggle"
+                                    )
+
+                                    AnimatedVisibility(
+                                        visible = livePlayerUi.extraVolumeEnabled,
+                                        enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                        ) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                                modifier = Modifier.padding(vertical = 8.dp)
+                                            )
+                                            SliderMetricHeader(
+                                                label = stringResource(R.string.player_ui_extra_volume_default_boost),
+                                                valueBadge = "${livePlayerUi.extraVolumePercent}%"
+                                            )
+                                            Slider(
+                                                value = livePlayerUi.extraVolumePercent.coerceIn(100, 200).toFloat(),
+                                                onValueChange = { raw ->
+                                                    val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(100, 200)
+                                                    applyPlayerUiChange(
+                                                        livePlayerUi.copy(extraVolumePercent = snapped)
+                                                    )
+                                                },
+                                                valueRange = 100f..200f,
+                                                steps = 19,
+                                                modifier = Modifier.testTag("player_ui_extra_volume_slider")
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                listOf(100, 125, 150, 175, 200).forEach { pct ->
+                                                    val selected = livePlayerUi.extraVolumePercent == pct
+                                                    FilterChip(
+                                                        selected = selected,
+                                                        onClick = {
+                                                            applyPlayerUiChange(
+                                                                livePlayerUi.copy(extraVolumePercent = pct)
+                                                            )
+                                                        },
+                                                        leadingIcon = if (selected) {
+                                                            {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Check,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                        } else {
+                                                            null
+                                                        },
+                                                        label = { Text("$pct%", maxLines = 1, softWrap = false) },
+                                                        modifier = Modifier.testTag("player_ui_extra_volume_preset_$pct")
+                                                    )
+                                                }
+                                            }
+                                            if (livePlayerUi.extraVolumePercent > 150) {
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = stringResource(R.string.player_extra_volume_caution),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.tertiary
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                        }
                                     }
                                 }
                             }
@@ -653,208 +1305,614 @@ fun PlayerUiSettingsScreen(
                     }
                 }
 
-                5 -> item(key = "break_editor") {
-                    BreakSettingsEditor(
-                        breakSettings = breakSettings,
-                        onUpdate = onUpdateBreakSettings
+                item(key = "bottom_spacer") {
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showGestureTutorial,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            PlaybackGestureTutorialOverlay(
+                onFinish = { showGestureTutorial = false },
+                onSkip = { showGestureTutorial = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayingUiExpandableSectionCard(
+    spec: PlayingUiSectionSpec,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "playing_ui_chevron_${spec.index}"
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("player_ui_tab_${spec.index}"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = if (expanded) 1.5.dp else 1.dp,
+            color = if (expanded) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            }
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (expanded) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = spec.title,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(21.dp)
                     )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = spec.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = spec.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (spec.isActiveFeature != null) {
+                    val isOn = spec.isActiveFeature
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isOn) {
+                            Color(0xFF22C55E).copy(alpha = 0.16f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isOn) Color(0xFF22C55E)
+                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                                    )
+                            )
+                            Text(
+                                text = if (isOn) "On" else "Off",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isOn) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse ${spec.title}" else "Expand ${spec.title}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .rotate(chevronRotation)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(160)),
+                exit = shrinkVertically(animationSpec = tween(190)) + fadeOut(animationSpec = tween(140))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                    content()
                 }
             }
         }
     }
+}
 
-    AnimatedVisibility(
-        visible = showGestureTutorial,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier.fillMaxSize()
+@Composable
+private fun LandscapeOnlyNoticeBanner(isBreakTab: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        ),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        PlaybackGestureTutorialOverlay(
-            onFinish = { showGestureTutorial = false },
-            onSkip = { showGestureTutorial = false }
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.StayCurrentLandscape,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = if (isBreakTab) {
+                    "Auto Break runs in Landscape Playing UI only (hidden in Portrait)."
+                } else {
+                    "Visible in Landscape Playing UI only (hidden in Portrait)."
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
+}
+
+@Composable
+private fun StudioSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.9.sp,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun StudioIconBadge(icon: ImageVector) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+        modifier = Modifier.size(38.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SliderMetricHeader(
+    label: String,
+    valueBadge: String,
+    labelTestTag: String? = null,
+    trailingAction: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .weight(1f)
+                .let { if (labelTestTag != null) it.testTag(labelTestTag) else it }
+        )
+        trailingAction?.invoke()
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Text(
+                text = valueBadge,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun PlayerOverlayLivePreview(
     playerUi: PlayerUiSettings,
+    breakSettings: BreakSettings,
+    selectedTab: Int,
     modifier: Modifier = Modifier
 ) {
+    val activeHighlightBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+    val activeHighlightBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+
     Surface(
-        modifier = modifier
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF0A0A10),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            Color(0xFF231326),
-                            Color(0xFF0B0B12)
-                        )
-                    )
+                .fillMaxWidth()
+                .padding(6.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF090A10))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(16.dp)
                 )
         ) {
-            val widthPx = constraints.maxWidth.coerceAtLeast(1)
-            val heightPx = constraints.maxHeight.coerceAtLeast(1)
-            val nextEdgePx = with(LocalDensity.current) { 10.dp.roundToPx() }
-
-            Text(
-                text = "LIVE PREVIEW • 16:9",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.25f),
-                modifier = Modifier.align(Alignment.Center)
-            )
-
-            // Permanent Now Playing Preview
-            if (playerUi.nowPlaying.enabled) {
-                val cfg = playerUi.nowPlaying
-                val nowHorizontalAlignment = when {
-                    cfg.resolvedX < 0.33f -> Alignment.Start
-                    cfg.resolvedX > 0.67f -> Alignment.End
-                    else -> Alignment.CenterHorizontally
-                }
-                val nowTextAlign = when {
-                    cfg.resolvedX < 0.33f -> TextAlign.Start
-                    cfg.resolvedX > 0.67f -> TextAlign.End
-                    else -> TextAlign.Center
-                }
-                PreviewOverlayPositionedBox(
-                    config = cfg,
-                    containerWidthPx = widthPx,
-                    containerHeightPx = heightPx,
-                    edgePaddingPx = 0
-                ) {
-                    Column(
-                        horizontalAlignment = nowHorizontalAlignment,
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(
-                            text = "NOW",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = (cfg.fontSizeSp * 0.6f).coerceIn(7f, 12f).sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = nowTextAlign,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Cinema_Sample_4K.mp4",
-                            color = Color.White,
-                            fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 15f).sp,
-                            textAlign = nowTextAlign
-                        )
-                    }
-                }
-            }
-
-            // Permanent Channel Preview (Custom .png or default App Icon + optional Name)
-            if (playerUi.appIcon.enabled) {
-                val cfg = playerUi.appIcon
-                val iconSizeDp = (cfg.fontSizeSp * 0.72f).coerceIn(16f, 40f).dp
-                val nameSizeSp = (cfg.fontSizeSp * 0.36f).coerceIn(9f, 16f).sp
-                val customIconFile = remember(playerUi.channelCustomIconPath) {
-                    playerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
-                }
-                PreviewOverlayPositionedBox(
-                    config = cfg,
-                    containerWidthPx = widthPx,
-                    containerHeightPx = heightPx,
-                    edgePaddingPx = 0
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (customIconFile != null) {
-                            AsyncImage(
-                                model = customIconFile,
-                                contentDescription = "Channel Icon Preview",
-                                modifier = Modifier.size(iconSizeDp),
-                                contentScale = ContentScale.Fit
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                Color(0xFF241429),
+                                Color(0xFF0C0D15),
+                                Color(0xFF07080D)
                             )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(iconSizeDp * 0.62f)
-                                    .clipToBounds(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.faza_logo),
-                                    contentDescription = "Channel Icon Preview",
-                                    modifier = Modifier
-                                        .requiredSize(iconSizeDp)
-                                        .offset(x = iconSizeDp * 0.025f, y = -iconSizeDp * 0.04f),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                        if (playerUi.channelShowName) {
-                            Text(
-                                text = playerUi.resolvedChannelName,
-                                style = buildChannelNameTextStyle(
-                                    playerUi = playerUi,
-                                    baseFontSizeSp = nameSizeSp.value
-                                ),
-                                modifier = Modifier.widthIn(max = 110.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Permanent Running Time Preview (Transparent background)
-            if (playerUi.runningTime.enabled) {
-                val cfg = playerUi.runningTime
-                val samplePreviewText = formatRunningTime(
-                    theme = playerUi.runningTimeTheme,
-                    currentPositionMs = 600_000L, // 10:00 elapsed
-                    durationMs = 1_800_000L       // 30:00 total
-                )
-                PreviewOverlayPositionedBox(
-                    config = cfg,
-                    containerWidthPx = widthPx,
-                    containerHeightPx = heightPx,
-                    edgePaddingPx = 0
-                ) {
-                    Text(
-                        text = samplePreviewText,
-                        color = Color.White,
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 14f).sp,
-                        maxLines = 1
+                        )
                     )
-                }
-            }
+            ) {
+                val widthPx = constraints.maxWidth.coerceAtLeast(1)
+                val heightPx = constraints.maxHeight.coerceAtLeast(1)
+                val nextEdgePx = with(LocalDensity.current) { 10.dp.roundToPx() }
 
-            // Next Video Preview
-            if (playerUi.nextVideo.enabled) {
-                val cfg = playerUi.nextVideo
-                PreviewOverlayPositionedBox(
-                    config = cfg,
-                    containerWidthPx = widthPx,
-                    containerHeightPx = heightPx,
-                    edgePaddingPx = nextEdgePx
+                // Subtle center cinema live indicator
+                Row(
+                    modifier = Modifier.align(Alignment.Center),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+                    )
+                    Text(
+                        text = "LIVE • 16:9 LANDSCAPE",
+                        fontFamily = JetBrainsMonoFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.8.sp,
+                        color = Color.White.copy(alpha = 0.28f)
+                    )
+                }
+
+                // Subtle cinema scrubber silhouette at bottom (slightly clearer on Controls tab)
+                val controlsAlpha = if (selectedTab == 4 && playerUi.showOnScreenControls) 0.48f else 0.14f
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .alpha(controlsAlpha),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.28f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.36f)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        if (selectedTab == 4) {
+                            Text(
+                                text = playerUi.resizeMode.label.uppercase(),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                // Auto Break preview pill when editing Auto Break tab
+                if (selectedTab == 5 && breakSettings.enabled) {
+                    val breakChipText = when (breakSettings.triggerMode) {
+                        BreakTriggerMode.RECURRING_INTERVAL ->
+                            "AUTO BREAK • EVERY ${breakSettings.recurringIntervalMinutes}M (${breakSettings.durationSeconds}S)"
+                        BreakTriggerMode.VIDEO_PERCENTAGE ->
+                            "AUTO BREAK • AT ${breakSettings.positionPercent}% (${breakSettings.durationSeconds}S)"
+                        BreakTriggerMode.CUSTOM_TIMESTAMP ->
+                            "AUTO BREAK • AT ${formatDuration(breakSettings.customTimestampSeconds * 1000L)}"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.68f),
+                        border = BorderStroke(1.dp, activeHighlightBorder),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 26.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = breakChipText,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // Permanent Now Playing Preview
+                if (playerUi.nowPlaying.enabled) {
+                    val cfg = playerUi.nowPlaying
+                    val isFocused = selectedTab == 0
+                    val nowHorizontalAlignment = when {
+                        cfg.resolvedX < 0.33f -> Alignment.Start
+                        cfg.resolvedX > 0.67f -> Alignment.End
+                        else -> Alignment.CenterHorizontally
+                    }
+                    val nowTextAlign = when {
+                        cfg.resolvedX < 0.33f -> TextAlign.Start
+                        cfg.resolvedX > 0.67f -> TextAlign.End
+                        else -> TextAlign.Center
+                    }
+                    PreviewOverlayPositionedBox(
+                        config = cfg,
+                        containerWidthPx = widthPx,
+                        containerHeightPx = heightPx,
+                        edgePaddingPx = 0
+                    ) {
+                        Column(
+                            horizontalAlignment = nowHorizontalAlignment,
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            modifier = Modifier.let {
+                                if (isFocused) {
+                                    it
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(activeHighlightBg)
+                                        .border(1.dp, activeHighlightBorder, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                                } else {
+                                    it
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = "NOW",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = (cfg.fontSizeSp * 0.6f).coerceIn(7f, 12f).sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = nowTextAlign,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Cinema_Sample_4K.mp4",
+                                color = Color.White,
+                                fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 15f).sp,
+                                textAlign = nowTextAlign
+                            )
+                        }
+                    }
+                }
+
+                // Permanent Channel Preview (Custom .png or default App Icon + optional Name)
+                if (playerUi.appIcon.enabled) {
+                    val cfg = playerUi.appIcon
+                    val isFocused = selectedTab == 1
+                    val iconSizeDp = (cfg.fontSizeSp * 0.72f).coerceIn(16f, 40f).dp
+                    val nameSizeSp = (cfg.fontSizeSp * 0.36f).coerceIn(9f, 16f).sp
+                    val customIconFile = remember(playerUi.channelCustomIconPath) {
+                        playerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
+                    }
+                    PreviewOverlayPositionedBox(
+                        config = cfg,
+                        containerWidthPx = widthPx,
+                        containerHeightPx = heightPx,
+                        edgePaddingPx = 0
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.let {
+                                if (isFocused) {
+                                    it
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(activeHighlightBg)
+                                        .border(1.dp, activeHighlightBorder, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                } else {
+                                    it
+                                }
+                            }
+                        ) {
+                            if (customIconFile != null) {
+                                AsyncImage(
+                                    model = customIconFile,
+                                    contentDescription = "Channel Icon Preview",
+                                    modifier = Modifier.size(iconSizeDp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(iconSizeDp * 0.62f)
+                                        .clipToBounds(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.faza_logo),
+                                        contentDescription = "Channel Icon Preview",
+                                        modifier = Modifier
+                                            .requiredSize(iconSizeDp)
+                                            .offset(x = iconSizeDp * 0.025f, y = -iconSizeDp * 0.04f),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                            if (playerUi.channelShowName) {
+                                Text(
+                                    text = playerUi.resolvedChannelName,
+                                    style = buildChannelNameTextStyle(
+                                        playerUi = playerUi,
+                                        baseFontSizeSp = nameSizeSp.value
+                                    ),
+                                    modifier = Modifier.widthIn(max = 110.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Permanent Running Time Preview (Transparent background)
+                if (playerUi.runningTime.enabled) {
+                    val cfg = playerUi.runningTime
+                    val isFocused = selectedTab == 2
+                    val samplePreviewText = formatRunningTime(
+                        theme = playerUi.runningTimeTheme,
+                        currentPositionMs = 600_000L, // 10:00 elapsed
+                        durationMs = 1_800_000L       // 30:00 total
+                    )
+                    PreviewOverlayPositionedBox(
+                        config = cfg,
+                        containerWidthPx = widthPx,
+                        containerHeightPx = heightPx,
+                        edgePaddingPx = 0
                     ) {
                         Text(
-                            text = "NEXT: Episode_02.mkv",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 14f).sp
+                            text = samplePreviewText,
+                            color = Color.White,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 14f).sp,
+                            maxLines = 1,
+                            modifier = Modifier.let {
+                                if (isFocused) {
+                                    it
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(activeHighlightBg)
+                                        .border(1.dp, activeHighlightBorder, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                                } else {
+                                    it
+                                }
+                            }
                         )
+                    }
+                }
+
+                // Next Video Preview
+                if (playerUi.nextVideo.enabled) {
+                    val cfg = playerUi.nextVideo
+                    val isFocused = selectedTab == 3
+                    PreviewOverlayPositionedBox(
+                        config = cfg,
+                        containerWidthPx = widthPx,
+                        containerHeightPx = heightPx,
+                        edgePaddingPx = nextEdgePx
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.Black.copy(alpha = 0.58f))
+                                .let {
+                                    if (isFocused) {
+                                        it.border(1.dp, activeHighlightBorder, RoundedCornerShape(8.dp))
+                                    } else {
+                                        it
+                                    }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "NEXT: Episode_02.mkv",
+                                color = Color.White.copy(alpha = 0.92f),
+                                fontSize = (cfg.fontSizeSp * 0.72f).coerceIn(8f, 14f).sp
+                            )
+                        }
                     }
                 }
             }
@@ -915,9 +1973,11 @@ private fun PreviewOverlayPositionedBox(
 private fun OverlayConfigEditor(
     elementTitle: String,
     elementSubtitle: String,
+    icon: ImageVector,
     config: OverlayElementConfig,
     sizeRange: ClosedFloatingPointRange<Float>,
     sizeLabel: String,
+    sizeUnit: String = "",
     alwaysShowPositionSliders: Boolean = false,
     testTagPrefix: String = "overlay",
     onConfigChange: (OverlayElementConfig) -> Unit
@@ -930,10 +1990,11 @@ private fun OverlayConfigEditor(
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
-        Column(modifier = Modifier.padding(bottom = 14.dp)) {
+        Column(modifier = Modifier.padding(bottom = 16.dp)) {
             SettingsToggleRow(
                 title = elementTitle,
                 subtitle = elementSubtitle,
+                icon = icon,
                 checked = config.enabled,
                 onCheckedChange = { onConfigChange(config.copy(enabled = it)) }
             )
@@ -943,20 +2004,21 @@ private fun OverlayConfigEditor(
                     .padding(horizontal = 16.dp)
                     .alpha(if (config.enabled) 1f else 0.45f)
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Position",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+
+                StudioSectionLabel("SCREEN ANCHOR")
+                Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     OverlayAnchor.entries.forEach { anchor ->
+                        val isSelected = config.anchor == anchor
                         FilterChip(
-                            selected = config.anchor == anchor,
+                            selected = isSelected,
                             enabled = config.enabled,
                             onClick = {
                                 if (anchor == OverlayAnchor.CUSTOM) {
@@ -977,6 +2039,10 @@ private fun OverlayConfigEditor(
                                     )
                                 }
                             },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             label = {
                                 Text(
                                     text = anchor.label,
@@ -990,11 +2056,13 @@ private fun OverlayConfigEditor(
                 }
 
                 if (alwaysShowPositionSliders || config.anchor == OverlayAnchor.CUSTOM) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Horizontal Position (X): ${(currentX * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("${testTagPrefix}_pos_x_label")
+                    Spacer(modifier = Modifier.height(14.dp))
+                    StudioSectionLabel("COORDINATES")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SliderMetricHeader(
+                        label = "Horizontal Position (X)",
+                        valueBadge = "${(currentX * 100).roundToInt()}%",
+                        labelTestTag = "${testTagPrefix}_pos_x_label"
                     )
                     Slider(
                         value = currentX,
@@ -1012,10 +2080,12 @@ private fun OverlayConfigEditor(
                         valueRange = 0f..1f,
                         modifier = Modifier.testTag("${testTagPrefix}_pos_x_slider")
                     )
-                    Text(
-                        text = "Vertical Position (Y): ${(currentY * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("${testTagPrefix}_pos_y_label")
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    SliderMetricHeader(
+                        label = "Vertical Position (Y)",
+                        valueBadge = "${(currentY * 100).roundToInt()}%",
+                        labelTestTag = "${testTagPrefix}_pos_y_label"
                     )
                     Slider(
                         value = currentY,
@@ -1035,30 +2105,41 @@ private fun OverlayConfigEditor(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Rotation Angle: ${config.rotationDegrees.roundToInt()}°",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (config.rotationDegrees != 0f) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Reset 0°",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable(enabled = config.enabled) {
-                                onConfigChange(config.copy(rotationDegrees = 0f))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+
+                StudioSectionLabel("APPEARANCE")
+                Spacer(modifier = Modifier.height(8.dp))
+
+                SliderMetricHeader(
+                    label = "Rotation Angle",
+                    valueBadge = "${config.rotationDegrees.roundToInt()}°",
+                    trailingAction = if (config.rotationDegrees != 0f) {
+                        {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                modifier = Modifier.clickable(enabled = config.enabled) {
+                                    onConfigChange(config.copy(rotationDegrees = 0f))
+                                }
+                            ) {
+                                Text(
+                                    text = "Reset 0°",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
-                        )
+                        }
+                    } else {
+                        null
                     }
-                }
+                )
                 Slider(
                     value = config.rotationDegrees,
                     enabled = config.enabled,
@@ -1066,10 +2147,15 @@ private fun OverlayConfigEditor(
                     valueRange = -180f..180f
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "$sizeLabel: ${config.fontSizeSp.roundToInt()}",
-                    style = MaterialTheme.typography.bodySmall
+                Spacer(modifier = Modifier.height(4.dp))
+                val formattedSize = if (sizeUnit.isNotEmpty()) {
+                    "${config.fontSizeSp.roundToInt()} $sizeUnit"
+                } else {
+                    "${config.fontSizeSp.roundToInt()}"
+                }
+                SliderMetricHeader(
+                    label = sizeLabel,
+                    valueBadge = formattedSize
                 )
                 Slider(
                     value = config.fontSizeSp.coerceIn(sizeRange.start, sizeRange.endInclusive),
@@ -1078,10 +2164,10 @@ private fun OverlayConfigEditor(
                     valueRange = sizeRange
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Opacity: ${(config.opacity * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.bodySmall
+                Spacer(modifier = Modifier.height(4.dp))
+                SliderMetricHeader(
+                    label = "Opacity",
+                    valueBadge = "${(config.opacity * 100).roundToInt()}%"
                 )
                 Slider(
                     value = config.opacity,
@@ -1149,68 +2235,77 @@ private fun BreakSettingsEditor(
                     .padding(horizontal = 16.dp)
                     .alpha(if (breakSettings.enabled) 1f else 0.45f)
             ) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // Live Schedule Summary Callout
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
+                    )
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = when {
-                                !breakSettings.enabled -> "Automatic Break Timer Off"
-                                breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL ->
-                                    "Recurring Break Schedule • Every ${breakSettings.recurringIntervalMinutes} min"
-                                else -> "1-Hour Video Example (01:00:00)"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        val summaryBody = when {
-                            !breakSettings.enabled -> "Automatic break timer is currently turned off."
-                            breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL -> {
-                                val resumeDesc = if (breakSettings.autoResumeAfterBreak) {
-                                    "for ${breakSettings.durationSeconds}s then resumes automatically"
-                                } else {
-                                    "until you tap Resume"
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        StudioIconBadge(icon = Icons.Rounded.Timer)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    !breakSettings.enabled -> "Automatic Break Timer Off"
+                                    breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL ->
+                                        "Every ${breakSettings.recurringIntervalMinutes} min • ${breakSettings.durationSeconds}s pause"
+                                    else -> "1-Hour Video Preview (01:00:00)"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            val summaryBody = when {
+                                !breakSettings.enabled -> "Automatic break timer is currently turned off."
+                                breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL -> {
+                                    val resumeDesc = if (breakSettings.autoResumeAfterBreak) {
+                                        "for ${breakSettings.durationSeconds}s then resumes automatically"
+                                    } else {
+                                        "until you tap Resume"
+                                    }
+                                    val notifDesc = if (breakSettings.notificationsEnabled) {
+                                        "with a recurring Android notification (Resume & Snooze +5m)"
+                                    } else {
+                                        "with the in-app break screen"
+                                    }
+                                    val scopeDesc = if (breakSettings.applyToMusicPlayback) {
+                                        "Applies to both Video & Local Music playback."
+                                    } else {
+                                        "Applies to Video playback."
+                                    }
+                                    "Pauses playback every ${breakSettings.recurringIntervalMinutes} min $resumeDesc $notifDesc, and repeats automatically. $scopeDesc"
                                 }
-                                val notifDesc = if (breakSettings.notificationsEnabled) {
-                                    "with a recurring Android notification (Resume & Snooze +5m)"
-                                } else {
-                                    "with the in-app break screen"
+                                else -> {
+                                    val sampleBreakMs = breakSettings.computeBreakTriggerMs(3_600_000L)
+                                    if (sampleBreakMs != null) {
+                                        val ts = formatDuration(sampleBreakMs, alwaysShowHours = true)
+                                        "Break triggers once at $ts for ${breakSettings.durationSeconds} seconds (countdown ${breakSettings.durationSeconds} → 1), then resumes at $ts."
+                                    } else {
+                                        "Automatic break is currently turned off."
+                                    }
                                 }
-                                val scopeDesc = if (breakSettings.applyToMusicPlayback) {
-                                    "Applies to both Video & Local Music playback."
-                                } else {
-                                    "Applies to Video playback."
-                                }
-                                "Pauses playback every ${breakSettings.recurringIntervalMinutes} min $resumeDesc $notifDesc, and repeats automatically. $scopeDesc"
                             }
-                            else -> {
-                                val sampleBreakMs = breakSettings.computeBreakTriggerMs(3_600_000L)
-                                if (sampleBreakMs != null) {
-                                    val ts = formatDuration(sampleBreakMs, alwaysShowHours = true)
-                                    "Break triggers once at $ts for ${breakSettings.durationSeconds} seconds (countdown ${breakSettings.durationSeconds} → 1), then resumes at $ts."
-                                } else {
-                                    "Automatic break is currently turned off."
-                                }
-                            }
+                            Text(
+                                text = summaryBody,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                        Text(
-                            text = summaryBody,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "Break Trigger Mode",
-                    style = MaterialTheme.typography.titleSmall
-                )
+                Spacer(modifier = Modifier.height(16.dp))
+                StudioSectionLabel("BREAK TRIGGER MODE")
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1234,15 +2329,15 @@ private fun BreakSettingsEditor(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 when (breakSettings.triggerMode) {
                     BreakTriggerMode.RECURRING_INTERVAL -> {
-                        Text(
-                            text = "Pause Playback Every: ${breakSettings.recurringIntervalMinutes} minute(s)",
-                            style = MaterialTheme.typography.titleSmall
+                        SliderMetricHeader(
+                            label = "Pause Playback Every",
+                            valueBadge = "${breakSettings.recurringIntervalMinutes} min"
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1271,9 +2366,9 @@ private fun BreakSettingsEditor(
                     }
 
                     BreakTriggerMode.VIDEO_PERCENTAGE -> {
-                        Text(
-                            text = "Break Position: ${breakSettings.positionPercent}% of video duration",
-                            style = MaterialTheme.typography.bodySmall
+                        SliderMetricHeader(
+                            label = "Break Position in Video",
+                            valueBadge = "${breakSettings.positionPercent}%"
                         )
                         Slider(
                             value = breakSettings.positionPercent.toFloat(),
@@ -1287,9 +2382,9 @@ private fun BreakSettingsEditor(
                     BreakTriggerMode.CUSTOM_TIMESTAMP -> {
                         val customMinutes = breakSettings.customTimestampSeconds / 60
                         val customSecs = breakSettings.customTimestampSeconds % 60
-                        Text(
-                            text = "Custom Break Timestamp: ${formatDuration(breakSettings.customTimestampSeconds * 1000L)} (${customMinutes}m ${customSecs}s)",
-                            style = MaterialTheme.typography.bodySmall
+                        SliderMetricHeader(
+                            label = "Custom Break Timestamp",
+                            valueBadge = "${formatDuration(breakSettings.customTimestampSeconds * 1000L)} (${customMinutes}m ${customSecs}s)"
                         )
                         Slider(
                             value = breakSettings.customTimestampSeconds.toFloat().coerceIn(15f, 5400f),
@@ -1301,11 +2396,11 @@ private fun BreakSettingsEditor(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Break Pause Duration: ${breakSettings.durationSeconds} seconds",
-                    style = MaterialTheme.typography.titleSmall
+                SliderMetricHeader(
+                    label = "Break Pause Duration",
+                    valueBadge = "${breakSettings.durationSeconds}s"
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1328,6 +2423,8 @@ private fun BreakSettingsEditor(
 
                 Spacer(modifier = Modifier.height(6.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                Spacer(modifier = Modifier.height(10.dp))
+                StudioSectionLabel("NOTIFICATIONS & BEHAVIOR")
             }
 
             // Notification & Behavior Toggles
@@ -1364,6 +2461,7 @@ private fun BreakSettingsEditor(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("break_allow_notifications_button")
                         ) {
                             Text(
@@ -1397,6 +2495,7 @@ private fun BreakSettingsEditor(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("break_test_notification_button")
                         ) {
                             Icon(

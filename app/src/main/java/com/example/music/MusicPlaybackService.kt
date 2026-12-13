@@ -56,6 +56,12 @@ class MusicPlaybackService : MediaSessionService() {
     private var attachedAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var settingsStore: SettingsDataStore? = null
+    private val musicAudioAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build()
+    private var primaryHandlesAudioFocus: Boolean = true
     private var currentMusicSettings: MusicPlayerSettings = MusicPlayerSettings()
     private var currentBreakSettings: BreakSettings = BreakSettings()
     private var crossfadeDurationMs: Long = 0L
@@ -86,6 +92,7 @@ class MusicPlaybackService : MediaSessionService() {
                 monitorJob = null
                 breakMonitorJob?.cancel()
                 breakMonitorJob = null
+                persistLastAudioProgress()
             } else {
                 if (isPausedForBreak) {
                     isPausedForBreak = false
@@ -96,7 +103,7 @@ class MusicPlaybackService : MediaSessionService() {
                 if (currentMusicSettings.fadeOnPausePlay && !isCrossfading) {
                     runGentleResumeFadeIn()
                 }
-                if (crossfadeDurationMs > 0L) {
+                if (crossfadeDurationMs > 0L && currentMusicSettings.continueAudioPlaying) {
                     ensureMonitorRunning()
                 }
                 ensureBreakMonitorRunning()
@@ -105,6 +112,7 @@ class MusicPlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            persistLastAudioProgress()
             syncWidgetState()
         }
 
@@ -142,6 +150,9 @@ class MusicPlaybackService : MediaSessionService() {
                 if (isCrossfading) {
                     cancelActiveCrossfade(restorePrimaryVolume = true)
                 }
+                if (playbackState == Player.STATE_ENDED) {
+                    persistLastAudioProgress(clearIfEnded = true)
+                }
             }
             syncWidgetState()
         }
@@ -152,16 +163,12 @@ class MusicPlaybackService : MediaSessionService() {
         super.onCreate()
         activeInstance = this
 
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
-
-        val primary = buildAudioExoPlayer(audioAttributes, handleAudioFocus = true).also {
+        val primary = buildAudioExoPlayer(musicAudioAttributes, handleAudioFocus = true).also {
             it.addListener(primaryListener)
         }
+        primaryHandlesAudioFocus = true
         // Secondary crossfade deck never requests/steals audio focus from primaryPlayer
-        val deck = buildAudioExoPlayer(audioAttributes, handleAudioFocus = false)
+        val deck = buildAudioExoPlayer(musicAudioAttributes, handleAudioFocus = false)
 
         primaryPlayer = primary
         crossfadeDeckPlayer = deck
@@ -183,14 +190,15 @@ class MusicPlaybackService : MediaSessionService() {
             .build()
 
         // Observe all persisted music player settings & recurring break timer settings live from DataStore
-        val settingsStore = SettingsDataStore(applicationContext)
+        val store = SettingsDataStore(applicationContext)
+        settingsStore = store
         serviceScope.launch {
-            settingsStore.musicSettingsFlow.collect { music ->
+            store.musicSettingsFlow.collect { music ->
                 applyMusicSettings(music)
             }
         }
         serviceScope.launch {
-            settingsStore.settingsFlow
+            store.settingsFlow
                 .map { it.breakSettings }
                 .distinctUntilChanged()
                 .collect { breakCfg ->
@@ -306,8 +314,20 @@ class MusicPlaybackService : MediaSessionService() {
         val primary = primaryPlayer
         val deck = crossfadeDeckPlayer
 
-        // 1. Crossfade duration
-        val newMs = music.crossfadeSeconds.coerceIn(0, 12) * 1000L
+        // 0. Optional Continue Audio Playing & Continue Audio During Call
+        primary?.pauseAtEndOfMediaItems = !music.continueAudioPlaying
+        val desiredHandleFocus = !music.continueAudioDuringCall
+        if (primary != null && desiredHandleFocus != primaryHandlesAudioFocus) {
+            primaryHandlesAudioFocus = desiredHandleFocus
+            primary.setAudioAttributes(musicAudioAttributes, desiredHandleFocus)
+        }
+
+        // 1. Crossfade duration (active only when Continue Audio Playing is enabled)
+        val newMs = if (music.continueAudioPlaying) {
+            music.crossfadeSeconds.coerceIn(0, 12) * 1000L
+        } else {
+            0L
+        }
         if (newMs != crossfadeDurationMs) {
             crossfadeDurationMs = newMs
             resetPreCue()
@@ -670,7 +690,43 @@ class MusicPlaybackService : MediaSessionService() {
         LocalMusicWidgetProvider.updateAllWidgets(applicationContext)
     }
 
+    private fun extractCurrentTrackUriAndPosition(clearIfEnded: Boolean = false): Pair<String, Long>? {
+        val player = primaryPlayer ?: return null
+        val item = player.currentMediaItem ?: return null
+        val uri = item.mediaMetadata.extras?.getString("uri_string")
+            ?: item.localConfiguration?.uri?.toString()
+            ?: return null
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        val dur = player.duration
+        val safePos = if (clearIfEnded || (dur > 0L && dur != C.TIME_UNSET && pos >= dur - 2_000L)) {
+            0L
+        } else {
+            pos
+        }
+        return uri to safePos
+    }
+
+    private fun persistLastAudioProgress(clearIfEnded: Boolean = false) {
+        if (!currentMusicSettings.continueAudioPlaying) return
+        val store = settingsStore ?: return
+        val (uri, pos) = extractCurrentTrackUriAndPosition(clearIfEnded) ?: return
+        serviceScope.launch(Dispatchers.IO) {
+            runCatching { store.saveLastMusicPlayback(uri, pos) }
+        }
+    }
+
     override fun onDestroy() {
+        val store = settingsStore
+        val pendingSnapshot = if (currentMusicSettings.continueAudioPlaying) {
+            extractCurrentTrackUriAndPosition()
+        } else {
+            null
+        }
+        if (store != null && pendingSnapshot != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { store.saveLastMusicPlayback(pendingSnapshot.first, pendingSnapshot.second) }
+            }
+        }
         syncWidgetState(forceStopped = true)
         if (activeInstance === this) {
             activeInstance = null

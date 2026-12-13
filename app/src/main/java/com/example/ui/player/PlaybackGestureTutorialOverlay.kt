@@ -139,8 +139,8 @@ private enum class GestureTutorialStep(
         accentColor = Color(0xFFCE93D8)
     ),
     SPEED_AND_ZOOM(
-        title = "Hold for 2× Speed & Pinch Zoom",
-        subtitle = "Press and hold anywhere during playback for instant 2× speed, or pinch with two fingers to switch Fit / Zoom / Fill.",
+        title = "Speed Swipe & Pinch Zoom",
+        subtitle = "Tap then swipe (or press, hold & swipe) anywhere to change speed from 0.5× to 5×, or pinch with two fingers to switch Fit / Zoom / Fill.",
         hintAction = "Try pressing & holding anywhere (or pinching)",
         icon = Icons.Rounded.Speed,
         accentColor = Color(0xFFFF7043)

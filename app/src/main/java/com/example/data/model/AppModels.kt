@@ -199,6 +199,10 @@ data class PlayerUiSettings(
     val autoHideControlsSeconds: Int = 4,
     val gestureControlsEnabled: Boolean = true,
     val doubleTapSeekEnabled: Boolean = true,
+    val speedSwipeGestureEnabled: Boolean = true,
+    val autoRotateEnabled: Boolean = true,
+    val extraVolumeEnabled: Boolean = false,
+    val extraVolumePercent: Int = 125,
     val resizeMode: ResizeModeOption = ResizeModeOption.FIT,
     val nowPlaying: OverlayElementConfig = OverlayElementConfig(
         enabled = true,
@@ -373,9 +377,18 @@ data class AppSettings(
     val hwSettings: HwSettings = HwSettings(),
     val videoEqualizer: VideoEqualizerSettings = VideoEqualizerSettings(),
     val savedFolderUris: Set<String> = emptySet(),
+    val savedPhotoFolderUris: Set<String> = emptySet(),
+    val savedPickedPhotoUris: Set<String> = emptySet(),
     val lastSeenWhatsNewVersionCode: Int = 0,
     val profileCalendarFilter: CalendarFilterType = CalendarFilterType.ALL,
-    val gestureTutorialCompleted: Boolean = false
+    val gestureTutorialCompleted: Boolean = false,
+    val newTagPeriodDays: Int = 7,
+    val seenNewVideoKeys: Set<String> = emptySet(),
+    val seenNewFolderKeys: Set<String> = emptySet(),
+    val continueVideoPlaying: Boolean = true,
+    val continueAudioPlaying: Boolean = true,
+    val continueVideoDuringCall: Boolean = false,
+    val continueAudioDuringCall: Boolean = false
 ) {
     fun activeAccentSummary(): String = when (accentColorSource) {
         AccentColorSource.DYNAMIC_WALLPAPER -> "Dynamic Wallpaper"
@@ -394,12 +407,31 @@ data class VideoItem(
     val durationMs: Long,
     val sizeBytes: Long,
     val dateAddedSeconds: Long,
+    val dateModifiedSeconds: Long = dateAddedSeconds,
     val width: Int = 0,
     val height: Int = 0,
     val mimeType: String = "video/*",
     val isSaf: Boolean = false,
     val lastPositionMs: Long = 0L
-)
+) {
+    fun effectiveModifiedSeconds(): Long =
+        if (dateModifiedSeconds > 0L) dateModifiedSeconds else dateAddedSeconds
+
+    fun newTagSeenKey(): String = "$uriString@${effectiveModifiedSeconds()}"
+
+    fun isTaggedNew(
+        periodDays: Int,
+        seenVideoKeys: Set<String> = emptySet(),
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
+    ): Boolean {
+        if (periodDays <= 0) return false
+        val modifiedSec = effectiveModifiedSeconds()
+        if (modifiedSec <= 0L) return false
+        val cutoffSeconds = nowEpochSeconds - (periodDays.toLong() * 86_400L)
+        if (modifiedSec < cutoffSeconds) return false
+        return newTagSeenKey() !in seenVideoKeys
+    }
+}
 
 data class VideoFolder(
     val id: String,
@@ -411,6 +443,31 @@ data class VideoFolder(
     val videoCount: Int get() = videos.size
     val thumbnailUri: String? get() = videos.firstOrNull()?.uriString
     val totalDurationMs: Long get() = videos.sumOf { it.durationMs }
+
+    fun latestModifiedSeconds(): Long =
+        videos.maxOfOrNull { it.effectiveModifiedSeconds() } ?: 0L
+
+    fun newTagSeenKey(): String = "$id@${latestModifiedSeconds()}"
+
+    fun newVideoCount(
+        periodDays: Int,
+        seenVideoKeys: Set<String> = emptySet(),
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
+    ): Int {
+        if (periodDays <= 0) return 0
+        return videos.count { it.isTaggedNew(periodDays, seenVideoKeys, nowEpochSeconds) }
+    }
+
+    fun shouldShowNewTag(
+        periodDays: Int,
+        seenFolderKeys: Set<String> = emptySet(),
+        seenVideoKeys: Set<String> = emptySet(),
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
+    ): Boolean {
+        if (periodDays <= 0) return false
+        if (newTagSeenKey() in seenFolderKeys) return false
+        return newVideoCount(periodDays, seenVideoKeys, nowEpochSeconds) > 0
+    }
 }
 
 

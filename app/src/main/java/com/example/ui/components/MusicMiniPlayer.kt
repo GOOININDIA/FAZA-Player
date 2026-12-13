@@ -1,8 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -52,8 +55,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,6 +87,7 @@ import com.example.music.MusicTrack
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 import com.example.ui.theme.OutfitFontFamily
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -323,6 +329,16 @@ fun MusicNowPlayingSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isDraggingSlider by remember(track.uriString) { mutableStateOf(false) }
     var sliderValueMs by remember(track.uriString) { mutableFloatStateOf(playbackState.positionMs.toFloat()) }
+    var showQuickRestart by remember(track.uriString) { mutableStateOf(true) }
+    var restartCountdownSec by remember(track.uriString) { mutableIntStateOf(5) }
+    LaunchedEffect(track.uriString, showQuickRestart) {
+        if (!showQuickRestart) return@LaunchedEffect
+        for (sec in 5 downTo 1) {
+            restartCountdownSec = sec
+            delay(1_000L)
+        }
+        showQuickRestart = false
+    }
 
     val durationMs = playbackState.durationMs.coerceAtLeast(1L)
     val effectivePosMs = if (isDraggingSlider) sliderValueMs.toLong() else playbackState.positionMs.coerceIn(0L, durationMs)
@@ -426,7 +442,69 @@ fun MusicNowPlayingSheet(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            AnimatedVisibility(
+                visible = showQuickRestart,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        onClick = {
+                            showQuickRestart = false
+                            isDraggingSlider = false
+                            sliderValueMs = 0f
+                            onSeekTo(0L)
+                            if (!playbackState.isPlaying) {
+                                onTogglePlayPause()
+                            }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("music_quick_restart_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = stringResource(R.string.player_quick_restart_desc),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.player_quick_restart_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            ) {
+                                Text(
+                                    text = "${restartCountdownSec}s",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Seek bar with current time and total duration
             Slider(
