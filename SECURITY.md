@@ -41,7 +41,7 @@ Only the latest release receives active security, privacy, and stability patches
 | Version | Status | Recommendation |
 | :--- | :---: | :--- |
 | **`v1.5 (BETA)`** | :white_check_mark: **Supported** | Recommended current release |
-| `< v1.5 (BETA)` | :x: Unsupported | Update via **Setting → About & Update → Check Update** |
+| `< v1.4 (BETA)` | :x: Unsupported | Update via **Setting → About & Update → Check Update** |
 
 ---
 
