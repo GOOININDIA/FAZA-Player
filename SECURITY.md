@@ -7,8 +7,8 @@
 <h1>Security &amp; Privacy Policy</h1>
 
 <p>
-  <strong>FAZA Player</strong> (<code>apk.faza.go</code>) · <strong>v1.5 (BETA)</strong><br />
-  <sub>Your media stays on your device — 100% local privacy, AES-256 Private Vault, offline FAZA TRANSFER, zero ads, and transparent security practices.</sub>
+  <strong>FAZA Player</strong> (<code>apk.faza.go</code>) · <strong>v1.6 (BETA)</strong><br />
+  <sub>Your media stays on your device — 100% local privacy, AES-256 Private Vault, offline Photo Resize &amp; FAZA Doc, FAZA TRANSFER, zero ads, and transparent security practices.</sub>
 </p>
 
 <p>
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Private_Vault-AES--256--GCM-6366F1?style=flat-square" alt="AES-256-GCM Private Vault" />
   <img src="https://img.shields.io/badge/Ads_%26_Tracking-Zero-10B981?style=flat-square" alt="Zero Ads & Tracking" />
   <img src="https://img.shields.io/badge/License-Apache_2.0-2563EB?style=flat-square" alt="Apache License 2.0" />
-  <img src="https://img.shields.io/badge/Updated-December_13,_2026-1F2937?style=flat-square" alt="Updated December 13, 2026" />
+  <img src="https://img.shields.io/badge/Updated-December_15,_2026-1F2937?style=flat-square" alt="Updated December 15, 2026" />
 </p>
 
 </div>
@@ -26,10 +26,10 @@
 | Field | Details |
 | :--- | :--- |
 | **Application** | FAZA Player (`apk.faza.go`) |
-| **Current Supported Version** | `v1.5 (BETA)` |
+| **Current Supported Version** | `v1.6 (BETA)` |
 | **Developer & Publisher** | Mr. Rajbir Singh · Gooin India Pvt. Ltd. |
 | **License** | [Apache License, Version 2.0](LICENSE) |
-| **Effective Date** | December 13, 2026 |
+| **Effective Date** | December 15, 2026 |
 | **Online Privacy Policy** | [https://gooinindia.github.io/FAZA-Player/](https://gooinindia.github.io/FAZA-Player/) |
 
 ---
@@ -40,8 +40,8 @@ Only the latest release receives active security, privacy, and stability patches
 
 | Version | Status | Recommendation |
 | :--- | :---: | :--- |
-| **`v1.5 (BETA)`** | :white_check_mark: **Supported** | Recommended current release |
-| `< v1.4 (BETA)` | :x: Unsupported | Update via **Setting → About & Update → Check Update** |
+| **`v1.6 (BETA)`** | :white_check_mark: **Supported** | Recommended current release |
+| `< v1.5 (BETA)` | :x: Unsupported | Update via **Setting → About & Update → Check Update** |
 
 ---
 
@@ -70,11 +70,12 @@ Only the latest release receives active security, privacy, and stability patches
 
 All app state, encrypted vault items, and library metadata remain solely inside Android's private local storage (Room Database, DataStore, and sandboxed internal storage):
 
-- **Playback Progress & NEW Period Tags:** Video URIs, titles, durations, last-played timestamps (powering **Continue Playing** and the 5-second **Restart** control), and opened folder/video states for configurable `NEW` period badges.
+- **Playback Progress, Quick Search & NEW Period Tags:** Video URIs, titles, durations, last-played timestamps (powering **Continue Playing** and the 5-second **Restart** control), and opened folder/video states for configurable `NEW` period badges. Quick folder search filtering runs purely in memory on-device.
 - **Video Bookmarks & Notes:** Custom timestamps and labels you save inside videos.
-- **Audio & Player Settings:** 5-band Equalizer presets, Bass Boost, optional Extra Volume preference, Tap & Swipe Playback Speed Gesture toggle, decoder mode (`Automatic / Hardware / Software`), subtitle styling, overlay studio preferences, theme mode, and Break Timer settings.
-- **Custom Media, Photo Folders & Music Playlists:** Persistent folder access tokens granted through Android's Storage Access Framework (SAF), scanned device photo albums, and local music playlists.
-- **Local Profile Customization:** Any optional display name or profile image selected in the **Me** tab is stored strictly on-device.
+- **Audio & Player Settings:** 5-band Equalizer presets, Bass Boost, optional Extra Volume preference, Tap & Swipe Playback Speed Gesture toggle, `100%–300%` Pinch-to-Zoom settings, optional **Tap to Hide Playing UI** & landscape overlay visibility toggles, decoder mode (`Automatic / Hardware / Software`), subtitle styling, overlay studio preferences, Material You / Dynamic Color theme mode, and Break Timer settings.
+- **Custom Media, Photo Folders, Resize & Playlists:** Persistent folder access tokens granted through Android's Storage Access Framework (SAF), scanned device photo albums, local music playlists, and resized photos saved locally to `Pictures/FAZA Player/Resized Photos` (leaving original photos intact).
+- **FAZA Doc Scanned Documents:** Document captures, edits, folders, and PDF/JPG exports live strictly inside sandboxed app-private storage (`files/faza_doc` and `cache/faza_doc_exports`) and use scoped temporary `FileProvider` URIs only when you explicitly choose **Share**.
+- **Local Profile & FAZA CRAZY Avatar:** Your selected **FAZA CRAZY** Material You geometric vector emoji, tone palette, optional display name, or Photo Picker image in the **Me** tab is stored strictly on-device.
 
 None of this locally stored data is transmitted to our servers.
 
@@ -105,11 +106,12 @@ FAZA Player follows least-privilege access and requests only permissions require
 
 | Permission | Purpose |
 | :--- | :--- |
-| `READ_MEDIA_VIDEO`, `READ_MEDIA_IMAGES`, `READ_MEDIA_AUDIO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` *(Android ≤ 12)* | Scan, organize, and play local video, photo, and audio folders stored on your device. |
+| `READ_MEDIA_VIDEO`, `READ_MEDIA_IMAGES`, `READ_MEDIA_AUDIO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` *(Android ≤ 12)* | Scan, organize, resize, and play local video, photo, and audio folders stored on your device (individual photo picks also use Android Photo Picker). |
+| `CAMERA` *(Optional — `android.hardware.camera` required=false)* | Requested only when you tap Camera Scan inside **FAZA Doc** to capture documents locally on-device. Never uploads or records background frames. |
 | `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` | Discover nearby devices and host offline peer-to-peer **FAZA TRANSFER** sessions over your local Wi-Fi or hotspot. |
 | `USE_BIOMETRIC` | Optional device fingerprint or face unlock for **Private Vault** (handled entirely by Android's secure biometric APIs). |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keep local music playing smoothly in the background with Android system media controls. |
-| `POST_NOTIFICATIONS` | Optional Break Timer eye-rest reminders and active media playback notification controls. |
+| `POST_NOTIFICATIONS` | Optional Break Timer eye-rest reminders, active media playback controls, and saved Resized Photo notifications. |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Check official GitHub Releases for updates, download release APKs you request, host local LAN sessions for offline FAZA TRANSFER, view the in-app Privacy Policy page, and open external links you tap. |
 
 ---
@@ -152,5 +154,5 @@ FAZA Player follows least-privilege access and requests only permissions require
 ---
 
 <div align="center">
-  <sub>© 2026 Gooin India Pvt. Ltd. · FAZA Player (<code>apk.faza.go</code>) · v1.5 (BETA) · Licensed under <a href="LICENSE">Apache License 2.0</a></sub>
+  <sub>© 2026 Gooin India Pvt. Ltd. · FAZA Player (<code>apk.faza.go</code>) · v1.6 (BETA) · Licensed under <a href="LICENSE">Apache License 2.0</a></sub>
 </div>

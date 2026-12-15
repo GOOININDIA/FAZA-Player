@@ -1,6 +1,7 @@
 package com.example.transfer
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -67,6 +68,14 @@ class FazaTransferViewModel(application: Application) : AndroidViewModel(applica
     private val _statusToast = MutableStateFlow<String?>(null)
     val statusToast: StateFlow<String?> = _statusToast.asStateFlow()
 
+    private val _quickShareAvailability = MutableStateFlow(
+        GoogleQuickShareManager.detectAvailability(appContext)
+    )
+    val quickShareAvailability: StateFlow<QuickShareAvailability> = _quickShareAvailability.asStateFlow()
+
+    private val _isPreparingQuickShare = MutableStateFlow(false)
+    val isPreparingQuickShare: StateFlow<Boolean> = _isPreparingQuickShare.asStateFlow()
+
     private val server = FazaTransferServer(
         context = appContext,
         getQueueItems = { _sendQueue.value },
@@ -86,6 +95,83 @@ class FazaTransferViewModel(application: Application) : AndroidViewModel(applica
 
     fun clearStatusToast() {
         _statusToast.value = null
+    }
+
+    fun refreshQuickShareAvailability() {
+        _quickShareAvailability.value = GoogleQuickShareManager.detectAvailability(appContext)
+    }
+
+    fun sendQueueViaQuickShare(launcherContext: Context) {
+        val queue = _sendQueue.value
+        if (queue.isEmpty()) {
+            _statusToast.value = "Add videos, photos, apps, or files first"
+            return
+        }
+        launchQuickShareForItems(launcherContext, queue)
+    }
+
+    fun sendSingleItemViaQuickShare(launcherContext: Context, item: TransferQueueItem) {
+        launchQuickShareForItems(launcherContext, listOf(item))
+    }
+
+    private fun launchQuickShareForItems(launcherContext: Context, items: List<TransferQueueItem>) {
+        if (_isPreparingQuickShare.value) return
+        viewModelScope.launch {
+            _isPreparingQuickShare.value = true
+            try {
+                val prepared = GoogleQuickShareManager.prepareShareableUris(appContext, items)
+                if (prepared.isEmpty()) {
+                    _statusToast.value = "Could not prepare selected files for Google Quick Share"
+                    return@launch
+                }
+                val result = withContext(Dispatchers.Main) {
+                    GoogleQuickShareManager.launchQuickShareSend(launcherContext, prepared)
+                }
+                _statusToast.value = result.message
+                if (result.launched) {
+                    val channelLabel = if (result.usedDirectQuickShare) {
+                        _quickShareAvailability.value.providerLabel
+                    } else {
+                        "Quick Share Sheet"
+                    }
+                    val now = System.currentTimeMillis()
+                    prepared.forEachIndexed { idx, (item, _) ->
+                        upsertTransferProgress(
+                            TransferProgressItem(
+                                id = "qs_${now}_${idx}_${item.id}",
+                                fileName = item.name,
+                                category = item.category,
+                                bytesTransferred = item.sizeBytes,
+                                totalBytes = item.sizeBytes,
+                                speedBytesPerSec = 0L,
+                                direction = TransferDirection.SEND,
+                                status = TransferStatus.COMPLETED,
+                                savedLocationLabel = channelLabel,
+                                updatedAtMs = now
+                            )
+                        )
+                    }
+                }
+            } finally {
+                _isPreparingQuickShare.value = false
+            }
+        }
+    }
+
+    fun openQuickShareReceive(launcherContext: Context) {
+        val opened = GoogleQuickShareManager.launchQuickShareReceive(launcherContext)
+        _statusToast.value = if (opened) {
+            "Opening Google Quick Share Receive"
+        } else {
+            "Enable Quick Share from your device Quick Settings panel to receive files"
+        }
+    }
+
+    fun openQuickShareSettings(launcherContext: Context) {
+        val opened = GoogleQuickShareManager.openQuickShareSettings(launcherContext)
+        if (!opened) {
+            _statusToast.value = "Open Android Settings → Connected devices → Quick Share"
+        }
     }
 
     fun startServer(customDeviceName: String? = null) {

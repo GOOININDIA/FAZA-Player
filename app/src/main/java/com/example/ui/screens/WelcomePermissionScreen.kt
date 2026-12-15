@@ -63,7 +63,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.FazaLogoBadge
+import com.example.ui.components.OrganicShapeBackdrop
+import com.example.ui.components.rememberBentoPalette
 import com.example.util.AndroidCompatHelper
 
 @Composable
@@ -78,7 +83,7 @@ fun WelcomePermissionScreen(
     var permissionDenied by remember { mutableStateOf(false) }
 
     val requiredPermissions = remember {
-        AndroidCompatHelper.requiredVideoPermissions()
+        AndroidCompatHelper.requiredInitialMediaPermissions()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -182,18 +187,24 @@ private fun WelcomeStepContent(onGetStarted: () -> Unit) {
             Spacer(modifier = Modifier.height(28.dp))
 
             WelcomeFeatureCard(
+                tone = BentoTone.SKY_BLUE,
+                organicShape = BentoOrganicShape.SCALLOP_FLOWER,
                 icon = Icons.Rounded.PlayCircle,
                 title = "Cinema-Grade Media3 Engine",
                 subtitle = "Smooth hardware & software decoding with automatic format compatibility."
             )
             Spacer(modifier = Modifier.height(12.dp))
             WelcomeFeatureCard(
+                tone = BentoTone.LAVENDER,
+                organicShape = BentoOrganicShape.CLOUD_CLOVER,
                 icon = Icons.Rounded.Tune,
                 title = "Customizable Permanent Overlays",
                 subtitle = "Position, angle, scale, and style Now Playing, Channel, Running Time, and Next Up."
             )
             Spacer(modifier = Modifier.height(12.dp))
             WelcomeFeatureCard(
+                tone = BentoTone.MINT_TEAL,
+                organicShape = BentoOrganicShape.SOFT_HEXAGON,
                 icon = Icons.Rounded.Timer,
                 title = "Smart 10-Second Eye-Rest Break",
                 subtitle = "Optional midpoint pause countdown that resumes from the exact millisecond."
@@ -210,7 +221,7 @@ private fun WelcomeStepContent(onGetStarted: () -> Unit) {
                 onClick = onGetStarted,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp)
                     .testTag("welcome_get_started_button"),
                 shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -235,47 +246,57 @@ private fun WelcomeStepContent(onGetStarted: () -> Unit) {
 
 @Composable
 private fun WelcomeFeatureCard(
+    tone: BentoTone,
+    organicShape: BentoOrganicShape,
     icon: ImageVector,
     title: String,
     subtitle: String
 ) {
+    val palette = rememberBentoPalette(tone)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(24.dp),
+        color = palette.container,
+        border = BorderStroke(1.dp, palette.border)
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OrganicShapeBackdrop(
+                shape = organicShape,
+                color = palette.watermark,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.BottomEnd)
+                    .size(94.dp)
+                    .padding(top = 12.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                ExpressiveIconBadge(
+                    icon = icon,
+                    shape = organicShape,
+                    containerColor = palette.badgeBg,
+                    iconTint = palette.badgeIcon,
+                    size = 46.dp,
+                    iconSize = 22.dp
                 )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onContainer
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.subtitle
+                    )
+                }
             }
         }
     }
@@ -298,24 +319,19 @@ private fun PermissionStepContent(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (permissionDenied) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.primaryContainer
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (permissionDenied) Icons.Rounded.WarningAmber else Icons.Rounded.FolderOpen,
-                    contentDescription = "Video access permission",
-                    tint = if (permissionDenied) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
+            Spacer(modifier = Modifier.height(20.dp))
+            val emblemPalette = rememberBentoPalette(
+                if (permissionDenied) BentoTone.WARM_PEACH else BentoTone.SKY_BLUE
+            )
+            ExpressiveIconBadge(
+                icon = if (permissionDenied) Icons.Rounded.WarningAmber else Icons.Rounded.FolderOpen,
+                shape = BentoOrganicShape.SCALLOP_FLOWER,
+                containerColor = emblemPalette.container,
+                iconTint = emblemPalette.badgeIcon,
+                size = 92.dp,
+                iconSize = 42.dp,
+                contentDescription = "Video access permission"
+            )
 
             Spacer(modifier = Modifier.height(22.dp))
             Text(
@@ -341,18 +357,31 @@ private fun PermissionStepContent(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+            val privacyPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                shape = RoundedCornerShape(26.dp),
+                color = privacyPalette.container,
+                border = BorderStroke(1.dp, privacyPalette.border)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    PermissionBullet("Automatically scans authorized device video folders via Android MediaStore")
+                Column(modifier = Modifier.padding(18.dp)) {
+                    PermissionBullet(
+                        text = "Automatically scans all authorized device video & photo folders via Android MediaStore",
+                        tint = privacyPalette.badgeIcon,
+                        textColor = privacyPalette.onContainer
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    PermissionBullet("Supports Storage Access Framework (SAF) to add any custom folder & subfolders")
+                    PermissionBullet(
+                        text = "Supports Storage Access Framework (SAF) to add any custom folder & subfolders",
+                        tint = privacyPalette.badgeIcon,
+                        textColor = privacyPalette.onContainer
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    PermissionBullet("100% private — your videos never leave your device")
+                    PermissionBullet(
+                        text = "100% private — your videos never leave your device",
+                        tint = privacyPalette.badgeIcon,
+                        textColor = privacyPalette.onContainer
+                    )
                 }
             }
         }
@@ -440,12 +469,16 @@ private fun PermissionStepContent(
 }
 
 @Composable
-private fun PermissionBullet(text: String) {
+private fun PermissionBullet(
+    text: String,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    textColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+) {
     Row(verticalAlignment = Alignment.Top) {
         Icon(
             imageVector = Icons.Rounded.CheckCircle,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = tint,
             modifier = Modifier
                 .padding(top = 2.dp)
                 .size(18.dp)
@@ -454,7 +487,7 @@ private fun PermissionBullet(text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = textColor
         )
     }
 }

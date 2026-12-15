@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ScreenLockRotation
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SmartDisplay
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -123,11 +125,17 @@ import com.example.data.model.OverlayElementConfig
 import com.example.data.model.PlayerUiSettings
 import com.example.data.model.ResizeModeOption
 import com.example.data.model.RunningTimeTheme
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ChannelIconPositionSelector
+import com.example.ui.components.ChannelIconSizeEditor
 import com.example.ui.components.ChannelNameStyleEditor
+import com.example.ui.components.ChannelWatermarkLayout
+import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.SettingsToggleRow
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatRunningTime
+import com.example.ui.components.rememberBentoPalette
 import com.example.ui.player.PlaybackGestureTutorialOverlay
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
@@ -246,7 +254,7 @@ fun PlayerUiSettingsScreen(
             subtitle = buildString {
                 append(if (livePlayerUi.gestureControlsEnabled) "Gestures On" else "Gestures Off")
                 append(" • ")
-                append(if (livePlayerUi.autoRotateEnabled) "Auto-Rotate" else "Manual Rotate")
+                append(if (livePlayerUi.autoRotateEnabled) "Auto-Rotate On" else "Auto-Rotate Off")
                 append(" • ")
                 append(livePlayerUi.resizeMode.label)
             },
@@ -282,6 +290,36 @@ fun PlayerUiSettingsScreen(
             },
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
             isActiveFeature = livePlayerUi.extraVolumeEnabled
+        ),
+        PlayingUiSectionSpec(
+            index = 8,
+            title = stringResource(R.string.player_auto_rotate_section_title),
+            subtitle = if (livePlayerUi.autoRotateEnabled) {
+                "On • Rotates with device tilt"
+            } else {
+                "Off • Orientation locked"
+            },
+            icon = if (livePlayerUi.autoRotateEnabled) {
+                Icons.Rounded.ScreenRotation
+            } else {
+                Icons.Rounded.ScreenLockRotation
+            },
+            isActiveFeature = livePlayerUi.autoRotateEnabled
+        ),
+        PlayingUiSectionSpec(
+            index = 9,
+            title = stringResource(R.string.player_tap_to_hide_section_title),
+            subtitle = when {
+                !livePlayerUi.tapToHidePlayingUi -> "Off • Auto-hide only • Optional"
+                livePlayerUi.tapToHideLandscapeOverlays -> "On (Controls & Overlays) • Optional"
+                else -> "On (Controls) • Optional"
+            },
+            icon = if (livePlayerUi.tapToHidePlayingUi) {
+                Icons.Rounded.VisibilityOff
+            } else {
+                Icons.Rounded.Visibility
+            },
+            isActiveFeature = livePlayerUi.tapToHidePlayingUi
         )
     )
     var expandedSection by rememberSaveable {
@@ -305,96 +343,56 @@ fun PlayerUiSettingsScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top Studio Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                ) {
-                    IconButton(
-                        onClick = onBack,
+            // Fresh & Clean Studio Top Bar
+            FreshSubScreenHeader(
+                title = "Player",
+                subtitle = "Overlays, gestures, controls & break timer",
+                onBack = onBack,
+                backTestTag = "player_ui_back_button",
+                trailingContent = {
+                    Surface(
+                        onClick = {
+                            onResetChannelIcon()
+                            applyPlayerUiChange(PlayerUiSettings())
+                            onUpdateBreakSettings(BreakSettings())
+                            onSetContinueVideoDuringCall(false)
+                            onSetContinueAudioDuringCall(false)
+                            Toast.makeText(context, "Playing UI reset to defaults", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        ),
+                        shadowElevation = 1.dp,
                         modifier = Modifier
-                            .size(44.dp)
-                            .testTag("player_ui_back_button")
+                            .heightIn(min = 40.dp)
+                            .testTag("player_ui_reset_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Reset Playing UI",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Reset",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Playing UI Studio",
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Landscape overlays, controls & break timer",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Surface(
-                    onClick = {
-                        onResetChannelIcon()
-                        applyPlayerUiChange(PlayerUiSettings())
-                        onUpdateBreakSettings(BreakSettings())
-                        onSetContinueVideoDuringCall(false)
-                        onSetContinueAudioDuringCall(false)
-                        Toast.makeText(context, "Playing UI reset to defaults", Toast.LENGTH_SHORT).show()
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .testTag("player_ui_reset_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.RestartAlt,
-                            contentDescription = "Reset Playing UI",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Reset",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
+            )
 
             // Live 16:9 Cinema Monitor Preview
             PlayerOverlayLivePreview(
@@ -403,7 +401,7 @@ fun PlayerUiSettingsScreen(
                 selectedTab = expandedSection ?: -1,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
             )
 
             HorizontalDivider(
@@ -417,7 +415,7 @@ fun PlayerUiSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Now Playing
@@ -533,27 +531,33 @@ fun PlayerUiSettingsScreen(
                                                     ),
                                                     modifier = Modifier.weight(1f, fill = false)
                                                 ) {
-                                                    Row(
+                                                    val inlineIconDp = (livePlayerUi.channelIconSizeDp * 0.85f)
+                                                        .coerceIn(16f, 48f)
+                                                        .dp
+                                                    ChannelWatermarkLayout(
+                                                        iconPosition = livePlayerUi.channelIconPosition,
+                                                        showName = livePlayerUi.channelShowName,
+                                                        horizontalSpacing = 8.dp,
+                                                        verticalSpacing = 4.dp,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        if (customIconFile != null) {
-                                                            AsyncImage(
-                                                                model = customIconFile,
-                                                                contentDescription = "Selected Channel Icon",
-                                                                modifier = Modifier.size(30.dp),
-                                                                contentScale = ContentScale.Fit
-                                                            )
-                                                        } else {
-                                                            Image(
-                                                                painter = painterResource(id = R.drawable.faza_logo),
-                                                                contentDescription = "Default Channel Icon",
-                                                                modifier = Modifier.size(30.dp),
-                                                                contentScale = ContentScale.Fit
-                                                            )
-                                                        }
-                                                        if (livePlayerUi.channelShowName) {
+                                                        icon = {
+                                                            if (customIconFile != null) {
+                                                                AsyncImage(
+                                                                    model = customIconFile,
+                                                                    contentDescription = "Selected Channel Icon",
+                                                                    modifier = Modifier.size(inlineIconDp),
+                                                                    contentScale = ContentScale.Fit
+                                                                )
+                                                            } else {
+                                                                Image(
+                                                                    painter = painterResource(id = R.drawable.faza_logo),
+                                                                    contentDescription = "Default Channel Icon",
+                                                                    modifier = Modifier.size(inlineIconDp),
+                                                                    contentScale = ContentScale.Fit
+                                                                )
+                                                            }
+                                                        },
+                                                        name = {
                                                             Text(
                                                                 text = livePlayerUi.resolvedChannelName,
                                                                 style = buildChannelNameTextStyle(
@@ -563,7 +567,7 @@ fun PlayerUiSettingsScreen(
                                                                 modifier = Modifier.widthIn(max = 128.dp)
                                                             )
                                                         }
-                                                    }
+                                                    )
                                                 }
 
                                                 Button(
@@ -602,6 +606,24 @@ fun PlayerUiSettingsScreen(
                                                     Text("Use Default App Icon")
                                                 }
                                             }
+
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            ChannelIconSizeEditor(
+                                                iconSizeDp = livePlayerUi.channelIconSizeDp,
+                                                enabled = livePlayerUi.appIcon.enabled,
+                                                onSizeChange = { newSize ->
+                                                    applyPlayerUiChange(livePlayerUi.copy(channelIconSizeDp = newSize))
+                                                }
+                                            )
+
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            ChannelIconPositionSelector(
+                                                selectedPosition = livePlayerUi.channelIconPosition,
+                                                enabled = livePlayerUi.appIcon.enabled && livePlayerUi.channelShowName,
+                                                onSelect = { position ->
+                                                    applyPlayerUiChange(livePlayerUi.copy(channelIconPosition = position))
+                                                }
+                                            )
 
                                             Spacer(modifier = Modifier.height(14.dp))
                                             OutlinedTextField(
@@ -655,8 +677,8 @@ fun PlayerUiSettingsScreen(
                                 icon = Icons.Rounded.Tv,
                                 config = livePlayerUi.appIcon,
                                 sizeRange = 20f..64f,
-                                sizeLabel = "Icon Size",
-                                sizeUnit = "dp",
+                                sizeLabel = "Channel Name Size",
+                                sizeUnit = "pt",
                                 alwaysShowPositionSliders = true,
                                 testTagPrefix = "channel",
                                 onConfigChange = { applyPlayerUiChange(livePlayerUi.copy(appIcon = it)) }
@@ -869,6 +891,22 @@ fun PlayerUiSettingsScreen(
                                             }
                                         )
                                         SettingsToggleRow(
+                                            title = stringResource(R.string.player_tap_to_hide_toggle_title),
+                                            subtitle = stringResource(R.string.player_tap_to_hide_toggle_subtitle),
+                                            icon = if (livePlayerUi.tapToHidePlayingUi) {
+                                                Icons.Rounded.VisibilityOff
+                                            } else {
+                                                Icons.Rounded.Visibility
+                                            },
+                                            checked = livePlayerUi.tapToHidePlayingUi,
+                                            onCheckedChange = { enabled ->
+                                                applyPlayerUiChange(
+                                                    livePlayerUi.copy(tapToHidePlayingUi = enabled)
+                                                )
+                                            },
+                                            testTag = "player_ui_tap_to_hide_controls_toggle"
+                                        )
+                                        SettingsToggleRow(
                                             title = "Playing UI Gestures",
                                             subtitle = "Swipe to seek, brightness & volume, tap & swipe for speed, hold for 2x, pinch to zoom",
                                             icon = Icons.Rounded.Swipe,
@@ -899,10 +937,16 @@ fun PlayerUiSettingsScreen(
                                         SettingsToggleRow(
                                             title = stringResource(R.string.player_auto_rotate_title),
                                             subtitle = stringResource(R.string.player_auto_rotate_subtitle),
-                                            icon = Icons.Rounded.ScreenRotation,
+                                            icon = if (livePlayerUi.autoRotateEnabled) {
+                                                Icons.Rounded.ScreenRotation
+                                            } else {
+                                                Icons.Rounded.ScreenLockRotation
+                                            },
                                             checked = livePlayerUi.autoRotateEnabled,
-                                            onCheckedChange = {
-                                                applyPlayerUiChange(livePlayerUi.copy(autoRotateEnabled = it))
+                                            onCheckedChange = { enabled ->
+                                                applyPlayerUiChange(
+                                                    livePlayerUi.copy(autoRotateEnabled = enabled)
+                                                )
                                             },
                                             testTag = "player_ui_auto_rotate_toggle"
                                         )
@@ -1305,6 +1349,185 @@ fun PlayerUiSettingsScreen(
                     }
                 }
 
+                // 9. Auto-Rotate in Player Settings
+                item(key = "section_auto_rotate") {
+                    val spec = sectionSpecs[8]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 8,
+                        onToggle = { expandedSection = if (expandedSection == 8) null else 8 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ScreenRotation,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.player_auto_rotate_optional_note),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)) {
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        StudioSectionLabel("AUTO-ROTATE")
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SettingsToggleRow(
+                                        title = stringResource(R.string.player_auto_rotate_title),
+                                        subtitle = stringResource(R.string.player_auto_rotate_subtitle),
+                                        icon = if (livePlayerUi.autoRotateEnabled) {
+                                            Icons.Rounded.ScreenRotation
+                                        } else {
+                                            Icons.Rounded.ScreenLockRotation
+                                        },
+                                        checked = livePlayerUi.autoRotateEnabled,
+                                        onCheckedChange = { enabled ->
+                                            applyPlayerUiChange(
+                                                livePlayerUi.copy(autoRotateEnabled = enabled)
+                                            )
+                                        },
+                                        testTag = "player_ui_auto_rotate_section_toggle"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 10. Tap to Hide Playing UI (Optional)
+                item(key = "section_tap_to_hide_playing_ui") {
+                    val spec = sectionSpecs[9]
+                    PlayingUiExpandableSectionCard(
+                        spec = spec,
+                        expanded = expandedSection == 9,
+                        onToggle = { expandedSection = if (expandedSection == 9) null else 9 }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VisibilityOff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.player_tap_to_hide_optional_note),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)) {
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        StudioSectionLabel("TAP TO HIDE PLAYING UI (OPTIONAL)")
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SettingsToggleRow(
+                                        title = stringResource(R.string.player_tap_to_hide_toggle_title),
+                                        subtitle = stringResource(R.string.player_tap_to_hide_toggle_subtitle),
+                                        icon = if (livePlayerUi.tapToHidePlayingUi) {
+                                            Icons.Rounded.VisibilityOff
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        checked = livePlayerUi.tapToHidePlayingUi,
+                                        onCheckedChange = { enabled ->
+                                            applyPlayerUiChange(
+                                                livePlayerUi.copy(tapToHidePlayingUi = enabled)
+                                            )
+                                        },
+                                        testTag = "player_ui_tap_to_hide_section_toggle"
+                                    )
+
+                                    AnimatedVisibility(
+                                        visible = livePlayerUi.tapToHidePlayingUi,
+                                        enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                                    ) {
+                                        Column {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                                            )
+                                            SettingsToggleRow(
+                                                title = stringResource(R.string.player_tap_to_hide_overlays_title),
+                                                subtitle = stringResource(R.string.player_tap_to_hide_overlays_subtitle),
+                                                icon = Icons.Rounded.TouchApp,
+                                                checked = livePlayerUi.tapToHideLandscapeOverlays,
+                                                onCheckedChange = { hideOverlays ->
+                                                    applyPlayerUiChange(
+                                                        livePlayerUi.copy(tapToHideLandscapeOverlays = hideOverlays)
+                                                    )
+                                                },
+                                                testTag = "player_ui_tap_to_hide_overlays_toggle"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item(key = "bottom_spacer") {
                     Spacer(modifier = Modifier.height(14.dp))
                 }
@@ -1338,18 +1561,35 @@ private fun PlayingUiExpandableSectionCard(
         label = "playing_ui_chevron_${spec.index}"
     )
 
+    val sectionTone = remember(spec.index) {
+        val tones = listOf(
+            BentoTone.SKY_BLUE,
+            BentoTone.LAVENDER,
+            BentoTone.ICE_CYAN,
+            BentoTone.WARM_PEACH,
+            BentoTone.MINT_TEAL,
+            BentoTone.SOFT_ORCHID,
+            BentoTone.SAGE_GREEN,
+            BentoTone.SKY_BLUE,
+            BentoTone.LAVENDER
+        )
+        tones[spec.index % tones.size]
+    }
+    val tonePalette = rememberBentoPalette(sectionTone)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("player_ui_tab_${spec.index}"),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
         border = BorderStroke(
             width = if (expanded) 1.5.dp else 1.dp,
             color = if (expanded) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                tonePalette.onContainer.copy(alpha = 0.35f)
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)
             }
         )
     ) {
@@ -1358,29 +1598,23 @@ private fun PlayingUiExpandableSectionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (expanded) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = if (spec.index % 2 == 0) CircleShape else RoundedCornerShape(14.dp),
+                    color = tonePalette.container,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(
-                        imageVector = spec.icon,
-                        contentDescription = spec.title,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = spec.icon,
+                            contentDescription = spec.title,
+                            tint = tonePalette.onContainer,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
 
                 Column(
@@ -1783,7 +2017,7 @@ private fun PlayerOverlayLivePreview(
                 if (playerUi.appIcon.enabled) {
                     val cfg = playerUi.appIcon
                     val isFocused = selectedTab == 1
-                    val iconSizeDp = (cfg.fontSizeSp * 0.72f).coerceIn(16f, 40f).dp
+                    val iconSizeDp = (playerUi.channelIconSizeDp * 0.72f).coerceIn(12f, 52f).dp
                     val nameSizeSp = (cfg.fontSizeSp * 0.36f).coerceIn(9f, 16f).sp
                     val customIconFile = remember(playerUi.channelCustomIconPath) {
                         playerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
@@ -1794,9 +2028,11 @@ private fun PlayerOverlayLivePreview(
                         containerHeightPx = heightPx,
                         edgePaddingPx = 0
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ChannelWatermarkLayout(
+                            iconPosition = playerUi.channelIconPosition,
+                            showName = playerUi.channelShowName,
+                            horizontalSpacing = 4.dp,
+                            verticalSpacing = 2.dp,
                             modifier = Modifier.let {
                                 if (isFocused) {
                                     it
@@ -1807,33 +2043,34 @@ private fun PlayerOverlayLivePreview(
                                 } else {
                                     it
                                 }
-                            }
-                        ) {
-                            if (customIconFile != null) {
-                                AsyncImage(
-                                    model = customIconFile,
-                                    contentDescription = "Channel Icon Preview",
-                                    modifier = Modifier.size(iconSizeDp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(iconSizeDp * 0.62f)
-                                        .clipToBounds(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.faza_logo),
+                            },
+                            icon = {
+                                if (customIconFile != null) {
+                                    AsyncImage(
+                                        model = customIconFile,
                                         contentDescription = "Channel Icon Preview",
-                                        modifier = Modifier
-                                            .requiredSize(iconSizeDp)
-                                            .offset(x = iconSizeDp * 0.025f, y = -iconSizeDp * 0.04f),
+                                        modifier = Modifier.size(iconSizeDp),
                                         contentScale = ContentScale.Fit
                                     )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(iconSizeDp * 0.62f)
+                                            .clipToBounds(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.faza_logo),
+                                            contentDescription = "Channel Icon Preview",
+                                            modifier = Modifier
+                                                .requiredSize(iconSizeDp)
+                                                .offset(x = iconSizeDp * 0.025f, y = -iconSizeDp * 0.04f),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    }
                                 }
-                            }
-                            if (playerUi.channelShowName) {
+                            },
+                            name = {
                                 Text(
                                     text = playerUi.resolvedChannelName,
                                     style = buildChannelNameTextStyle(
@@ -1843,7 +2080,7 @@ private fun PlayerOverlayLivePreview(
                                     modifier = Modifier.widthIn(max = 110.dp)
                                 )
                             }
-                        }
+                        )
                     }
                 }
 

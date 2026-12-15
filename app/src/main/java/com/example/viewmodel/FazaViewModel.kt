@@ -5,12 +5,16 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -25,6 +29,7 @@ import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.BreakSettings
 import com.example.data.model.HwSettings
+import com.example.data.model.PhotosSettings
 import com.example.data.model.PlayerUiSettings
 import com.example.data.model.SubtitleStylePreset
 import com.example.data.model.ThemeMode
@@ -40,6 +45,7 @@ import com.example.photos.PhotoLibraryRepository
 import com.example.util.AndroidCompatHelper
 import com.example.util.ApkDownloadState
 import com.example.util.AppUpdateDownloader
+import com.example.util.PhotoAccessLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -127,6 +133,9 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private val _hasVideoPermission = MutableStateFlow(checkVideoPermission())
     val hasVideoPermission: StateFlow<Boolean> = _hasVideoPermission.asStateFlow()
 
+    private val _photoAccessLevel = MutableStateFlow(checkPhotoAccessLevel())
+    val photoAccessLevel: StateFlow<PhotoAccessLevel> = _photoAccessLevel.asStateFlow()
+
     private val _hasPhotoPermission = MutableStateFlow(checkPhotoPermission())
     val hasPhotoPermission: StateFlow<Boolean> = _hasPhotoPermission.asStateFlow()
 
@@ -155,9 +164,43 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private var lastSuccessfulUpdateCheckMs = 0L
     private var lastPopupShownVersion: String? = null
     private var downloadPollJob: Job? = null
+    private var photoObserverDebounceJob: Job? = null
     private val isCheckingUpdateAtomic = AtomicBoolean(false)
     private var lastRecordedProgressUri: String? = null
     private var lastRecordedProgressAtMs: Long = 0L
+
+    @Volatile
+    private var photoMediaDirty = true
+
+    @Volatile
+    private var pendingPhotoRescan = false
+    private var lastScannedPhotoAccessLevel: PhotoAccessLevel? = null
+    private var lastMediaStorePhotoSignature: String? = null
+
+    private val _hasAutoRequestedPhotoPermission = MutableStateFlow(false)
+    val hasAutoRequestedPhotoPermission: StateFlow<Boolean> = _hasAutoRequestedPhotoPermission.asStateFlow()
+
+    fun markAutoRequestedPhotoPermission() {
+        _hasAutoRequestedPhotoPermission.value = true
+    }
+
+    private val photoMediaObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            super.onChange(selfChange, uri)
+            photoMediaDirty = true
+            if (checkPhotoPermission()) {
+                photoObserverDebounceJob?.cancel()
+                photoObserverDebounceJob = viewModelScope.launch {
+                    delay(750L)
+                    if (_isScanningPhotos.value) {
+                        pendingPhotoRescan = true
+                    } else {
+                        scanPhotos(force = true)
+                    }
+                }
+            }
+        }
+    }
 
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -187,10 +230,12 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         registerConnectivityCallback()
+        registerPhotoMediaObserver()
         viewModelScope.launch {
             val initialSettings = settingsStore.settingsFlow.first()
             _hasVideoPermission.value = checkVideoPermission()
-            _hasPhotoPermission.value = checkPhotoPermission()
+            _photoAccessLevel.value = checkPhotoAccessLevel()
+            _hasPhotoPermission.value = _photoAccessLevel.value != PhotoAccessLevel.NONE
 
             if (initialSettings.onboardingCompleted &&
                 initialSettings.lastSeenWhatsNewVersionCode < BuildConfig.VERSION_CODE
@@ -238,7 +283,29 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         }.getOrDefault(false)
     }
 
+    private fun registerPhotoMediaObserver() {
+        runCatching {
+            appContext.contentResolver.registerContentObserver(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                true,
+                photoMediaObserver
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val volumeUri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                if (volumeUri != MediaStore.Images.Media.EXTERNAL_CONTENT_URI) {
+                    appContext.contentResolver.registerContentObserver(
+                        volumeUri,
+                        true,
+                        photoMediaObserver
+                    )
+                }
+            }
+        }
+    }
+
     fun checkVideoPermission(): Boolean = AndroidCompatHelper.hasVideoLibraryAccess(appContext)
+
+    fun checkPhotoAccessLevel(): PhotoAccessLevel = AndroidCompatHelper.getPhotoAccessLevel(appContext)
 
     fun checkPhotoPermission(): Boolean = AndroidCompatHelper.hasPhotoLibraryAccess(appContext)
 
@@ -246,12 +313,42 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         val granted = checkVideoPermission()
         _hasVideoPermission.value = granted
         scanLibrary(force = true)
+        refreshPhotoPermissionAndScan()
     }
 
     fun refreshPhotoPermissionAndScan() {
-        val granted = checkPhotoPermission()
-        _hasPhotoPermission.value = granted
+        val level = checkPhotoAccessLevel()
+        _photoAccessLevel.value = level
+        _hasPhotoPermission.value = level != PhotoAccessLevel.NONE
+        photoMediaDirty = true
         scanPhotos(force = true)
+    }
+
+    /**
+     * Checks whether photo permissions or MediaStore contents actually changed before triggering
+     * a scan, preventing unnecessary repeated full-device scans on tab switches or ON_RESUME.
+     */
+    fun syncPhotosIfNeeded() {
+        val level = checkPhotoAccessLevel()
+        val levelChanged = level != lastScannedPhotoAccessLevel
+        _photoAccessLevel.value = level
+        _hasPhotoPermission.value = level != PhotoAccessLevel.NONE
+
+        if (levelChanged || !hasCompletedInitialPhotoScan || photoMediaDirty) {
+            scanPhotos(force = true)
+            return
+        }
+
+        if (level == PhotoAccessLevel.NONE) return
+        if (_isScanningPhotos.value) return
+
+        viewModelScope.launch {
+            val currentSig = photoRepo.queryMediaStoreSignature()
+            if (currentSig != lastMediaStorePhotoSignature) {
+                photoMediaDirty = true
+                scanPhotos(force = true)
+            }
+        }
     }
 
     fun completeOnboarding() {
@@ -259,7 +356,11 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             settingsStore.setOnboardingCompleted(true)
             settingsStore.setLastSeenWhatsNewVersionCode(BuildConfig.VERSION_CODE)
             _hasVideoPermission.value = checkVideoPermission()
+            val photoLevel = checkPhotoAccessLevel()
+            _photoAccessLevel.value = photoLevel
+            _hasPhotoPermission.value = photoLevel != PhotoAccessLevel.NONE
             scanLibrary(force = true)
+            scanPhotos(force = true)
         }
     }
 
@@ -312,25 +413,51 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removeSafFolders(treeUriStrings: Collection<String>) {
+        if (treeUriStrings.isEmpty()) return
+        viewModelScope.launch {
+            treeUriStrings.forEach { uri ->
+                settingsStore.removeSavedFolderUri(uri)
+            }
+            scanLibrary(force = true)
+        }
+    }
+
     fun scanPhotos(force: Boolean = false) {
-        if (_isScanningPhotos.value) return
-        if (!force && hasCompletedInitialPhotoScan) return
+        if (_isScanningPhotos.value) {
+            if (force) pendingPhotoRescan = true
+            return
+        }
+        if (!force && hasCompletedInitialPhotoScan && !photoMediaDirty) return
         viewModelScope.launch {
             _isScanningPhotos.value = true
             try {
                 val currentSettings = settingsStore.settingsFlow.first()
-                val includeMediaStore = checkPhotoPermission()
+                val level = checkPhotoAccessLevel()
+                _photoAccessLevel.value = level
+                val includeMediaStore = level != PhotoAccessLevel.NONE
                 _hasPhotoPermission.value = includeMediaStore
-                _photoAlbums.value = photoRepo.scanPhotoAlbums(
+                val signature = if (includeMediaStore) photoRepo.queryMediaStoreSignature() else ""
+                val scanned = photoRepo.scanPhotoAlbums(
                     includeMediaStore = includeMediaStore,
                     savedFolderUris = currentSettings.savedPhotoFolderUris,
                     savedPickedUris = currentSettings.savedPickedPhotoUris
                 )
+                if (_photoAlbums.value != scanned) {
+                    _photoAlbums.value = scanned
+                }
+                lastScannedPhotoAccessLevel = level
+                lastMediaStorePhotoSignature = signature
+                photoMediaDirty = false
                 hasCompletedInitialPhotoScan = true
             } catch (e: Exception) {
                 Log.e(TAG, "Failed scanning photo library", e)
             } finally {
                 _isScanningPhotos.value = false
+                if (pendingPhotoRescan) {
+                    pendingPhotoRescan = false
+                    scanPhotos(force = true)
+                }
             }
         }
     }
@@ -369,6 +496,17 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removePickedPhotos(uriStrings: Collection<String>) {
+        if (uriStrings.isEmpty()) return
+        viewModelScope.launch {
+            uriStrings.forEach { uri ->
+                photoRepo.removePickedPhoto(uri)
+                settingsStore.removeSavedPickedPhotoUri(uri)
+            }
+            scanPhotos(force = true)
+        }
+    }
+
     fun addPhotoSafFolder(treeUri: Uri) {
         viewModelScope.launch {
             runCatching {
@@ -385,6 +523,16 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     fun removePhotoSafFolder(treeUriString: String) {
         viewModelScope.launch {
             settingsStore.removeSavedPhotoFolderUri(treeUriString)
+            scanPhotos(force = true)
+        }
+    }
+
+    fun removePhotoSafFolders(treeUriStrings: Collection<String>) {
+        if (treeUriStrings.isEmpty()) return
+        viewModelScope.launch {
+            treeUriStrings.forEach { uri ->
+                settingsStore.removeSavedPhotoFolderUri(uri)
+            }
             scanPhotos(force = true)
         }
     }
@@ -406,6 +554,29 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             }
             _activeSession.value = PlaybackSession(
                 playlist = folder.videos,
+                startIndex = safeIndex,
+                resumePositionMs = resumePos
+            )
+        }
+    }
+
+    fun playSelectedVideos(videos: List<VideoItem>, startIndex: Int = 0) {
+        if (videos.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, videos.lastIndex)
+        val target = videos[safeIndex]
+        markVideoOpened(target)
+        val shouldContinue = settings.value.continueVideoPlaying
+        viewModelScope.launch {
+            val resumePos = if (shouldContinue) {
+                val history = historyDao.getByUri(target.uriString)
+                history?.lastPositionMs?.takeIf {
+                    target.durationMs <= 0L || it < target.durationMs - 3_000L
+                } ?: 0L
+            } else {
+                0L
+            }
+            _activeSession.value = PlaybackSession(
+                playlist = videos,
                 startIndex = safeIndex,
                 resumePositionMs = resumePos
             )
@@ -680,17 +851,47 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setContinueAudioDuringCall(enabled) }
     }
 
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setAutoCheckUpdates(enabled) }
+    }
+
+    fun setDefaultStartTab(tab: com.example.data.model.MainTab) {
+        viewModelScope.launch { settingsStore.setDefaultStartTab(tab) }
+    }
+
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setSoundEffectsEnabled(enabled) }
+    }
+
+    fun setMuteSoundEffectsInSilentOrDnd(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setMuteSoundEffectsInSilentOrDnd(enabled) }
+    }
+
+    fun setSoundEffectsVolume(volume: Float) {
+        viewModelScope.launch { settingsStore.setSoundEffectsVolume(volume) }
+    }
+
+    fun resetGeneralAppSettings() {
+        viewModelScope.launch { settingsStore.resetGeneralAppSettings() }
+    }
+
     fun saveProfilePhoto(sourceUri: Uri) {
         viewModelScope.launch {
             val savedPath = withContext(Dispatchers.IO) {
                 runCatching {
                     val destFile = File(appContext.filesDir, "faza_profile_avatar_${System.currentTimeMillis()}.jpg")
-                    // Clean up previous avatar files
-                    appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
-                        ?.forEach { it.delete() }
-                    appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    val copied = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                         destFile.outputStream().use { output -> input.copyTo(output) }
+                        true
+                    } ?: false
+                    if (!copied || !destFile.exists() || destFile.length() <= 0L) {
+                        destFile.delete()
+                        return@runCatching null
                     }
+                    // Clean up older avatar files only after the new file is safely stored
+                    appContext.filesDir.listFiles()
+                        ?.filter { it.name.startsWith("faza_profile_avatar_") && it.name != destFile.name }
+                        ?.forEach { it.delete() }
                     destFile.absolutePath
                 }.getOrNull()
             }
@@ -706,6 +907,28 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                 appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
                     ?.forEach { it.delete() }
             }
+            settingsStore.setProfileAvatarPath(null)
+        }
+    }
+
+    fun selectProfileEmoji(emoji: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
+                    ?.forEach { it.delete() }
+            }
+            settingsStore.setProfileAvatarEmoji(emoji)
+            settingsStore.setProfileAvatarPath(null)
+        }
+    }
+
+    fun selectProfileEmojiTone(tone: com.example.data.model.MaterialYouEmojiTone) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                appContext.filesDir.listFiles()?.filter { it.name.startsWith("faza_profile_avatar_") }
+                    ?.forEach { it.delete() }
+            }
+            settingsStore.setProfileAvatarEmojiTone(tone)
             settingsStore.setProfileAvatarPath(null)
         }
     }
@@ -761,11 +984,16 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.updateHwSettings(hwSettings) }
     }
 
+    fun updatePhotosSettings(photosSettings: PhotosSettings) {
+        viewModelScope.launch { settingsStore.updatePhotosSettings(photosSettings) }
+    }
+
     fun updateVideoEqualizer(eqSettings: VideoEqualizerSettings) {
         viewModelScope.launch { settingsStore.updateVideoEqualizer(eqSettings) }
     }
 
     fun checkForUpdatesIfStale(forceIfNeverChecked: Boolean = false) {
+        if (!settings.value.autoCheckUpdates) return
         if (!_isOnline.value || _isCheckingUpdate.value) return
         val now = System.currentTimeMillis()
         val staleWindowMs = 10L * 60L * 1000L // 10 minutes
@@ -877,6 +1105,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         downloadPollJob?.cancel()
+        photoObserverDebounceJob?.cancel()
+        runCatching { appContext.contentResolver.unregisterContentObserver(photoMediaObserver) }
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
     }
 }

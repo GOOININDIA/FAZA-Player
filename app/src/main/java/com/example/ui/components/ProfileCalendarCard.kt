@@ -338,7 +338,9 @@ fun ProfileCalendarCard(
                                 softWrap = false
                             )
                         },
-                        modifier = Modifier.testTag("profile_calendar_filter_${filter.name.lowercase()}")
+                        modifier = Modifier
+                            .tabPopScale(selected = isSelected)
+                            .testTag("profile_calendar_filter_${filter.name.lowercase()}")
                     )
                 }
             }

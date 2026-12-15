@@ -53,6 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.VideoBookmarkEntity
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveEmptyStateCard
+import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.JetBrainsMonoFamily
 
@@ -124,35 +128,13 @@ fun BookmarksScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Top Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("bookmarks_screen_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.bookmark_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "${bookmarks.size} saved timestamps",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        FreshSubScreenHeader(
+            title = stringResource(R.string.bookmark_title),
+            subtitle = "${bookmarks.size} saved timestamps",
+            onBack = onBack,
+            backTestTag = "bookmarks_screen_back_button",
+            badgeText = "${bookmarks.size}"
+        )
 
         if (bookmarks.isNotEmpty()) {
             OutlinedTextField(
@@ -176,10 +158,10 @@ fun BookmarksScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
                     .testTag("bookmarks_search_input")
             )
         }
@@ -188,58 +170,34 @@ fun BookmarksScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(32.dp),
+                    .padding(20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bookmarks,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.bookmark_empty_library_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = stringResource(R.string.bookmark_empty_library_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                ExpressiveEmptyStateCard(
+                    tone = BentoTone.SOFT_ORCHID,
+                    organicShape = BentoOrganicShape.SCALLOP_FLOWER,
+                    icon = Icons.Rounded.Bookmarks,
+                    badgeLabel = if (searchQuery.isNotBlank()) "No Matches" else "Quick Timestamps",
+                    title = stringResource(R.string.bookmark_empty_library_title),
+                    description = stringResource(R.string.bookmark_empty_library_desc)
+                )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filteredBookmarks, key = { it.id }) { bookmark ->
                     val showHours = bookmark.durationMs >= 3_600_000L
                     Surface(
                         onClick = { onPlayBookmark(bookmark) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shadowElevation = 1.dp,
                         border = BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

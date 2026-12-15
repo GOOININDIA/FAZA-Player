@@ -7,7 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
@@ -44,10 +46,12 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,13 +69,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,19 +95,32 @@ import com.example.music.MusicPlayerSettings
 import com.example.music.MusicPlaylistWithTracks
 import com.example.music.MusicSortOption
 import com.example.music.MusicTrack
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveEmptyStateCard
+import com.example.ui.components.FazaLoadingScanScreen
+import com.example.ui.components.FazaScanContext
+import com.example.ui.components.FreshSelectionActionBar
+import com.example.ui.components.FreshSelectionTopBar
+import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.MultiSelectMediaHelper
 import com.example.ui.components.MusicArtworkThumb
 import com.example.ui.components.MusicMiniPlayerBar
 import com.example.ui.components.RightSlideBarDrawer
+import com.example.ui.components.SelectionBarAction
+import com.example.ui.components.SelectionCheckBadge
 import com.example.ui.components.SlideBarOptionRow
 import com.example.ui.components.SlideBarSectionHeader
+import com.example.ui.components.TabPopUpContent
 import com.example.ui.components.TopRightSlideBarButton
 import com.example.ui.components.formatDuration
+import com.example.ui.components.tabPopScale
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.util.AndroidCompatHelper
 import com.example.widget.LocalMusicWidgetProvider
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LocalMusicScreen(
     songs: List<MusicTrack>,
@@ -133,9 +154,15 @@ fun LocalMusicScreen(
     onDeletePlaylist: (Long) -> Unit,
     onAddSongToPlaylist: (Long, MusicTrack) -> Unit,
     onRemoveSongFromPlaylist: (Long, String) -> Unit,
+    onPlayNextTracks: (List<MusicTrack>) -> Unit = { tracks -> tracks.asReversed().forEach(onPlayNext) },
+    onAddSongsToPlaylist: (Long, List<MusicTrack>) -> Unit = { playlistId, tracks -> tracks.forEach { onAddSongToPlaylist(playlistId, it) } },
+    onCreatePlaylistWithTracks: (String, List<MusicTrack>) -> Unit = { name, tracks -> onCreatePlaylist(name, tracks.firstOrNull()) },
+    onRemoveSongsFromPlaylist: (Long, Set<String>) -> Unit = { playlistId, uris -> uris.forEach { onRemoveSongFromPlaylist(playlistId, it) } },
+    onDeletePlaylists: (Set<Long>) -> Unit = { ids -> ids.forEach(onDeletePlaylist) },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var selectedTab by remember { mutableStateOf(MusicLibraryTab.SONGS) }
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
@@ -143,8 +170,76 @@ fun LocalMusicScreen(
     var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     var showMusicSlideBar by remember { mutableStateOf(false) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var trackForPlaylistSheet by remember { mutableStateOf<MusicTrack?>(null) }
-    var pendingTrackForNewPlaylist by remember { mutableStateOf<MusicTrack?>(null) }
+    var tracksForPlaylistSheet by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
+    var pendingTracksForNewPlaylist by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
+
+    // Multi-selection state
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackUris by remember { mutableStateOf(emptySet<String>()) }
+    var selectedAlbumIds by remember { mutableStateOf(emptySet<String>()) }
+    var selectedFolderIds by remember { mutableStateOf(emptySet<String>()) }
+    var selectedPlaylistIds by remember { mutableStateOf(emptySet<Long>()) }
+    var showDeletePlaylistsConfirm by remember { mutableStateOf(false) }
+
+    fun exitSelectionMode() {
+        isSelectionMode = false
+        selectedTrackUris = emptySet()
+        selectedAlbumIds = emptySet()
+        selectedFolderIds = emptySet()
+        selectedPlaylistIds = emptySet()
+    }
+
+    fun toggleTrackSelection(track: MusicTrack) {
+        selectedTrackUris = if (track.uriString in selectedTrackUris) {
+            selectedTrackUris - track.uriString
+        } else {
+            selectedTrackUris + track.uriString
+        }
+    }
+
+    fun startTrackSelection(track: MusicTrack) {
+        isSelectionMode = true
+        selectedTrackUris = selectedTrackUris + track.uriString
+    }
+
+    fun toggleAlbumSelection(album: MusicAlbumGroup) {
+        selectedAlbumIds = if (album.id in selectedAlbumIds) {
+            selectedAlbumIds - album.id
+        } else {
+            selectedAlbumIds + album.id
+        }
+    }
+
+    fun startAlbumSelection(album: MusicAlbumGroup) {
+        isSelectionMode = true
+        selectedAlbumIds = selectedAlbumIds + album.id
+    }
+
+    fun toggleFolderSelection(folder: MusicFolderGroup) {
+        selectedFolderIds = if (folder.id in selectedFolderIds) {
+            selectedFolderIds - folder.id
+        } else {
+            selectedFolderIds + folder.id
+        }
+    }
+
+    fun startFolderSelection(folder: MusicFolderGroup) {
+        isSelectionMode = true
+        selectedFolderIds = selectedFolderIds + folder.id
+    }
+
+    fun togglePlaylistSelection(playlist: MusicPlaylistWithTracks) {
+        selectedPlaylistIds = if (playlist.id in selectedPlaylistIds) {
+            selectedPlaylistIds - playlist.id
+        } else {
+            selectedPlaylistIds + playlist.id
+        }
+    }
+
+    fun startPlaylistSelection(playlist: MusicPlaylistWithTracks) {
+        isSelectionMode = true
+        selectedPlaylistIds = selectedPlaylistIds + playlist.id
+    }
 
     val selectedPlaylist = remember(playlists, selectedPlaylistId) {
         playlists.firstOrNull { it.id == selectedPlaylistId }
@@ -156,6 +251,96 @@ fun LocalMusicScreen(
         folders.firstOrNull { it.id == selectedFolderId }
     }
     val isInDetailView = selectedPlaylist != null || selectedAlbum != null || selectedFolder != null
+
+    LaunchedEffect(selectedTab, selectedPlaylistId, selectedAlbumId, selectedFolderId) {
+        if (isSelectionMode) {
+            exitSelectionMode()
+        }
+    }
+
+    val activeTrackList: List<MusicTrack>? = when {
+        selectedPlaylist != null -> selectedPlaylist.tracks
+        selectedAlbum != null -> selectedAlbum.tracks
+        selectedFolder != null -> selectedFolder.tracks
+        selectedTab == MusicLibraryTab.SONGS -> songs
+        selectedTab == MusicLibraryTab.RECENT -> recentSongs
+        else -> null
+    }
+
+    // Keep selection sets synced if underlying data changes
+    LaunchedEffect(activeTrackList, albums, folders, playlists) {
+        if (activeTrackList != null && selectedTrackUris.isNotEmpty()) {
+            val valid = activeTrackList.mapTo(HashSet()) { it.uriString }
+            val pruned = selectedTrackUris.filterTo(HashSet()) { it in valid }
+            if (pruned.size != selectedTrackUris.size) selectedTrackUris = pruned
+        }
+        if (selectedAlbumIds.isNotEmpty()) {
+            val valid = albums.mapTo(HashSet()) { it.id }
+            val pruned = selectedAlbumIds.filterTo(HashSet()) { it in valid }
+            if (pruned.size != selectedAlbumIds.size) selectedAlbumIds = pruned
+        }
+        if (selectedFolderIds.isNotEmpty()) {
+            val valid = folders.mapTo(HashSet()) { it.id }
+            val pruned = selectedFolderIds.filterTo(HashSet()) { it in valid }
+            if (pruned.size != selectedFolderIds.size) selectedFolderIds = pruned
+        }
+        if (selectedPlaylistIds.isNotEmpty()) {
+            val valid = playlists.mapTo(HashSet()) { it.id }
+            val pruned = selectedPlaylistIds.filterTo(HashSet()) { it in valid }
+            if (pruned.size != selectedPlaylistIds.size) selectedPlaylistIds = pruned
+        }
+    }
+
+    val currentScopeTotalCount: Int = when {
+        activeTrackList != null -> activeTrackList.size
+        selectedTab == MusicLibraryTab.ALBUMS -> albums.size
+        selectedTab == MusicLibraryTab.FOLDER -> folders.size
+        selectedTab == MusicLibraryTab.PLAYLISTS -> playlists.size
+        else -> 0
+    }
+
+    val currentSelectedCount: Int = when {
+        activeTrackList != null -> selectedTrackUris.size
+        selectedTab == MusicLibraryTab.ALBUMS -> selectedAlbumIds.size
+        selectedTab == MusicLibraryTab.FOLDER -> selectedFolderIds.size
+        selectedTab == MusicLibraryTab.PLAYLISTS -> selectedPlaylistIds.size
+        else -> 0
+    }
+
+    val allCurrentSelected = currentScopeTotalCount > 0 && currentSelectedCount >= currentScopeTotalCount
+
+    fun toggleSelectAllCurrent() {
+        when {
+            activeTrackList != null -> {
+                selectedTrackUris = if (allCurrentSelected) {
+                    emptySet()
+                } else {
+                    activeTrackList.mapTo(LinkedHashSet()) { it.uriString }
+                }
+            }
+            selectedTab == MusicLibraryTab.ALBUMS -> {
+                selectedAlbumIds = if (allCurrentSelected) {
+                    emptySet()
+                } else {
+                    albums.mapTo(LinkedHashSet()) { it.id }
+                }
+            }
+            selectedTab == MusicLibraryTab.FOLDER -> {
+                selectedFolderIds = if (allCurrentSelected) {
+                    emptySet()
+                } else {
+                    folders.mapTo(LinkedHashSet()) { it.id }
+                }
+            }
+            selectedTab == MusicLibraryTab.PLAYLISTS -> {
+                selectedPlaylistIds = if (allCurrentSelected) {
+                    emptySet()
+                } else {
+                    playlists.mapTo(LinkedHashSet()) { it.id }
+                }
+            }
+        }
+    }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -171,6 +356,7 @@ fun LocalMusicScreen(
 
     BackHandler {
         when {
+            isSelectionMode -> exitSelectionMode()
             selectedPlaylist != null -> selectedPlaylistId = null
             selectedAlbum != null -> selectedAlbumId = null
             selectedFolder != null -> selectedFolderId = null
@@ -193,15 +379,39 @@ fun LocalMusicScreen(
                 .widthIn(max = 720.dp)
                 .align(Alignment.TopCenter)
         ) {
-            // Top Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
+            // Fresh & Clean Top Header / Selection Top Bar
+            if (isSelectionMode) {
+                FreshSelectionTopBar(
+                    selectedCount = currentSelectedCount,
+                    totalCount = currentScopeTotalCount,
+                    allSelected = allCurrentSelected,
+                    onClearSelection = ::exitSelectionMode,
+                    onToggleSelectAll = ::toggleSelectAllCurrent,
+                    testTagPrefix = "local_music",
+                    includeStatusBarsPadding = false
+                )
+            } else {
+                FreshSubScreenHeader(
+                    title = when {
+                        selectedPlaylist != null -> selectedPlaylist.name
+                        selectedAlbum != null -> selectedAlbum.name
+                        selectedFolder != null -> selectedFolder.name
+                        else -> stringResource(R.string.music_local_title)
+                    },
+                    subtitle = when {
+                        selectedPlaylist != null -> "${selectedPlaylist.tracks.size} song(s)"
+                        selectedAlbum != null -> "${selectedAlbum.artist} • ${selectedAlbum.tracks.size} song(s)"
+                        selectedFolder != null -> "${selectedFolder.path} • ${selectedFolder.tracks.size} song(s)"
+                        else -> {
+                            val base = if (totalSongCount == 0) "Device Storage Audio" else "$totalSongCount songs • ${sortOption.label}"
+                            val extras = buildList {
+                                if (musicSettings.crossfadeSeconds > 0) add("${musicSettings.crossfadeSeconds}s Fade")
+                                if (musicSettings.equalizerEnabled) add("EQ ${musicSettings.equalizerPreset.label}")
+                            }
+                            if (extras.isEmpty()) base else "$base • ${extras.joinToString(" • ")}"
+                        }
+                    },
+                    onBack = {
                         when {
                             selectedPlaylist != null -> selectedPlaylistId = null
                             selectedAlbum != null -> selectedAlbumId = null
@@ -209,65 +419,42 @@ fun LocalMusicScreen(
                             else -> onBack()
                         }
                     },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("local_music_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = when {
-                            selectedPlaylist != null -> selectedPlaylist.name
-                            selectedAlbum != null -> selectedAlbum.name
-                            selectedFolder != null -> selectedFolder.name
-                            else -> stringResource(R.string.music_local_title)
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = when {
-                            selectedPlaylist != null -> "${selectedPlaylist.tracks.size} song(s)"
-                            selectedAlbum != null -> "${selectedAlbum.artist} • ${selectedAlbum.tracks.size} song(s)"
-                            selectedFolder != null -> "${selectedFolder.path} • ${selectedFolder.tracks.size} song(s)"
-                            else -> {
-                                val base = if (totalSongCount == 0) "Device Storage Audio" else "$totalSongCount songs • ${sortOption.label}"
-                                val extras = buildList {
-                                    if (musicSettings.crossfadeSeconds > 0) add("${musicSettings.crossfadeSeconds}s Fade")
-                                    if (musicSettings.equalizerEnabled) add("EQ ${musicSettings.equalizerPreset.label}")
+                    backTestTag = "local_music_back_button",
+                    trailingContent = if (currentScopeTotalCount > 0 || (!isInDetailView && selectedTab != MusicLibraryTab.SETTINGS)) {
+                        {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (currentScopeTotalCount > 0) {
+                                    IconButton(
+                                        onClick = { isSelectionMode = true },
+                                        modifier = Modifier.testTag("local_music_enter_selection_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Checklist,
+                                            contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
-                                if (extras.isEmpty()) base else "$base • ${extras.joinToString(" • ")}"
+                                if (!isInDetailView && selectedTab != MusicLibraryTab.SETTINGS) {
+                                    TopRightSlideBarButton(
+                                        onClick = { showMusicSlideBar = true },
+                                        showActivityDot = showSearchBar || isScanning,
+                                        testTag = "local_music_slide_bar_button"
+                                    )
+                                }
                             }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (!isInDetailView && selectedTab != MusicLibraryTab.SETTINGS) {
-                    TopRightSlideBarButton(
-                        onClick = { showMusicSlideBar = true },
-                        showActivityDot = showSearchBar || isScanning,
-                        testTag = "local_music_slide_bar_button"
-                    )
-                }
+                        }
+                    } else {
+                        null
+                    }
+                )
             }
 
             // Expandable Search Input
-            AnimatedVisibility(visible = showSearchBar && !isInDetailView && selectedTab != MusicLibraryTab.SETTINGS) {
+            AnimatedVisibility(visible = showSearchBar && !isInDetailView && !isSelectionMode && selectedTab != MusicLibraryTab.SETTINGS) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
@@ -283,10 +470,10 @@ fun LocalMusicScreen(
                         }
                     } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 20.dp)
                         .padding(bottom = 10.dp)
                         .testTag("local_music_search_input")
                 )
@@ -298,7 +485,7 @@ fun LocalMusicScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(MusicLibraryTab.entries, key = { it.name }) { tab ->
@@ -309,13 +496,16 @@ fun LocalMusicScreen(
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainer
+                                MaterialTheme.colorScheme.surfaceContainerLowest
                             },
+                            shadowElevation = if (isSelected) 0.dp else 1.dp,
                             border = if (isSelected) null else BorderStroke(
                                 1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             ),
-                            modifier = Modifier.testTag("music_tab_${tab.name.lowercase()}")
+                            modifier = Modifier
+                                .tabPopScale(selected = isSelected)
+                                .testTag("music_tab_${tab.name.lowercase()}")
                         ) {
                             Box(
                                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
@@ -341,7 +531,7 @@ fun LocalMusicScreen(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            val bottomListPadding = if (playbackState.hasActiveTrack) 112.dp else 28.dp
+            val bottomListPadding = if (isSelectionMode || playbackState.hasActiveTrack) 118.dp else 28.dp
 
             // Main Content
             when {
@@ -361,7 +551,11 @@ fun LocalMusicScreen(
                         onDeletePlaylist = {
                             onDeletePlaylist(selectedPlaylist.id)
                             selectedPlaylistId = null
-                        }
+                        },
+                        isSelectionMode = isSelectionMode,
+                        selectedTrackUris = selectedTrackUris,
+                        onToggleTrackSelection = ::toggleTrackSelection,
+                        onLongPressTrack = ::startTrackSelection
                     )
                 }
 
@@ -380,8 +574,15 @@ fun LocalMusicScreen(
                             }
                         },
                         onPlayTrack = { idx -> onPlayQueue(selectedAlbum.tracks, idx) },
-                        onAddToPlaylist = { trackForPlaylistSheet = it },
-                        onPlayNext = onPlayNext
+                        onPlayFilteredQueue = { list, shuffle ->
+                            if (list.isNotEmpty()) onPlayQueue(if (shuffle) list.shuffled() else list, 0)
+                        },
+                        onAddToPlaylist = { tracksForPlaylistSheet = listOf(it) },
+                        onPlayNext = onPlayNext,
+                        isSelectionMode = isSelectionMode,
+                        selectedTrackUris = selectedTrackUris,
+                        onToggleTrackSelection = ::toggleTrackSelection,
+                        onLongPressTrack = ::startTrackSelection
                     )
                 }
 
@@ -400,13 +601,25 @@ fun LocalMusicScreen(
                             }
                         },
                         onPlayTrack = { idx -> onPlayQueue(selectedFolder.tracks, idx) },
-                        onAddToPlaylist = { trackForPlaylistSheet = it },
-                        onPlayNext = onPlayNext
+                        onPlayFilteredQueue = { list, shuffle ->
+                            if (list.isNotEmpty()) onPlayQueue(if (shuffle) list.shuffled() else list, 0)
+                        },
+                        onAddToPlaylist = { tracksForPlaylistSheet = listOf(it) },
+                        onPlayNext = onPlayNext,
+                        isSelectionMode = isSelectionMode,
+                        selectedTrackUris = selectedTrackUris,
+                        onToggleTrackSelection = ::toggleTrackSelection,
+                        onLongPressTrack = ::startTrackSelection
                     )
                 }
 
                 else -> {
-                    when (selectedTab) {
+                    TabPopUpContent(
+                        targetState = selectedTab,
+                        modifier = Modifier.weight(1f),
+                        label = "local_music_tab_pop_up"
+                    ) { activeMusicTab ->
+                    when (activeMusicTab) {
                     MusicLibraryTab.SONGS -> {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -486,58 +699,74 @@ fun LocalMusicScreen(
                             }
 
                             if (songs.isNotEmpty()) {
-                                item(key = "songs_quick_actions") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Button(
-                                            onClick = { onPlayQueue(songs, 0) },
-                                            shape = RoundedCornerShape(999.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("music_play_all_button")
+                                if (!isSelectionMode) {
+                                    item(key = "songs_quick_actions") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PlayArrow,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play All", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        OutlinedButton(
-                                            onClick = { onPlayQueue(songs.shuffled(), 0) },
-                                            shape = RoundedCornerShape(999.dp),
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                                            contentPadding = PaddingValues(horizontal = 10.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("music_shuffle_all_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Shuffle,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Shuffle", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                            Button(
+                                                onClick = { onPlayQueue(songs, 0) },
+                                                shape = RoundedCornerShape(999.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("music_play_all_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PlayArrow,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Play All", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { onPlayQueue(songs.shuffled(), 0) },
+                                                shape = RoundedCornerShape(999.dp),
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("music_shuffle_all_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Shuffle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Shuffle", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                            }
                                         }
                                     }
                                 }
 
                                 itemsIndexed(songs, key = { _, track -> track.uriString }) { index, track ->
+                                    val isSelected = track.uriString in selectedTrackUris
                                     MusicTrackRow(
                                         track = track,
                                         isCurrentTrack = playbackState.currentTrack?.uriString == track.uriString,
                                         isPlaying = playbackState.isPlaying,
-                                        onClick = { onPlayQueue(songs, index) },
-                                        onAddToPlaylist = { trackForPlaylistSheet = track },
+                                        isSelectionMode = isSelectionMode,
+                                        isSelected = isSelected,
+                                        onClick = {
+                                            if (isSelectionMode) toggleTrackSelection(track) else onPlayQueue(songs, index)
+                                        },
+                                        onLongClick = { startTrackSelection(track) },
+                                        onAddToPlaylist = { tracksForPlaylistSheet = listOf(track) },
                                         onPlayNext = { onPlayNext(track) }
                                     )
                                 }
-                            } else if (!isScanning) {
+                            } else if (isScanning) {
+                                item(key = "scanning_music") {
+                                    FazaLoadingScanScreen(
+                                        scanContext = FazaScanContext.MUSIC,
+                                        fullScreen = false,
+                                        testTag = "music_scanning_state"
+                                    )
+                                }
+                            } else {
                                 item(key = "empty_music") {
                                     MusicEmptyStateCard(
                                         icon = Icons.Rounded.LibraryMusic,
@@ -563,7 +792,11 @@ fun LocalMusicScreen(
                             onSelectAlbum = { selectedAlbumId = it.id },
                             onPlayAlbum = { album ->
                                 if (album.tracks.isNotEmpty()) onPlayQueue(album.tracks, 0)
-                            }
+                            },
+                            isSelectionMode = isSelectionMode,
+                            selectedAlbumIds = selectedAlbumIds,
+                            onToggleAlbumSelection = ::toggleAlbumSelection,
+                            onLongPressAlbum = ::startAlbumSelection
                         )
                     }
 
@@ -571,11 +804,16 @@ fun LocalMusicScreen(
                         MusicFoldersTabContent(
                             folders = folders,
                             searchQuery = searchQuery,
+                            onSearchQueryChange = onSearchQueryChange,
                             bottomPadding = bottomListPadding,
                             onSelectFolder = { selectedFolderId = it.id },
                             onPlayFolder = { folder ->
                                 if (folder.tracks.isNotEmpty()) onPlayQueue(folder.tracks, 0)
-                            }
+                            },
+                            isSelectionMode = isSelectionMode,
+                            selectedFolderIds = selectedFolderIds,
+                            onToggleFolderSelection = ::toggleFolderSelection,
+                            onLongPressFolder = ::startFolderSelection
                         )
                     }
 
@@ -601,31 +839,39 @@ fun LocalMusicScreen(
                                     )
                                 }
                             } else {
-                                item(key = "recent_header_actions") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = "${recentSongs.size} recently played",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TextButton(onClick = onClearRecentSongs) {
-                                            Text("Clear History", maxLines = 1, softWrap = false)
+                                if (!isSelectionMode) {
+                                    item(key = "recent_header_actions") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "${recentSongs.size} recently played",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = onClearRecentSongs) {
+                                                Text("Clear History", maxLines = 1, softWrap = false)
+                                            }
                                         }
                                     }
                                 }
 
                                 itemsIndexed(recentSongs, key = { _, t -> "recent_${t.uriString}" }) { index, track ->
+                                    val isSelected = track.uriString in selectedTrackUris
                                     MusicTrackRow(
                                         track = track,
                                         isCurrentTrack = playbackState.currentTrack?.uriString == track.uriString,
                                         isPlaying = playbackState.isPlaying,
-                                        onClick = { onPlayQueue(recentSongs, index) },
-                                        onAddToPlaylist = { trackForPlaylistSheet = track },
+                                        isSelectionMode = isSelectionMode,
+                                        isSelected = isSelected,
+                                        onClick = {
+                                            if (isSelectionMode) toggleTrackSelection(track) else onPlayQueue(recentSongs, index)
+                                        },
+                                        onLongClick = { startTrackSelection(track) },
+                                        onAddToPlaylist = { tracksForPlaylistSheet = listOf(track) },
                                         onPlayNext = { onPlayNext(track) }
                                     )
                                 }
@@ -644,20 +890,22 @@ fun LocalMusicScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            item(key = "create_playlist_btn") {
-                                Button(
-                                    onClick = {
-                                        pendingTrackForNewPlaylist = null
-                                        showCreatePlaylistDialog = true
-                                    },
-                                    shape = RoundedCornerShape(999.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("music_create_playlist_button")
-                                ) {
-                                    Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.music_create_playlist), fontFamily = OutfitFontFamily)
+                            if (!isSelectionMode) {
+                                item(key = "create_playlist_btn") {
+                                    Button(
+                                        onClick = {
+                                            pendingTracksForNewPlaylist = emptyList()
+                                            showCreatePlaylistDialog = true
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("music_create_playlist_button")
+                                    ) {
+                                        Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.music_create_playlist), fontFamily = OutfitFontFamily)
+                                    }
                                 }
                             }
 
@@ -673,16 +921,39 @@ fun LocalMusicScreen(
                                 }
                             } else {
                                 items(playlists, key = { it.id }) { playlist ->
+                                    val isSelected = playlist.id in selectedPlaylistIds
+                                    val cardShape = RoundedCornerShape(14.dp)
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        shape = cardShape,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
                                         border = BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            }
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { selectedPlaylistId = playlist.id }
+                                            .clip(cardShape)
+                                            .combinedClickable(
+                                                onClick = {
+                                                    if (isSelectionMode) {
+                                                        togglePlaylistSelection(playlist)
+                                                    } else {
+                                                        selectedPlaylistId = playlist.id
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    startPlaylistSelection(playlist)
+                                                }
+                                            )
                                             .testTag("music_playlist_card_${playlist.id}")
                                     ) {
                                         Row(
@@ -712,21 +983,26 @@ fun LocalMusicScreen(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            if (playlist.tracks.isNotEmpty()) {
-                                                IconButton(onClick = { onPlayQueue(playlist.tracks, 0) }) {
+                                            if (isSelectionMode) {
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                SelectionCheckBadge(selected = isSelected)
+                                            } else {
+                                                if (playlist.tracks.isNotEmpty()) {
+                                                    IconButton(onClick = { onPlayQueue(playlist.tracks, 0) }) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.PlayArrow,
+                                                            contentDescription = "Play Playlist",
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                }
+                                                IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
                                                     Icon(
-                                                        imageVector = Icons.Rounded.PlayArrow,
-                                                        contentDescription = "Play Playlist",
-                                                        tint = MaterialTheme.colorScheme.primary
+                                                        imageVector = Icons.Rounded.DeleteOutline,
+                                                        contentDescription = "Delete Playlist",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
-                                            }
-                                            IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DeleteOutline,
-                                                    contentDescription = "Delete Playlist",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
                                             }
                                         }
                                     }
@@ -746,21 +1022,241 @@ fun LocalMusicScreen(
                         )
                     }
                     }
+                    }
                 }
             }
         }
 
-        // Persistent Mini-Player docked cleanly at bottom of Local Music Screen
-        MusicMiniPlayerBar(
-            playbackState = playbackState,
-            onExpand = onExpandNowPlaying,
-            onTogglePlayPause = onTogglePlayPause,
-            onSkipNext = onSkipNext,
-            onClose = onCloseMiniPlayer,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp)
+        // Persistent Mini-Player docked cleanly at bottom of Local Music Screen (hidden during selection mode)
+        if (!isSelectionMode) {
+            MusicMiniPlayerBar(
+                playbackState = playbackState,
+                onExpand = onExpandNowPlaying,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipNext = onSkipNext,
+                onClose = onCloseMiniPlayer,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp)
+            )
+        }
+
+        // Floating Multi-Selection Action Bar
+        val selectionBarActions = remember(
+            isSelectionMode,
+            activeTrackList,
+            selectedTrackUris,
+            selectedAlbumIds,
+            selectedFolderIds,
+            selectedPlaylistIds,
+            selectedTab,
+            selectedPlaylist,
+            albums,
+            folders,
+            playlists
+        ) {
+            if (!isSelectionMode) {
+                emptyList()
+            } else {
+                when {
+                    activeTrackList != null -> {
+                        val chosenTracks = activeTrackList.filter { it.uriString in selectedTrackUris }
+                        val hasSelection = chosenTracks.isNotEmpty()
+                        buildList {
+                            add(
+                                SelectionBarAction(
+                                    id = "play",
+                                    label = context.getString(R.string.multi_select_action_play),
+                                    icon = Icons.Rounded.PlayArrow,
+                                    enabled = hasSelection,
+                                    onClick = {
+                                        onPlayQueue(chosenTracks, 0)
+                                        exitSelectionMode()
+                                    }
+                                )
+                            )
+                            add(
+                                SelectionBarAction(
+                                    id = "play_next",
+                                    label = context.getString(R.string.multi_select_action_play_next),
+                                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                    enabled = hasSelection,
+                                    onClick = {
+                                        onPlayNextTracks(chosenTracks)
+                                        Toast.makeText(
+                                            context,
+                                            "Added ${chosenTracks.size} song(s) to Play Next",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        exitSelectionMode()
+                                    }
+                                )
+                            )
+                            if (selectedPlaylist == null) {
+                                add(
+                                    SelectionBarAction(
+                                        id = "playlist",
+                                        label = context.getString(R.string.multi_select_action_playlist),
+                                        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                        enabled = hasSelection,
+                                        onClick = {
+                                            tracksForPlaylistSheet = chosenTracks
+                                            exitSelectionMode()
+                                        }
+                                    )
+                                )
+                            }
+                            add(
+                                SelectionBarAction(
+                                    id = "share",
+                                    label = context.getString(R.string.multi_select_action_share),
+                                    icon = Icons.Rounded.Share,
+                                    enabled = hasSelection,
+                                    onClick = {
+                                        MultiSelectMediaHelper.shareUris(
+                                            context = context,
+                                            uris = chosenTracks.map { Uri.parse(it.uriString) },
+                                            mimeType = "audio/*",
+                                            chooserTitle = "Share Audio"
+                                        )
+                                        exitSelectionMode()
+                                    }
+                                )
+                            )
+                            if (selectedPlaylist != null) {
+                                add(
+                                    SelectionBarAction(
+                                        id = "remove",
+                                        label = context.getString(R.string.multi_select_action_remove),
+                                        icon = Icons.Rounded.DeleteOutline,
+                                        isDestructive = true,
+                                        enabled = hasSelection,
+                                        onClick = {
+                                            onRemoveSongsFromPlaylist(selectedPlaylist.id, selectedTrackUris)
+                                            exitSelectionMode()
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    selectedTab == MusicLibraryTab.ALBUMS || selectedTab == MusicLibraryTab.FOLDER -> {
+                        val chosenTracks = if (selectedTab == MusicLibraryTab.ALBUMS) {
+                            albums.filter { it.id in selectedAlbumIds }
+                                .flatMap { it.tracks }
+                                .distinctBy { it.uriString }
+                        } else {
+                            folders.filter { it.id in selectedFolderIds }
+                                .flatMap { it.tracks }
+                                .distinctBy { it.uriString }
+                        }
+                        val hasSelection = chosenTracks.isNotEmpty()
+                        listOf(
+                            SelectionBarAction(
+                                id = "play",
+                                label = context.getString(R.string.multi_select_action_play),
+                                icon = Icons.Rounded.PlayArrow,
+                                enabled = hasSelection,
+                                onClick = {
+                                    onPlayQueue(chosenTracks, 0)
+                                    exitSelectionMode()
+                                }
+                            ),
+                            SelectionBarAction(
+                                id = "play_next",
+                                label = context.getString(R.string.multi_select_action_play_next),
+                                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                enabled = hasSelection,
+                                onClick = {
+                                    onPlayNextTracks(chosenTracks)
+                                    Toast.makeText(
+                                        context,
+                                        "Added ${chosenTracks.size} song(s) to Play Next",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    exitSelectionMode()
+                                }
+                            ),
+                            SelectionBarAction(
+                                id = "playlist",
+                                label = context.getString(R.string.multi_select_action_playlist),
+                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                enabled = hasSelection,
+                                onClick = {
+                                    tracksForPlaylistSheet = chosenTracks
+                                    exitSelectionMode()
+                                }
+                            ),
+                            SelectionBarAction(
+                                id = "share",
+                                label = context.getString(R.string.multi_select_action_share),
+                                icon = Icons.Rounded.Share,
+                                enabled = hasSelection,
+                                onClick = {
+                                    MultiSelectMediaHelper.shareUris(
+                                        context = context,
+                                        uris = chosenTracks.map { Uri.parse(it.uriString) },
+                                        mimeType = "audio/*",
+                                        chooserTitle = "Share Audio"
+                                    )
+                                    exitSelectionMode()
+                                }
+                            )
+                        )
+                    }
+
+                    selectedTab == MusicLibraryTab.PLAYLISTS -> {
+                        val chosenPlaylists = playlists.filter { it.id in selectedPlaylistIds }
+                        val chosenTracks = chosenPlaylists.flatMap { it.tracks }.distinctBy { it.uriString }
+                        listOf(
+                            SelectionBarAction(
+                                id = "play",
+                                label = context.getString(R.string.multi_select_action_play),
+                                icon = Icons.Rounded.PlayArrow,
+                                enabled = chosenTracks.isNotEmpty(),
+                                onClick = {
+                                    onPlayQueue(chosenTracks, 0)
+                                    exitSelectionMode()
+                                }
+                            ),
+                            SelectionBarAction(
+                                id = "play_next",
+                                label = context.getString(R.string.multi_select_action_play_next),
+                                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                enabled = chosenTracks.isNotEmpty(),
+                                onClick = {
+                                    onPlayNextTracks(chosenTracks)
+                                    Toast.makeText(
+                                        context,
+                                        "Added ${chosenTracks.size} song(s) to Play Next",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    exitSelectionMode()
+                                }
+                            ),
+                            SelectionBarAction(
+                                id = "delete",
+                                label = context.getString(R.string.multi_select_action_delete),
+                                icon = Icons.Rounded.DeleteOutline,
+                                isDestructive = true,
+                                enabled = chosenPlaylists.isNotEmpty(),
+                                onClick = { showDeletePlaylistsConfirm = true }
+                            )
+                        )
+                    }
+
+                    else -> emptyList()
+                }
+            }
+        }
+
+        FreshSelectionActionBar(
+            visible = isSelectionMode,
+            actions = selectionBarActions,
+            testTagPrefix = "local_music",
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
 
         // Clean Top-Right Slide Bar Drawer for Local Music Options
@@ -851,30 +1347,43 @@ fun LocalMusicScreen(
         }
     }
 
-    // Create Playlist Dialog
+    // Create Playlist Dialog (supports 0, 1, or multiple initial tracks)
     if (showCreatePlaylistDialog) {
         var playlistName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreatePlaylistDialog = false },
             title = { Text(stringResource(R.string.music_create_playlist), fontFamily = OutfitFontFamily) },
             text = {
-                OutlinedTextField(
-                    value = playlistName,
-                    onValueChange = { playlistName = it },
-                    placeholder = { Text("e.g. Evening Chill") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("music_playlist_name_input")
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pendingTracksForNewPlaylist.size > 1) {
+                        Text(
+                            text = "${pendingTracksForNewPlaylist.size} selected songs will be added to this playlist.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedTextField(
+                        value = playlistName,
+                        onValueChange = { playlistName = it },
+                        placeholder = { Text("e.g. Evening Chill") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("music_playlist_name_input")
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         if (playlistName.isNotBlank()) {
-                            onCreatePlaylist(playlistName, pendingTrackForNewPlaylist)
-                            pendingTrackForNewPlaylist = null
+                            if (pendingTracksForNewPlaylist.size > 1) {
+                                onCreatePlaylistWithTracks(playlistName, pendingTracksForNewPlaylist)
+                            } else {
+                                onCreatePlaylist(playlistName, pendingTracksForNewPlaylist.firstOrNull())
+                            }
+                            pendingTracksForNewPlaylist = emptyList()
                             showCreatePlaylistDialog = false
                         }
                     },
@@ -891,11 +1400,52 @@ fun LocalMusicScreen(
         )
     }
 
-    // Add Song to Playlist Bottom Sheet
-    val targetTrack = trackForPlaylistSheet
-    if (targetTrack != null) {
+    // Batch Delete Playlists Confirmation Dialog
+    if (showDeletePlaylistsConfirm && selectedPlaylistIds.isNotEmpty()) {
+        val count = selectedPlaylistIds.size
+        AlertDialog(
+            onDismissRequest = { showDeletePlaylistsConfirm = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.multi_select_delete_title, count),
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Delete $count selected playlist(s)? Your audio files on device storage will not be deleted."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeletePlaylists(selectedPlaylistIds)
+                        showDeletePlaylistsConfirm = false
+                        exitSelectionMode()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("local_music_confirm_delete_playlists")
+                ) {
+                    Text(stringResource(R.string.multi_select_action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeletePlaylistsConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Add Song(s) to Playlist Bottom Sheet
+    if (tracksForPlaylistSheet.isNotEmpty()) {
+        val targetTracks = tracksForPlaylistSheet
         ModalBottomSheet(
-            onDismissRequest = { trackForPlaylistSheet = null },
+            onDismissRequest = { tracksForPlaylistSheet = emptyList() },
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Column(
@@ -913,15 +1463,19 @@ fun LocalMusicScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = targetTrack.title,
+                    text = if (targetTracks.size == 1) {
+                        targetTracks.first().title
+                    } else {
+                        "${targetTracks.size} selected songs"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Button(
                     onClick = {
-                        pendingTrackForNewPlaylist = targetTrack
-                        trackForPlaylistSheet = null
+                        pendingTracksForNewPlaylist = targetTracks
+                        tracksForPlaylistSheet = emptyList()
                         showCreatePlaylistDialog = true
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -935,8 +1489,17 @@ fun LocalMusicScreen(
                 playlists.forEach { playlist ->
                     Surface(
                         onClick = {
-                            onAddSongToPlaylist(playlist.id, targetTrack)
-                            trackForPlaylistSheet = null
+                            if (targetTracks.size == 1) {
+                                onAddSongToPlaylist(playlist.id, targetTracks.first())
+                            } else {
+                                onAddSongsToPlaylist(playlist.id, targetTracks)
+                            }
+                            Toast.makeText(
+                                context,
+                                "Added ${targetTracks.size} song(s) to ${playlist.name}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            tracksForPlaylistSheet = emptyList()
                         },
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -979,42 +1542,48 @@ private fun PlaylistDetailContent(
     onShufflePlay: () -> Unit,
     onPlayTrack: (Int) -> Unit,
     onRemoveTrack: (String) -> Unit,
-    onDeletePlaylist: () -> Unit
+    onDeletePlaylist: () -> Unit,
+    isSelectionMode: Boolean = false,
+    selectedTrackUris: Set<String> = emptySet(),
+    onToggleTrackSelection: (MusicTrack) -> Unit = {},
+    onLongPressTrack: (MusicTrack) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item(key = "playlist_actions") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onPlayAll,
-                    enabled = playlist.tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = Modifier.weight(1f)
+        if (!isSelectionMode) {
+            item(key = "playlist_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Play All", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-                FilledTonalButton(
-                    onClick = onShufflePlay,
-                    enabled = playlist.tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(imageVector = Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Shuffle", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-                FilledTonalIconButton(onClick = onDeletePlaylist) {
-                    Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = "Delete Playlist")
+                    Button(
+                        onClick = onPlayAll,
+                        enabled = playlist.tracks.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Play All", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    FilledTonalButton(
+                        onClick = onShufflePlay,
+                        enabled = playlist.tracks.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(imageVector = Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Shuffle", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    FilledTonalIconButton(onClick = onDeletePlaylist) {
+                        Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = "Delete Playlist")
+                    }
                 }
             }
         }
@@ -1031,11 +1600,17 @@ private fun PlaylistDetailContent(
             }
         } else {
             itemsIndexed(playlist.tracks, key = { _, t -> "pl_${playlist.id}_${t.uriString}" }) { index, track ->
+                val isSelected = track.uriString in selectedTrackUris
                 MusicTrackRow(
                     track = track,
                     isCurrentTrack = playbackState.currentTrack?.uriString == track.uriString,
                     isPlaying = playbackState.isPlaying,
-                    onClick = { onPlayTrack(index) },
+                    isSelectionMode = isSelectionMode,
+                    isSelected = isSelected,
+                    onClick = {
+                        if (isSelectionMode) onToggleTrackSelection(track) else onPlayTrack(index)
+                    },
+                    onLongClick = { onLongPressTrack(track) },
                     onAddToPlaylist = null,
                     onPlayNext = null,
                     onRemoveFromPlaylist = { onRemoveTrack(track.uriString) }
@@ -1045,6 +1620,7 @@ private fun PlaylistDetailContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MusicTrackRow(
     track: MusicTrack,
@@ -1053,34 +1629,50 @@ internal fun MusicTrackRow(
     onClick: () -> Unit,
     onAddToPlaylist: (() -> Unit)?,
     onPlayNext: (() -> Unit)?,
-    onRemoveFromPlaylist: (() -> Unit)? = null
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val rowShape = RoundedCornerShape(16.dp)
 
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (isCurrentTrack) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
+        shape = rowShape,
+        color = when {
+            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+            isCurrentTrack -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
-            width = 1.dp,
-            color = if (isCurrentTrack) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
+            width = if (isSelected) 2.dp else 1.dp,
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                isCurrentTrack -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
             }
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(rowShape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onLongClick != null) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                } else {
+                    null
+                }
+            )
             .testTag("music_track_row_${track.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 10.dp, end = if (isSelectionMode) 12.dp else 4.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MusicArtworkThumb(
@@ -1120,54 +1712,59 @@ internal fun MusicTrackRow(
                 softWrap = false
             )
 
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Song Options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    if (onPlayNext != null) {
-                        DropdownMenuItem(
-                            text = { Text("Play Next") },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onPlayNext()
-                            }
+            if (isSelectionMode) {
+                Spacer(modifier = Modifier.width(10.dp))
+                SelectionCheckBadge(selected = isSelected)
+            } else {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "Song Options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    if (onAddToPlaylist != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.music_add_to_playlist)) },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onAddToPlaylist()
-                            }
-                        )
-                    }
-                    if (onRemoveFromPlaylist != null) {
-                        DropdownMenuItem(
-                            text = { Text("Remove from Playlist") },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onRemoveFromPlaylist()
-                            }
-                        )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        if (onPlayNext != null) {
+                            DropdownMenuItem(
+                                text = { Text("Play Next") },
+                                leadingIcon = {
+                                    Icon(imageVector = Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onPlayNext()
+                                }
+                            )
+                        }
+                        if (onAddToPlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.music_add_to_playlist)) },
+                                leadingIcon = {
+                                    Icon(imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onAddToPlaylist()
+                                }
+                            )
+                        }
+                        if (onRemoveFromPlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from Playlist") },
+                                leadingIcon = {
+                                    Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRemoveFromPlaylist()
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -1183,46 +1780,26 @@ internal fun MusicEmptyStateCard(
     actionLabel: String?,
     onAction: (() -> Unit)?
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                modifier = Modifier.size(44.dp)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            if (actionLabel != null && onAction != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = onAction, shape = RoundedCornerShape(14.dp)) {
-                    Text(actionLabel)
-                }
+    ExpressiveEmptyStateCard(
+        tone = BentoTone.SOFT_ORCHID,
+        organicShape = BentoOrganicShape.SCALLOP_FLOWER,
+        icon = icon,
+        badgeLabel = "Offline Audio",
+        title = title,
+        description = subtitle,
+        modifier = Modifier.padding(top = 12.dp)
+    ) { palette ->
+        if (actionLabel != null && onAction != null) {
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.pillBg,
+                    contentColor = palette.pillText
+                ),
+                modifier = Modifier.height(48.dp)
+            ) {
+                Text(actionLabel, fontWeight = FontWeight.SemiBold)
             }
         }
     }

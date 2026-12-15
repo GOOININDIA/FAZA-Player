@@ -7,8 +7,11 @@ import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -266,8 +269,8 @@ internal fun FloatingVideoMiniPlayer(
                 // Compact Frosted Mini-Player Controls Overlay
                 AnimatedVisibility(
                     visible = controlsShown || !isPlaying,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(animationSpec = tween(durationMillis = 240, easing = LinearOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Box(

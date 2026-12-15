@@ -59,10 +59,14 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -106,6 +110,7 @@ import com.example.data.model.VideoFolder
 import com.example.photos.PhotoAlbum
 import com.example.transfer.DiscoveredTransferPeer
 import com.example.transfer.FazaTransferViewModel
+import com.example.transfer.QuickShareAvailability
 import com.example.transfer.TransferCategory
 import com.example.transfer.TransferDirection
 import com.example.transfer.TransferNetworkUtils
@@ -113,7 +118,17 @@ import com.example.transfer.TransferProgressItem
 import com.example.transfer.TransferQueueItem
 import com.example.transfer.TransferServerState
 import com.example.transfer.TransferStatus
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveEmptyStateCard
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.FreshSectionLabel
+import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.OrganicShapeBackdrop
+import com.example.ui.components.TabPopUpContent
 import com.example.ui.components.formatFileSize
+import com.example.ui.components.rememberBentoPalette
+import com.example.ui.components.tabPopScale
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 
@@ -146,6 +161,8 @@ fun FazaTransferScreen(
     val peerConnectionError by viewModel.peerConnectionError.collectAsStateWithLifecycle()
     val transferHistory by viewModel.transferHistory.collectAsStateWithLifecycle()
     val statusToast by viewModel.statusToast.collectAsStateWithLifecycle()
+    val quickShareAvailability by viewModel.quickShareAvailability.collectAsStateWithLifecycle()
+    val isPreparingQuickShare by viewModel.isPreparingQuickShare.collectAsStateWithLifecycle()
 
     var activeTabIndex by rememberSaveable { mutableIntStateOf(0) }
     val activeTab = TransferTab.entries[activeTabIndex.coerceIn(0, TransferTab.entries.lastIndex)]
@@ -153,6 +170,7 @@ fun FazaTransferScreen(
     var showVideoPicker by remember { mutableStateOf(false) }
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showAppsPicker by remember { mutableStateOf(false) }
+    var showLanServerTools by rememberSaveable { mutableStateOf(false) }
 
     var manualHost by rememberSaveable { mutableStateOf("") }
     var manualPort by rememberSaveable { mutableStateOf(TransferNetworkUtils.DEFAULT_PORT.toString()) }
@@ -160,6 +178,10 @@ fun FazaTransferScreen(
 
     val allVideos = remember(videoFolders) { videoFolders.flatMap { it.videos }.distinctBy { it.id } }
     val allPhotos = remember(photoAlbums) { photoAlbums.flatMap { it.photos }.distinctBy { it.id } }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshQuickShareAvailability()
+    }
 
     LaunchedEffect(statusToast) {
         val msg = statusToast
@@ -216,92 +238,55 @@ fun FazaTransferScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Top Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .testTag("faza_transfer_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
+        // Fresh & Clean Top Header Bar
+        val liveGreen = Color(0xFF22C55E)
+        val isQuickReady = quickShareAvailability.isDirectQuickShareAvailable || serverState.isRunning
+        FreshSubScreenHeader(
+            title = stringResource(R.string.faza_transfer_title),
+            subtitle = stringResource(R.string.faza_transfer_subtitle),
+            onBack = onBack,
+            backTestTag = "faza_transfer_back_button",
+            trailingContent = {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isQuickReady) liveGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isQuickReady) liveGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                     )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isQuickReady) liveGreen else MaterialTheme.colorScheme.primary)
+                        )
+                        Text(
+                            text = if (serverState.isRunning) "LAN LIVE" else "QUICK SHARE",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            color = if (isQuickReady) liveGreen else MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
+        )
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.faza_transfer_title),
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.faza_transfer_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Live Server Status Pill
-            val liveGreen = Color(0xFF22C55E)
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (serverState.isRunning) liveGreen.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    1.dp,
-                    if (serverState.isRunning) liveGreen.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(if (serverState.isRunning) liveGreen else MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-                    Text(
-                        text = if (serverState.isRunning) "LIVE" else "OFFLINE",
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        color = if (serverState.isRunning) liveGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // Segmented Mode Bar (Send | Receive | Activity)
+        // Fresh & Clean Segmented Mode Bar (Send | Receive | Activity)
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shadowElevation = 1.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -318,10 +303,11 @@ fun FazaTransferScreen(
                     }
                     Surface(
                         onClick = { activeTabIndex = idx },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
+                            .tabPopScale(selected = selected)
                             .height(42.dp)
                             .testTag("faza_transfer_tab_${tab.name.lowercase()}")
                     ) {
@@ -374,10 +360,21 @@ fun FazaTransferScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        when (activeTab) {
+        TabPopUpContent(
+            targetState = activeTab,
+            modifier = Modifier.weight(1f),
+            label = "faza_transfer_tab_pop_up"
+        ) { currentTransferTab ->
+        when (currentTransferTab) {
             TransferTab.SEND -> SendTabContent(
+                quickShareAvailability = quickShareAvailability,
+                isPreparingQuickShare = isPreparingQuickShare,
                 serverState = serverState,
                 sendQueue = sendQueue,
+                showLanServerTools = showLanServerTools || serverState.isRunning,
+                onToggleLanServerTools = { showLanServerTools = !showLanServerTools },
+                onSendViaQuickShare = { viewModel.sendQueueViaQuickShare(context) },
+                onSendSingleViaQuickShare = { item -> viewModel.sendSingleItemViaQuickShare(context, item) },
                 onStartServer = { viewModel.startServer() },
                 onStopServer = viewModel::stopServer,
                 onRefreshIp = viewModel::refreshLocalIp,
@@ -403,6 +400,9 @@ fun FazaTransferScreen(
             )
 
             TransferTab.RECEIVE -> ReceiveTabContent(
+                quickShareAvailability = quickShareAvailability,
+                onOpenQuickShareReceive = { viewModel.openQuickShareReceive(context) },
+                onOpenQuickShareSettings = { viewModel.openQuickShareSettings(context) },
                 serverState = serverState,
                 discoveredPeers = discoveredPeers,
                 isScanningPeers = isScanningPeers,
@@ -432,6 +432,7 @@ fun FazaTransferScreen(
                 history = transferHistory,
                 onClearCompleted = viewModel::clearCompletedHistory
             )
+        }
         }
     }
 
@@ -475,8 +476,14 @@ fun FazaTransferScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SendTabContent(
+    quickShareAvailability: QuickShareAvailability,
+    isPreparingQuickShare: Boolean,
     serverState: TransferServerState,
     sendQueue: List<TransferQueueItem>,
+    showLanServerTools: Boolean,
+    onToggleLanServerTools: () -> Unit,
+    onSendViaQuickShare: () -> Unit,
+    onSendSingleViaQuickShare: (TransferQueueItem) -> Unit,
     onStartServer: () -> Unit,
     onStopServer: () -> Unit,
     onRefreshIp: () -> Unit,
@@ -493,33 +500,24 @@ private fun SendTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Fast Local Server Hero Card
-        item(key = "fast_server_hero") {
-            FastServerHeroCard(
-                serverState = serverState,
+        // Primary Hero Card: Google Quick Share
+        item(key = "google_quick_share_hero") {
+            GoogleQuickShareSendHeroCard(
+                availability = quickShareAvailability,
+                isPreparing = isPreparingQuickShare,
                 queueCount = sendQueue.size,
                 totalQueueSize = totalQueueSize,
-                onStartServer = onStartServer,
-                onStopServer = onStopServer,
-                onRefreshIp = onRefreshIp,
-                onCopyShareUrl = onCopyShareUrl
+                onSendViaQuickShare = onSendViaQuickShare
             )
         }
 
         // Category Quick Pickers
         item(key = "category_pickers") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "ADD FILES TO TRANSFER",
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 0.8.sp
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FreshSectionLabel(title = "Add Files for Quick Share")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -573,14 +571,14 @@ private fun SendTabContent(
             ) {
                 Column {
                     Text(
-                        text = "Transfer Queue (${sendQueue.size})",
+                        text = "Ready to Share (${sendQueue.size})",
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (sendQueue.isNotEmpty()) {
                         Text(
-                            text = "Total ${formatFileSize(totalQueueSize)} ready for instant offline transfer",
+                            text = "Total ${formatFileSize(totalQueueSize)} queued for Google Quick Share",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -599,54 +597,349 @@ private fun SendTabContent(
 
         if (sendQueue.isEmpty()) {
             item(key = "queue_empty") {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bolt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = "Zero-Internet High-Speed LAN Sharing",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "Pick videos, photos, installed apps (APKs), music, or any file above, then tap Start Fast Server. Works over Wi-Fi or Mobile Hotspot with FAZA Player or any browser.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                ExpressiveEmptyStateCard(
+                    tone = BentoTone.ICE_CYAN,
+                    organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                    icon = Icons.Rounded.Share,
+                    badgeLabel = "Google Quick Share",
+                    title = "Instant Offline File Sharing",
+                    description = "Pick videos, photos, installed apps (APKs), audio, or any file above, then tap Send via Google Quick Share to beam directly to nearby Android, Chromebook, or Windows devices."
+                )
             }
         } else {
             items(sendQueue, key = { it.id }) { item ->
                 QueueItemCard(
                     item = item,
                     trailingAction = {
-                        IconButton(onClick = { onRemoveQueueItem(item.id) }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Remove ${item.name}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onSendSingleViaQuickShare(item) },
+                                enabled = !isPreparingQuickShare,
+                                modifier = Modifier.testTag("faza_transfer_quick_send_${item.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Send,
+                                    contentDescription = "Send ${item.name} via Google Quick Share",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            IconButton(onClick = { onRemoveQueueItem(item.id) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Remove ${item.name}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 )
+            }
+        }
+
+        // Secondary Option: Local Wi-Fi LAN Server (for PC / iPhone / Browser)
+        item(key = "lan_fallback_toggle") {
+            Surface(
+                onClick = onToggleLanServerTools,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("faza_transfer_lan_fallback_toggle")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WifiTethering,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Wi-Fi LAN Server (PC / iPhone / Browser)",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = if (serverState.isRunning) {
+                                "Running at ${serverState.shareUrl} (PIN ${serverState.pin})"
+                            } else {
+                                "Optional browser link for devices without Quick Share"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showLanServerTools) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (showLanServerTools) {
+            item(key = "fast_server_hero") {
+                FastServerHeroCard(
+                    serverState = serverState,
+                    queueCount = sendQueue.size,
+                    totalQueueSize = totalQueueSize,
+                    onStartServer = onStartServer,
+                    onStopServer = onStopServer,
+                    onRefreshIp = onRefreshIp,
+                    onCopyShareUrl = onCopyShareUrl
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleQuickShareSendHeroCard(
+    availability: QuickShareAvailability,
+    isPreparing: Boolean,
+    queueCount: Int,
+    totalQueueSize: Long,
+    onSendViaQuickShare: () -> Unit
+) {
+    val palette = rememberBentoPalette(BentoTone.SKY_BLUE)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = palette.container,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OrganicShapeBackdrop(
+                shape = BentoOrganicShape.SCALLOP_FLOWER,
+                color = palette.watermark,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(164.dp)
+                    .padding(top = 18.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        icon = Icons.Rounded.Share,
+                        shape = BentoOrganicShape.SCALLOP_FLOWER,
+                        containerColor = palette.badgeBg,
+                        iconTint = palette.badgeIcon,
+                        size = 50.dp,
+                        iconSize = 24.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = availability.providerLabel,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = palette.onContainer
+                            )
+                        }
+                        Text(
+                            text = if (queueCount > 0) {
+                                "$queueCount file(s) • ${formatFileSize(totalQueueSize)} ready to beam"
+                            } else {
+                                "Fast offline transfer via Wi-Fi Direct & Bluetooth"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.subtitle
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.badgeBg
+                    ) {
+                        Text(
+                            text = if (availability.isDirectQuickShareAvailable) "DIRECT" else "SHARE",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            color = palette.onContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onSendViaQuickShare,
+                    enabled = !isPreparing && queueCount > 0,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.pillBg,
+                        contentColor = palette.pillText,
+                        disabledContainerColor = palette.pillBg.copy(alpha = 0.42f),
+                        disabledContentColor = palette.pillText.copy(alpha = 0.8f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("faza_transfer_quick_share_send")
+                ) {
+                    if (isPreparing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = palette.pillText
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Preparing files for Quick Share...",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (queueCount > 0) {
+                                "Send $queueCount File(s) via Google Quick Share"
+                            } else {
+                                "Select Files Below to Send with Quick Share"
+                            },
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleQuickShareReceiveHeroCard(
+    availability: QuickShareAvailability,
+    onOpenQuickShareReceive: () -> Unit,
+    onOpenQuickShareSettings: () -> Unit
+) {
+    val palette = rememberBentoPalette(BentoTone.MINT_TEAL)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = palette.container,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OrganicShapeBackdrop(
+                shape = BentoOrganicShape.CLOUD_CLOVER,
+                color = palette.watermark,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(164.dp)
+                    .padding(top = 18.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        icon = Icons.Rounded.Download,
+                        shape = BentoOrganicShape.CLOUD_CLOVER,
+                        containerColor = palette.badgeBg,
+                        iconTint = palette.badgeIcon,
+                        size = 50.dp,
+                        iconSize = 24.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Receive via ${availability.providerLabel}",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = palette.onContainer
+                        )
+                        Text(
+                            text = "Make your device visible to nearby Android, Chromebook & Windows senders",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.subtitle
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onOpenQuickShareReceive,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.pillBg,
+                        contentColor = palette.pillText
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("faza_transfer_quick_share_receive")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Radar,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Open Quick Share Receive",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenQuickShareSettings,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("faza_transfer_quick_share_settings")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Quick Share Visibility Settings",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
@@ -908,6 +1201,9 @@ private fun CategoryPickChip(
 
 @Composable
 private fun ReceiveTabContent(
+    quickShareAvailability: QuickShareAvailability,
+    onOpenQuickShareReceive: () -> Unit,
+    onOpenQuickShareSettings: () -> Unit,
     serverState: TransferServerState,
     discoveredPeers: List<DiscoveredTransferPeer>,
     isScanningPeers: Boolean,
@@ -935,6 +1231,14 @@ private fun ReceiveTabContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item(key = "google_quick_share_receive_hero") {
+            GoogleQuickShareReceiveHeroCard(
+                availability = quickShareAvailability,
+                onOpenQuickShareReceive = onOpenQuickShareReceive,
+                onOpenQuickShareSettings = onOpenQuickShareSettings
+            )
+        }
+
         if (connectedPeer != null) {
             item(key = "connected_peer_card") {
                 Surface(
@@ -1341,38 +1645,14 @@ private fun ActivityTabContent(
     ) {
         if (history.isEmpty()) {
             item(key = "activity_empty") {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = "No Transfers Yet",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "Live speeds (MB/s), progress bars, and files saved to Downloads/FAZA Transfer will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                ExpressiveEmptyStateCard(
+                    tone = BentoTone.LAVENDER,
+                    organicShape = BentoOrganicShape.PEBBLE_WAVE,
+                    icon = Icons.Rounded.History,
+                    badgeLabel = "Transfer Log",
+                    title = "No Transfers Yet",
+                    description = "Live speeds (MB/s), progress bars, and files saved to Downloads/FAZA Transfer will appear here."
+                )
             }
         } else {
             item(key = "activity_header") {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Official Privacy & Security Policy for FAZA Player v1.5 (BETA) (apk.faza.go) by Gooin India Pvt. Ltd." />
+  <meta name="description" content="Official Privacy & Security Policy for FAZA Player v1.6 (BETA) (apk.faza.go) by Gooin India Pvt. Ltd." />
   <title>Privacy &amp; Security Policy — FAZA Player</title>
   <style>
     :root {
@@ -471,13 +471,13 @@
       <div class="brand-row">
         <img src="Logo.png" alt="FAZA Player Logo" class="brand-logo" onerror="this.style.display='none'" />
         <div class="badge-group">
-          <span class="badge">FAZA Player • v1.5 (BETA)</span>
+          <span class="badge">FAZA Player • v1.6 (BETA)</span>
           <span class="badge badge-teal">100% Local • Zero Ads</span>
         </div>
       </div>
       <h1>Privacy &amp; Security Policy</h1>
       <p class="subtitle">
-        Your media stays on your device. This policy explains how <strong>FAZA Player</strong> handles device permissions, local storage, encrypted Private Vault files, offline FAZA TRANSFER, optional network requests, and security reporting.
+        Your media stays on your device. This policy explains how <strong>FAZA Player</strong> handles device permissions, local storage, encrypted Private Vault files, offline FAZA TRANSFER, Photo Resize &amp; Share, FAZA Doc scanning, optional network requests, and security reporting.
       </p>
       <div class="meta-grid">
         <div class="meta-item">
@@ -486,7 +486,7 @@
         </div>
         <div class="meta-item">
           <span class="meta-label">Version</span>
-          <span class="meta-value">v1.5 (BETA)</span>
+          <span class="meta-value">v1.6 (BETA)</span>
         </div>
         <div class="meta-item">
           <span class="meta-label">Developer</span>
@@ -498,7 +498,7 @@
         </div>
         <div class="meta-item">
           <span class="meta-label">Effective Date</span>
-          <span class="meta-value">December 13, 2026</span>
+          <span class="meta-value">December 15, 2026</span>
         </div>
       </div>
     </header>
@@ -520,12 +520,13 @@
           To provide a fast, seamless media experience, FAZA Player stores app preferences and library metadata strictly <strong>on your device</strong> (using Android private storage such as Room Database and DataStore):
         </p>
         <ul>
-          <li><strong>Playback Progress &amp; NEW Tags:</strong> Played video URIs, titles, durations, last-played timestamps (for <strong>Continue Playing</strong> and the 5-second <strong>Restart</strong> control), and opened folder/video states for configurable <code>NEW</code> period badges.</li>
+          <li><strong>Playback Progress, Search &amp; NEW Tags:</strong> Played video URIs, titles, durations, last-played timestamps (for <strong>Continue Playing</strong> and the 5-second <strong>Restart</strong> control), and opened folder/video states for configurable <code>NEW</code> period badges. Folder quick-search filtering runs entirely in memory on your device.</li>
           <li><strong>Video Bookmarks &amp; Notes:</strong> Custom timestamps and chapter labels you save inside videos.</li>
-          <li><strong>Audio &amp; Player Preferences:</strong> 5-band video &amp; music equalizer presets, Bass Boost, optional Extra Volume preference, Tap &amp; Swipe Playback Speed Gesture toggle, decoder mode (Automatic / Hardware / Software), subtitle styling, Player UI &amp; Overlays Studio settings, theme mode, and Break Timer settings.</li>
-          <li><strong>Custom Media &amp; Photo Folders &amp; Playlists:</strong> Persistent folder access tokens granted via Android's Storage Access Framework (SAF), scanned device photo albums, and local music playlists created inside the app.</li>
+          <li><strong>Audio &amp; Player Preferences:</strong> 5-band video &amp; music equalizer presets, Bass Boost, optional Extra Volume preference, Tap &amp; Swipe Playback Speed Gesture toggle, <code>100%–300%</code> Pinch-to-Zoom interaction, optional <strong>Tap to Hide Playing UI</strong> &amp; landscape overlay visibility toggles, decoder mode (Automatic / Hardware / Software), subtitle styling, Player UI &amp; Overlays Studio settings, Material You / Dynamic Color theme mode, and Break Timer settings.</li>
+          <li><strong>Custom Media, Photo Folders, Resize &amp; Playlists:</strong> Persistent folder access tokens granted via Android's Storage Access Framework (SAF), scanned device photo albums, local music playlists, and offline resized photos you save to <code>Pictures/FAZA Player/Resized Photos</code> (leaving originals untouched). Resized images and <strong>FAZA Doc</strong> exports shared via Android's Share Sheet use scoped temporary <code>FileProvider</code> URIs.</li>
+          <li><strong>FAZA Doc Scanned Documents:</strong> Multi-page document scans, crops, filters, folders, and PDF/JPG exports created in <strong>FAZA Doc</strong> are stored strictly inside local app-private storage (<code>faza_doc</code>) on your device and never uploaded to any cloud.</li>
           <li><strong>Private Vault (AES-256-GCM):</strong> Videos, photos, audio files, and documents moved into <strong>Private Vault</strong> are encrypted in 512 KB AES-256-GCM chunks using Android Keystore master keys inside sandboxed app-private storage. Your 4-digit PIN and one-time 8-character recovery code are stored only as salted PBKDF2-HMAC-SHA256 hashes—never in plaintext and never synced to any cloud.</li>
-          <li><strong>Local Profile Customization:</strong> Any optional display name or profile photo you choose in the <strong>Me</strong> tab is stored exclusively on your device.</li>
+          <li><strong>Local Profile &amp; FAZA CRAZY Avatar:</strong> Your selected <strong>FAZA CRAZY</strong> Material You vector emoji, tone palette, optional display name, or local photo picked via Android Photo Picker in the <strong>Me</strong> tab is stored exclusively on your device.</li>
         </ul>
         <p>
           None of this locally stored information is transmitted to our servers.
@@ -539,7 +540,10 @@
         </p>
         <ul>
           <li>
-            <strong>Video, Photo &amp; Audio Media Access</strong> (<code>READ_MEDIA_VIDEO</code>, <code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_AUDIO</code>, <code>READ_MEDIA_VISUAL_USER_SELECTED</code>, and <code>READ_EXTERNAL_STORAGE</code> on Android 12 and earlier): Used exclusively to scan, organize, and play local video, photo, and audio folders stored on your device.
+            <strong>Video, Photo &amp; Audio Media Access</strong> (<code>READ_MEDIA_VIDEO</code>, <code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_AUDIO</code>, <code>READ_MEDIA_VISUAL_USER_SELECTED</code>, and <code>READ_EXTERNAL_STORAGE</code> on Android 12 and earlier): Used exclusively to scan, organize, resize, and play local video, photo, and audio folders stored on your device. Individual selections in Photo Resize, FAZA Doc gallery import, and FAZA CRAZY profile photo also support Android's zero-permission Photo Picker.
+          </li>
+          <li>
+            <strong>Camera (Optional — FAZA Doc)</strong> (<code>CAMERA</code>, with <code>android.hardware.camera</code> marked optional): Requested only if you tap camera scan inside <strong>FAZA Doc</strong> to capture document pages locally. Camera frames are processed strictly offline and never recorded, stored externally, or uploaded.
           </li>
           <li>
             <strong>Local Wi-Fi &amp; Offline Transfer</strong> (<code>ACCESS_WIFI_STATE</code>, <code>CHANGE_WIFI_MULTICAST_STATE</code>): Used exclusively by <strong>FAZA TRANSFER</strong> to discover nearby devices and host fast direct offline file transfers over your local Wi-Fi network or mobile hotspot. Files move strictly peer-to-peer on your local network and never pass through external servers.
@@ -551,7 +555,7 @@
             <strong>Foreground Media Playback Service</strong> (<code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code>): Used to continue playing local music in the background and display Android system media controls.
           </li>
           <li>
-            <strong>Notifications</strong> (<code>POST_NOTIFICATIONS</code>): Used for optional Break Timer eye-rest reminders and active media playback notification controls.
+            <strong>Notifications</strong> (<code>POST_NOTIFICATIONS</code>): Used for optional Break Timer eye-rest reminders, active media playback controls, and confirmation alerts when saving resized photos.
           </li>
           <li>
             <strong>Internet &amp; Network Status</strong> (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>): Used to check official GitHub Releases for app updates, download release APK files when you initiate a download, host local LAN HTTP sessions during offline FAZA TRANSFER, load this Privacy Policy inside the in-app web viewer, and open external links you tap.
@@ -646,7 +650,7 @@
     </main>
 
     <footer>
-      &copy; 2026 <a href="https://gooinindia.github.io/Gooin-India-Pvt.-Ltd.-/" target="_blank" rel="noopener noreferrer">Gooin India Pvt. Ltd.</a> &bull; FAZA Player (<code>apk.faza.go</code>) &bull; v1.5 (BETA)<br />
+      &copy; 2026 <a href="https://gooinindia.github.io/Gooin-India-Pvt.-Ltd.-/" target="_blank" rel="noopener noreferrer">Gooin India Pvt. Ltd.</a> &bull; FAZA Player (<code>apk.faza.go</code>) &bull; v1.6 (BETA)<br />
       Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License, Version 2.0</a>
     </footer>
   </div>

@@ -629,6 +629,68 @@ class PrivateVaultViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun deleteItems(itemIds: Set<String>) {
+        if (itemIds.isEmpty()) return
+        viewModelScope.launch {
+            var deletedCount = 0
+            itemIds.forEach { id ->
+                if (repository.deleteItem(id)) {
+                    thumbnailCache.remove(id)
+                    deletedCount++
+                }
+            }
+            val list = repository.loadItems()
+            _uiState.update {
+                it.copy(
+                    items = list,
+                    statusMessage = if (deletedCount > 0) {
+                        "Deleted $deletedCount item(s) permanently from Private Vault"
+                    } else {
+                        "Could not delete selected items"
+                    }
+                )
+            }
+        }
+    }
+
+    fun restoreItems(items: List<VaultItem>, onPublicMediaChanged: () -> Unit) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            var restoredCount = 0
+            val total = items.size
+            items.forEachIndexed { index, item ->
+                _uiState.update {
+                    it.copy(
+                        transferProgress = VaultTransferProgress(
+                            title = "Restoring ${index + 1} of $total…",
+                            currentIndex = index + 1,
+                            totalCount = total
+                        )
+                    )
+                }
+                if (repository.restoreItemToDeviceStorage(item)) {
+                    thumbnailCache.remove(item.id)
+                    restoredCount++
+                }
+            }
+            if (restoredCount > 0) {
+                onPublicMediaChanged()
+            }
+            val list = repository.loadItems()
+            _uiState.update {
+                it.copy(
+                    items = list,
+                    transferProgress = null,
+                    statusMessage = when {
+                        restoredCount == total -> "Restored $restoredCount file(s) to device storage (FAZA Restored)"
+                        restoredCount > 0 -> "Restored $restoredCount of $total file(s) to device storage"
+                        else -> "Could not restore selected files to device storage"
+                    }
+                )
+            }
+        }
+    }
+
     suspend fun loadThumbnailBitmap(itemId: String): Bitmap? {
         if (_uiState.value.lockState != VaultLockState.UNLOCKED) return null
         thumbnailCache.get(itemId)?.let { return it }

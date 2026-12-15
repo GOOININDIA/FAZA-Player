@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.example.calendar.CalendarFilterType
 import com.example.ui.theme.AccentAmber
@@ -166,6 +167,13 @@ enum class ChannelFontStyle(val label: String) {
     CLEAN_LIGHT("Minimal")
 }
 
+enum class ChannelIconPosition(val label: String) {
+    LEFT("Left"),
+    RIGHT("Right"),
+    TOP("Top"),
+    BOTTOM("Bottom")
+}
+
 enum class OverlayAnchor(val label: String, val xPercent: Float, val yPercent: Float) {
     TOP_LEFT("Top Left", 0.0f, 0.0f),
     TOP_CENTER("Top Center", 0.50f, 0.0f),
@@ -178,6 +186,7 @@ enum class OverlayAnchor(val label: String, val xPercent: Float, val yPercent: F
     CUSTOM("Custom Position", 0.50f, 0.20f)
 }
 
+@Immutable
 data class OverlayElementConfig(
     val enabled: Boolean = true,
     val anchor: OverlayAnchor = OverlayAnchor.TOP_LEFT,
@@ -194,13 +203,16 @@ data class OverlayElementConfig(
         get() = if (anchor == OverlayAnchor.CUSTOM) customYPercent.coerceIn(0f, 1f) else anchor.yPercent
 }
 
+@Immutable
 data class PlayerUiSettings(
     val showOnScreenControls: Boolean = true,
+    val tapToHidePlayingUi: Boolean = true,
+    val tapToHideLandscapeOverlays: Boolean = false,
     val autoHideControlsSeconds: Int = 4,
     val gestureControlsEnabled: Boolean = true,
     val doubleTapSeekEnabled: Boolean = true,
     val speedSwipeGestureEnabled: Boolean = true,
-    val autoRotateEnabled: Boolean = true,
+    val autoRotateEnabled: Boolean = false,
     val extraVolumeEnabled: Boolean = false,
     val extraVolumePercent: Int = 125,
     val resizeMode: ResizeModeOption = ResizeModeOption.FIT,
@@ -225,6 +237,8 @@ data class PlayerUiSettings(
     val channelShowName: Boolean = true,
     val channelCustomName: String = "",
     val channelCustomIconPath: String? = null,
+    val channelIconPosition: ChannelIconPosition = ChannelIconPosition.LEFT,
+    val channelIconSizeDp: Float = 30f,
     val channelColorMode: ChannelColorMode = ChannelColorMode.SOLID,
     val channelSolidColorArgb: Long = 0xFFFFFFFFL,
     val channelGradientPreset: ChannelGradientPreset = ChannelGradientPreset.FAZA_NEON,
@@ -263,6 +277,7 @@ enum class BreakTriggerMode(val label: String) {
     CUSTOM_TIMESTAMP("Custom Time (Once)")
 }
 
+@Immutable
 data class BreakSettings(
     val enabled: Boolean = true,
     val durationSeconds: Int = 10,
@@ -306,12 +321,72 @@ data class BreakSettings(
     }
 }
 
+enum class CustomVideoCodecProfile(
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    DEFAULT(
+        label = "Auto (System)",
+        shortLabel = "Auto",
+        description = "Standard Android MediaCodec video decoder priority"
+    ),
+    HARDWARE_FIRST(
+        label = "Hardware (HW+)",
+        shortLabel = "HW+",
+        description = "Prioritize GPU hardware codecs (H.264, HEVC, VP9, AV1)"
+    ),
+    SOFTWARE_COMPAT(
+        label = "Software (SW)",
+        shortLabel = "SW",
+        description = "Prioritize software video codecs for 10-bit & legacy files"
+    ),
+    CUSTOM_CODEC_NAME(
+        label = "Specific Codec",
+        shortLabel = "Custom",
+        description = "Choose a specific installed device video decoder"
+    )
+}
+
+enum class CustomAudioCodecProfile(
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    DEFAULT(
+        label = "Auto + FFmpeg",
+        shortLabel = "Auto",
+        description = "System audio codecs with automatic FFmpeg fallback"
+    ),
+    FFMPEG_PREFER(
+        label = "FFmpeg Audio",
+        shortLabel = "FFmpeg",
+        description = "Prioritize built-in FFmpeg decoder (AC3, E-AC3, DTS, TrueHD, FLAC)"
+    ),
+    SYSTEM_MEDIACODEC(
+        label = "System Only",
+        shortLabel = "System",
+        description = "Use native Android MediaCodec audio decoders only"
+    ),
+    CUSTOM_CODEC_NAME(
+        label = "Specific Codec",
+        shortLabel = "Custom",
+        description = "Choose a specific installed device audio decoder"
+    )
+}
+
+@Immutable
 data class HwSettings(
     val decoderMode: DecoderMode = DecoderMode.AUTO,
     val hardwareAcceleration: Boolean = true,
     val enableDecoderFallback: Boolean = true,
     val tunneledPlayback: Boolean = false,
-    val matchFrameRate: Boolean = true
+    val matchFrameRate: Boolean = true,
+    val customCodecEnabled: Boolean = false,
+    val customVideoCodecProfile: CustomVideoCodecProfile = CustomVideoCodecProfile.DEFAULT,
+    val customAudioCodecProfile: CustomAudioCodecProfile = CustomAudioCodecProfile.DEFAULT,
+    val customVideoDecoderName: String = "",
+    val customAudioDecoderName: String = ""
 )
 
 enum class VideoEqPreset(
@@ -329,6 +404,7 @@ enum class VideoEqPreset(
     CUSTOM("Custom", "Custom", listOf(0f, 0f, 0f, 0f, 0f), 0)
 }
 
+@Immutable
 data class VideoEqBandSpec(
     val index: Int,
     val freqLabel: String,
@@ -343,6 +419,7 @@ val DEFAULT_VIDEO_EQ_BANDS: List<VideoEqBandSpec> = listOf(
     VideoEqBandSpec(4, "14kHz", "Treble")
 )
 
+@Immutable
 data class VideoEqualizerSettings(
     val enabled: Boolean = false,
     val preset: VideoEqPreset = VideoEqPreset.FLAT,
@@ -360,14 +437,49 @@ data class VideoEqualizerSettings(
         }
 }
 
+enum class MaterialYouEmojiTone(val label: String) {
+    DYNAMIC("Dynamic"),
+    BERRY("Berry"),
+    LAVENDER("Lavender"),
+    SKY("Sky"),
+    MINT("Mint"),
+    PEACH("Peach")
+}
+
+@Immutable
 data class UserProfile(
     val displayName: String = "FAZA User",
-    val avatarPath: String? = null
+    val avatarPath: String? = null,
+    val avatarEmoji: String = "🤪",
+    val avatarEmojiTone: MaterialYouEmojiTone = MaterialYouEmojiTone.DYNAMIC
 )
 
+enum class PhotosSortOption(
+    val label: String,
+    val shortLabel: String,
+    val description: String
+) {
+    NEWEST("Newest First", "Newest", "Most recently taken or modified photos at the top"),
+    OLDEST("Oldest First", "Oldest", "Chronological order from oldest to newest"),
+    FOLDER("Folder (A–Z)", "Folder", "Group and sort photos alphabetically by folder name"),
+    NAME_ASC("Name (A–Z)", "A–Z", "Alphabetical order by photo file name"),
+    SIZE_DESC("Largest First", "Size", "Highest file size photos shown first")
+}
+
+@Immutable
+data class PhotosSettings(
+    val defaultAllPhotosTab: Boolean = false,
+    val gridColumns: Int = 3,
+    val sortOption: PhotosSortOption = PhotosSortOption.NEWEST,
+    val showFormatBadges: Boolean = true,
+    val showFolderPhotoCount: Boolean = true,
+    val autoShowViewerInfo: Boolean = false
+)
+
+@Immutable
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentPreset: AccentPreset = AccentPreset.FAZA_CRIMSON,
     val accentColorSource: AccentColorSource = AccentColorSource.PRESET,
     val customAccentArgb: Long = 0xFFE11D48L,
@@ -375,6 +487,7 @@ data class AppSettings(
     val playerUi: PlayerUiSettings = PlayerUiSettings(),
     val breakSettings: BreakSettings = BreakSettings(),
     val hwSettings: HwSettings = HwSettings(),
+    val photosSettings: PhotosSettings = PhotosSettings(),
     val videoEqualizer: VideoEqualizerSettings = VideoEqualizerSettings(),
     val savedFolderUris: Set<String> = emptySet(),
     val savedPhotoFolderUris: Set<String> = emptySet(),
@@ -388,7 +501,12 @@ data class AppSettings(
     val continueVideoPlaying: Boolean = true,
     val continueAudioPlaying: Boolean = true,
     val continueVideoDuringCall: Boolean = false,
-    val continueAudioDuringCall: Boolean = false
+    val continueAudioDuringCall: Boolean = false,
+    val autoCheckUpdates: Boolean = true,
+    val defaultStartTab: MainTab = MainTab.HOME,
+    val soundEffectsEnabled: Boolean = true,
+    val muteSoundEffectsInSilentOrDnd: Boolean = true,
+    val soundEffectsVolume: Float = 1.0f
 ) {
     fun activeAccentSummary(): String = when (accentColorSource) {
         AccentColorSource.DYNAMIC_WALLPAPER -> "Dynamic Wallpaper"
@@ -397,6 +515,7 @@ data class AppSettings(
     }
 }
 
+@Immutable
 data class VideoItem(
     val id: String,
     val uriString: String,
@@ -433,6 +552,7 @@ data class VideoItem(
     }
 }
 
+@Immutable
 data class VideoFolder(
     val id: String,
     val name: String,
@@ -471,6 +591,7 @@ data class VideoFolder(
 }
 
 
+@Immutable
 data class GitHubReleaseEntry(
     val versionName: String,
     val title: String,
@@ -483,6 +604,7 @@ data class GitHubReleaseEntry(
     val isPreRelease: Boolean = false
 )
 
+@Immutable
 data class UpdateInfo(
     val currentVersionName: String,
     val currentVersionCode: Int,
@@ -502,6 +624,7 @@ data class UpdateInfo(
     val recentReleases: List<GitHubReleaseEntry> = emptyList()
 )
 
+@Immutable
 data class ReleaseHighlight(
     val title: String,
     val description: String,

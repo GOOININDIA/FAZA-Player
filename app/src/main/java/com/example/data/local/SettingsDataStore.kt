@@ -20,15 +20,22 @@ import com.example.data.model.ChannelColorMode
 import com.example.data.model.ChannelFontStyle
 import com.example.data.model.ChannelGradientDirection
 import com.example.data.model.ChannelGradientPreset
+import com.example.data.model.ChannelIconPosition
+import com.example.data.model.CustomAudioCodecProfile
+import com.example.data.model.CustomVideoCodecProfile
 import com.example.data.model.DecoderMode
 import com.example.data.model.HwSettings
+import com.example.data.model.MainTab
 import com.example.data.model.OverlayAnchor
 import com.example.data.model.OverlayElementConfig
+import com.example.data.model.PhotosSettings
+import com.example.data.model.PhotosSortOption
 import com.example.data.model.PlayerUiSettings
 import com.example.data.model.ResizeModeOption
 import com.example.data.model.RunningTimeTheme
 import com.example.data.model.SubtitleStylePreset
 import com.example.data.model.ThemeMode
+import com.example.data.model.MaterialYouEmojiTone
 import com.example.data.model.UserProfile
 import com.example.data.model.VideoEqPreset
 import com.example.data.model.VideoEqualizerSettings
@@ -56,6 +63,8 @@ class SettingsDataStore(private val context: Context) {
         val CUSTOM_ACCENT_ARGB = longPreferencesKey("custom_accent_argb")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val PROFILE_AVATAR_PATH = stringPreferencesKey("profile_avatar_path")
+        val PROFILE_AVATAR_EMOJI = stringPreferencesKey("profile_avatar_emoji")
+        val PROFILE_AVATAR_EMOJI_TONE = stringPreferencesKey("profile_avatar_emoji_tone")
         val SAVED_FOLDER_URIS = stringSetPreferencesKey("saved_folder_uris")
         val SAVED_PHOTO_FOLDER_URIS = stringSetPreferencesKey("saved_photo_folder_uris")
         val SAVED_PICKED_PHOTO_URIS = stringSetPreferencesKey("saved_picked_photo_uris")
@@ -69,11 +78,15 @@ class SettingsDataStore(private val context: Context) {
         val CONTINUE_AUDIO_PLAYING = booleanPreferencesKey("continue_audio_playing")
         val CONTINUE_VIDEO_DURING_CALL = booleanPreferencesKey("continue_video_during_call")
         val CONTINUE_AUDIO_DURING_CALL = booleanPreferencesKey("continue_audio_during_call")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("app_auto_check_updates")
+        val DEFAULT_START_TAB = stringPreferencesKey("app_default_start_tab")
         val MUSIC_LAST_TRACK_URI = stringPreferencesKey("music_last_track_uri")
         val MUSIC_LAST_POSITION_MS = longPreferencesKey("music_last_position_ms")
 
         // Player UI general
         val SHOW_CONTROLS = booleanPreferencesKey("ui_show_controls")
+        val TAP_TO_HIDE_PLAYING_UI = booleanPreferencesKey("ui_tap_to_hide_playing_ui")
+        val TAP_TO_HIDE_LANDSCAPE_OVERLAYS = booleanPreferencesKey("ui_tap_to_hide_landscape_overlays")
         val AUTO_HIDE_SEC = intPreferencesKey("ui_auto_hide_sec")
         val GESTURES_ENABLED = booleanPreferencesKey("ui_gestures_enabled")
         val DOUBLE_TAP_SEEK = booleanPreferencesKey("ui_double_tap_seek")
@@ -103,6 +116,8 @@ class SettingsDataStore(private val context: Context) {
         val CHANNEL_SHOW_NAME = booleanPreferencesKey("channel_show_name")
         val CHANNEL_CUSTOM_NAME = stringPreferencesKey("channel_custom_name")
         val CHANNEL_CUSTOM_ICON_PATH = stringPreferencesKey("channel_custom_icon_path")
+        val CHANNEL_ICON_POSITION = stringPreferencesKey("channel_icon_position")
+        val CHANNEL_ICON_SIZE_DP = floatPreferencesKey("channel_icon_size_dp")
         val CHANNEL_COLOR_MODE = stringPreferencesKey("channel_color_mode")
         val CHANNEL_SOLID_COLOR = longPreferencesKey("channel_solid_color")
         val CHANNEL_GRADIENT_PRESET = stringPreferencesKey("channel_gradient_preset")
@@ -149,6 +164,19 @@ class SettingsDataStore(private val context: Context) {
         val DECODER_FALLBACK = booleanPreferencesKey("hw_decoder_fallback")
         val TUNNELED_PLAYBACK = booleanPreferencesKey("hw_tunneled")
         val MATCH_FRAME_RATE = booleanPreferencesKey("hw_match_fps")
+        val CUSTOM_CODEC_ENABLED = booleanPreferencesKey("hw_custom_codec_enabled")
+        val CUSTOM_VIDEO_CODEC_PROFILE = stringPreferencesKey("hw_custom_video_codec_profile")
+        val CUSTOM_AUDIO_CODEC_PROFILE = stringPreferencesKey("hw_custom_audio_codec_profile")
+        val CUSTOM_VIDEO_DECODER_NAME = stringPreferencesKey("hw_custom_video_decoder_name")
+        val CUSTOM_AUDIO_DECODER_NAME = stringPreferencesKey("hw_custom_audio_decoder_name")
+
+        // Photos Settings
+        val PHOTOS_DEFAULT_ALL_TAB = booleanPreferencesKey("photos_default_all_tab")
+        val PHOTOS_GRID_COLUMNS = intPreferencesKey("photos_grid_columns")
+        val PHOTOS_SORT_OPTION = stringPreferencesKey("photos_sort_option")
+        val PHOTOS_SHOW_FORMAT_BADGES = booleanPreferencesKey("photos_show_format_badges")
+        val PHOTOS_SHOW_FOLDER_COUNT = booleanPreferencesKey("photos_show_folder_count")
+        val PHOTOS_AUTO_SHOW_VIEWER_INFO = booleanPreferencesKey("photos_auto_show_viewer_info")
 
         // Video Player Audio Equalizer Settings
         val VIDEO_EQ_ENABLED = booleanPreferencesKey("video_eq_enabled")
@@ -168,6 +196,11 @@ class SettingsDataStore(private val context: Context) {
         val MUSIC_PAUSE_ON_NOISY = booleanPreferencesKey("music_pause_on_noisy")
         val MUSIC_MIN_DURATION_SEC = intPreferencesKey("music_min_duration_sec")
         val MUSIC_DEFAULT_SORT = stringPreferencesKey("music_default_sort")
+
+        // App UI Sound Effects Settings
+        val SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
+        val SOUND_EFFECTS_MUTE_SILENT_DND = booleanPreferencesKey("sound_effects_mute_silent_dnd")
+        val SOUND_EFFECTS_VOLUME = floatPreferencesKey("sound_effects_volume")
     }
 
     val musicCrossfadeSecondsFlow: Flow<Int> = context.fazaDataStore.data.map { prefs ->
@@ -209,7 +242,7 @@ class SettingsDataStore(private val context: Context) {
         AppSettings(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
-                ?: ThemeMode.DARK,
+                ?: ThemeMode.SYSTEM,
             accentPreset = prefs[Keys.ACCENT_PRESET]?.let { runCatching { AccentPreset.valueOf(it) }.getOrNull() }
                 ?: AccentPreset.FAZA_CRIMSON,
             accentColorSource = prefs[Keys.ACCENT_COLOR_SOURCE]
@@ -218,10 +251,17 @@ class SettingsDataStore(private val context: Context) {
             customAccentArgb = prefs[Keys.CUSTOM_ACCENT_ARGB] ?: 0xFFE11D48L,
             profile = UserProfile(
                 displayName = prefs[Keys.PROFILE_NAME] ?: "FAZA User",
-                avatarPath = prefs[Keys.PROFILE_AVATAR_PATH]
+                avatarPath = prefs[Keys.PROFILE_AVATAR_PATH],
+                avatarEmoji = prefs[Keys.PROFILE_AVATAR_EMOJI]?.takeIf { it.isNotBlank() } ?: "🤪",
+                avatarEmojiTone = prefs[Keys.PROFILE_AVATAR_EMOJI_TONE]
+                    ?.let { runCatching { MaterialYouEmojiTone.valueOf(it) }.getOrNull() }
+                    ?: MaterialYouEmojiTone.DYNAMIC
             ),
             playerUi = PlayerUiSettings(
                 showOnScreenControls = prefs[Keys.SHOW_CONTROLS] ?: defaultUi.showOnScreenControls,
+                tapToHidePlayingUi = prefs[Keys.TAP_TO_HIDE_PLAYING_UI] ?: defaultUi.tapToHidePlayingUi,
+                tapToHideLandscapeOverlays = prefs[Keys.TAP_TO_HIDE_LANDSCAPE_OVERLAYS]
+                    ?: defaultUi.tapToHideLandscapeOverlays,
                 autoHideControlsSeconds = prefs[Keys.AUTO_HIDE_SEC] ?: defaultUi.autoHideControlsSeconds,
                 gestureControlsEnabled = prefs[Keys.GESTURES_ENABLED] ?: defaultUi.gestureControlsEnabled,
                 doubleTapSeekEnabled = prefs[Keys.DOUBLE_TAP_SEEK] ?: defaultUi.doubleTapSeekEnabled,
@@ -242,6 +282,12 @@ class SettingsDataStore(private val context: Context) {
                 channelShowName = prefs[Keys.CHANNEL_SHOW_NAME] ?: defaultUi.channelShowName,
                 channelCustomName = prefs[Keys.CHANNEL_CUSTOM_NAME] ?: defaultUi.channelCustomName,
                 channelCustomIconPath = prefs[Keys.CHANNEL_CUSTOM_ICON_PATH],
+                channelIconPosition = prefs[Keys.CHANNEL_ICON_POSITION]
+                    ?.let { runCatching { ChannelIconPosition.valueOf(it) }.getOrNull() }
+                    ?: defaultUi.channelIconPosition,
+                channelIconSizeDp = (prefs[Keys.CHANNEL_ICON_SIZE_DP]
+                    ?: prefs[Keys.ICON_SIZE]
+                    ?: defaultUi.channelIconSizeDp).coerceIn(16f, 72f),
                 channelColorMode = prefs[Keys.CHANNEL_COLOR_MODE]
                     ?.let { runCatching { ChannelColorMode.valueOf(it) }.getOrNull() }
                     ?: defaultUi.channelColorMode,
@@ -296,7 +342,26 @@ class SettingsDataStore(private val context: Context) {
                 hardwareAcceleration = prefs[Keys.HW_ACCEL] ?: true,
                 enableDecoderFallback = prefs[Keys.DECODER_FALLBACK] ?: true,
                 tunneledPlayback = prefs[Keys.TUNNELED_PLAYBACK] ?: false,
-                matchFrameRate = prefs[Keys.MATCH_FRAME_RATE] ?: true
+                matchFrameRate = prefs[Keys.MATCH_FRAME_RATE] ?: true,
+                customCodecEnabled = prefs[Keys.CUSTOM_CODEC_ENABLED] ?: false,
+                customVideoCodecProfile = prefs[Keys.CUSTOM_VIDEO_CODEC_PROFILE]
+                    ?.let { runCatching { CustomVideoCodecProfile.valueOf(it) }.getOrNull() }
+                    ?: CustomVideoCodecProfile.DEFAULT,
+                customAudioCodecProfile = prefs[Keys.CUSTOM_AUDIO_CODEC_PROFILE]
+                    ?.let { runCatching { CustomAudioCodecProfile.valueOf(it) }.getOrNull() }
+                    ?: CustomAudioCodecProfile.DEFAULT,
+                customVideoDecoderName = prefs[Keys.CUSTOM_VIDEO_DECODER_NAME] ?: "",
+                customAudioDecoderName = prefs[Keys.CUSTOM_AUDIO_DECODER_NAME] ?: ""
+            ),
+            photosSettings = PhotosSettings(
+                defaultAllPhotosTab = prefs[Keys.PHOTOS_DEFAULT_ALL_TAB] ?: false,
+                gridColumns = (prefs[Keys.PHOTOS_GRID_COLUMNS] ?: 3).coerceIn(2, 4),
+                sortOption = prefs[Keys.PHOTOS_SORT_OPTION]
+                    ?.let { runCatching { PhotosSortOption.valueOf(it) }.getOrNull() }
+                    ?: PhotosSortOption.NEWEST,
+                showFormatBadges = prefs[Keys.PHOTOS_SHOW_FORMAT_BADGES] ?: true,
+                showFolderPhotoCount = prefs[Keys.PHOTOS_SHOW_FOLDER_COUNT] ?: true,
+                autoShowViewerInfo = prefs[Keys.PHOTOS_AUTO_SHOW_VIEWER_INFO] ?: false
             ),
             videoEqualizer = run {
                 val preset = prefs[Keys.VIDEO_EQ_PRESET]
@@ -329,7 +394,14 @@ class SettingsDataStore(private val context: Context) {
             continueVideoPlaying = prefs[Keys.CONTINUE_VIDEO_PLAYING] ?: true,
             continueAudioPlaying = prefs[Keys.CONTINUE_AUDIO_PLAYING] ?: true,
             continueVideoDuringCall = prefs[Keys.CONTINUE_VIDEO_DURING_CALL] ?: false,
-            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false
+            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false,
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            defaultStartTab = prefs[Keys.DEFAULT_START_TAB]
+                ?.let { runCatching { MainTab.valueOf(it) }.getOrNull() }
+                ?: MainTab.HOME,
+            soundEffectsEnabled = prefs[Keys.SOUND_EFFECTS_ENABLED] ?: true,
+            muteSoundEffectsInSilentOrDnd = prefs[Keys.SOUND_EFFECTS_MUTE_SILENT_DND] ?: true,
+            soundEffectsVolume = (prefs[Keys.SOUND_EFFECTS_VOLUME] ?: 1.0f).coerceIn(0f, 1f)
         )
     }
 
@@ -395,6 +467,18 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setProfileAvatarPath(path: String?) {
         context.fazaDataStore.edit {
             if (path == null) it.remove(Keys.PROFILE_AVATAR_PATH) else it[Keys.PROFILE_AVATAR_PATH] = path
+        }
+    }
+
+    suspend fun setProfileAvatarEmoji(emoji: String) {
+        context.fazaDataStore.edit {
+            it[Keys.PROFILE_AVATAR_EMOJI] = emoji.ifBlank { "🤪" }
+        }
+    }
+
+    suspend fun setProfileAvatarEmojiTone(tone: MaterialYouEmojiTone) {
+        context.fazaDataStore.edit {
+            it[Keys.PROFILE_AVATAR_EMOJI_TONE] = tone.name
         }
     }
 
@@ -529,6 +613,8 @@ class SettingsDataStore(private val context: Context) {
     suspend fun updatePlayerUi(ui: PlayerUiSettings) {
         context.fazaDataStore.edit { prefs ->
             prefs[Keys.SHOW_CONTROLS] = ui.showOnScreenControls
+            prefs[Keys.TAP_TO_HIDE_PLAYING_UI] = ui.tapToHidePlayingUi
+            prefs[Keys.TAP_TO_HIDE_LANDSCAPE_OVERLAYS] = ui.tapToHideLandscapeOverlays
             prefs[Keys.AUTO_HIDE_SEC] = ui.autoHideControlsSeconds
             prefs[Keys.GESTURES_ENABLED] = ui.gestureControlsEnabled
             prefs[Keys.DOUBLE_TAP_SEEK] = ui.doubleTapSeekEnabled
@@ -560,6 +646,8 @@ class SettingsDataStore(private val context: Context) {
             } else {
                 prefs[Keys.CHANNEL_CUSTOM_ICON_PATH] = ui.channelCustomIconPath
             }
+            prefs[Keys.CHANNEL_ICON_POSITION] = ui.channelIconPosition.name
+            prefs[Keys.CHANNEL_ICON_SIZE_DP] = ui.channelIconSizeDp.coerceIn(16f, 72f)
             prefs[Keys.CHANNEL_COLOR_MODE] = ui.channelColorMode.name
             prefs[Keys.CHANNEL_SOLID_COLOR] = ui.channelSolidColorArgb
             prefs[Keys.CHANNEL_GRADIENT_PRESET] = ui.channelGradientPreset.name
@@ -626,6 +714,22 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.DECODER_FALLBACK] = hw.enableDecoderFallback
             prefs[Keys.TUNNELED_PLAYBACK] = hw.tunneledPlayback
             prefs[Keys.MATCH_FRAME_RATE] = hw.matchFrameRate
+            prefs[Keys.CUSTOM_CODEC_ENABLED] = hw.customCodecEnabled
+            prefs[Keys.CUSTOM_VIDEO_CODEC_PROFILE] = hw.customVideoCodecProfile.name
+            prefs[Keys.CUSTOM_AUDIO_CODEC_PROFILE] = hw.customAudioCodecProfile.name
+            prefs[Keys.CUSTOM_VIDEO_DECODER_NAME] = hw.customVideoDecoderName.trim()
+            prefs[Keys.CUSTOM_AUDIO_DECODER_NAME] = hw.customAudioDecoderName.trim()
+        }
+    }
+
+    suspend fun updatePhotosSettings(photos: PhotosSettings) {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.PHOTOS_DEFAULT_ALL_TAB] = photos.defaultAllPhotosTab
+            prefs[Keys.PHOTOS_GRID_COLUMNS] = photos.gridColumns.coerceIn(2, 4)
+            prefs[Keys.PHOTOS_SORT_OPTION] = photos.sortOption.name
+            prefs[Keys.PHOTOS_SHOW_FORMAT_BADGES] = photos.showFormatBadges
+            prefs[Keys.PHOTOS_SHOW_FOLDER_COUNT] = photos.showFolderPhotoCount
+            prefs[Keys.PHOTOS_AUTO_SHOW_VIEWER_INFO] = photos.autoShowViewerInfo
         }
     }
 
@@ -670,5 +774,40 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun resetMusicSettings() {
         updateMusicSettings(MusicPlayerSettings())
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun setDefaultStartTab(tab: MainTab) {
+        context.fazaDataStore.edit { it[Keys.DEFAULT_START_TAB] = tab.name }
+    }
+
+    suspend fun setSoundEffectsEnabled(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.SOUND_EFFECTS_ENABLED] = enabled }
+    }
+
+    suspend fun setMuteSoundEffectsInSilentOrDnd(enabled: Boolean) {
+        context.fazaDataStore.edit { it[Keys.SOUND_EFFECTS_MUTE_SILENT_DND] = enabled }
+    }
+
+    suspend fun setSoundEffectsVolume(volume: Float) {
+        context.fazaDataStore.edit { it[Keys.SOUND_EFFECTS_VOLUME] = volume.coerceIn(0f, 1f) }
+    }
+
+    suspend fun resetGeneralAppSettings() {
+        context.fazaDataStore.edit { prefs ->
+            prefs[Keys.AUTO_CHECK_UPDATES] = true
+            prefs[Keys.DEFAULT_START_TAB] = MainTab.HOME.name
+            prefs[Keys.NEW_TAG_PERIOD_DAYS] = 7
+            prefs[Keys.CONTINUE_VIDEO_PLAYING] = true
+            prefs[Keys.CONTINUE_AUDIO_PLAYING] = true
+            prefs[Keys.CONTINUE_VIDEO_DURING_CALL] = false
+            prefs[Keys.CONTINUE_AUDIO_DURING_CALL] = false
+            prefs[Keys.SOUND_EFFECTS_ENABLED] = true
+            prefs[Keys.SOUND_EFFECTS_MUTE_SILENT_DND] = true
+            prefs[Keys.SOUND_EFFECTS_VOLUME] = 1.0f
+        }
     }
 }

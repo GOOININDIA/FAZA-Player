@@ -1,6 +1,8 @@
 package com.example.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -64,7 +66,6 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.ScreenLockRotation
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -79,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -131,6 +133,7 @@ internal sealed interface PlayerGestureFeedback {
         val speed: Float,
         val baseSpeed: Float
     ) : PlayerGestureFeedback
+    data class VideoZoom(val percent: Int) : PlayerGestureFeedback
     data class StatusBadge(val label: String, val icon: ImageVector) : PlayerGestureFeedback
 }
 
@@ -564,6 +567,37 @@ internal fun PlayerGestureFeedbackOverlay(
                 }
             }
         }
+
+        // Minimalist Transparent Video Zoom Percentage Indicator (e.g. 100%, 150%, 200%, 300%)
+        val zoomFeedback = feedback as? PlayerGestureFeedback.VideoZoom
+        var lastZoomPercent by remember { mutableIntStateOf(100) }
+        if (zoomFeedback != null) {
+            lastZoomPercent = zoomFeedback.percent
+        }
+        AnimatedVisibility(
+            visible = zoomFeedback != null,
+            enter = fadeIn(tween(110)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color.Black.copy(alpha = 0.56f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                modifier = Modifier.testTag("player_zoom_percentage_hud")
+            ) {
+                Text(
+                    text = stringResource(R.string.player_zoom_percent_format, lastZoomPercent),
+                    color = Color.White,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                )
+            }
+        }
     }
 }
 
@@ -690,9 +724,7 @@ internal fun PlayerTransportHud(
     onQuickAddBookmark: () -> Unit,
     onToggleBookmarksOverlay: () -> Unit,
     onCycleResizeMode: () -> Unit,
-    autoRotateEnabled: Boolean,
     onToggleOrientation: () -> Unit,
-    onToggleAutoRotate: () -> Unit,
     onPreviousVideo: () -> Unit,
     onRewind10: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -706,6 +738,8 @@ internal fun PlayerTransportHud(
     onOpenSubtitlesOverlay: () -> Unit,
     onOpenAudioOverlay: () -> Unit,
     onToggleMute: () -> Unit,
+    videoZoomPercent: Int = 100,
+    onResetVideoZoom: () -> Unit = {},
     topBarExpanded: Boolean = false,
     onToggleTopBarExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -713,13 +747,22 @@ internal fun PlayerTransportHud(
     val accentColor = MaterialTheme.colorScheme.primary
     val onAccentColor = MaterialTheme.colorScheme.onPrimary
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(150)),
-        modifier = modifier.fillMaxSize()
-    ) {
-        if (controlsLocked) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // Locked-state Unlock Pill with smooth fade & subtle scale
+        AnimatedVisibility(
+            visible = visible && controlsLocked,
+            enter = fadeIn(animationSpec = tween(durationMillis = 260, easing = LinearOutSlowInEasing)) +
+                scaleIn(
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    initialScale = 0.92f
+                ),
+            exit = fadeOut(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                scaleOut(
+                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                    targetScale = 0.94f
+                ),
+            modifier = Modifier.fillMaxSize()
+        ) {
             // Minimalist Bottom-Right Unlock Pill matching reference design
             Box(
                 modifier = Modifier
@@ -734,8 +777,8 @@ internal fun PlayerTransportHud(
                 Surface(
                     onClick = onUnlockControls,
                     shape = RoundedCornerShape(999.dp),
-                    color = OverlaySurfaceContainer.copy(alpha = 0.90f),
-                    border = BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.65f)),
+                    color = Color.Transparent,
+                    border = null,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .testTag("player_unlock_controls_button")
@@ -763,7 +806,15 @@ internal fun PlayerTransportHud(
                     }
                 }
             }
-        } else {
+        }
+
+        // Main Cinema Transport Controls HUD with smooth fade-in / fade-out & choreographed motion
+        AnimatedVisibility(
+            visible = visible && !controlsLocked,
+            enter = fadeIn(animationSpec = tween(durationMillis = 260, easing = LinearOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)),
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Subtle Top & Bottom Gradient Scrims (clean cinema framing without heavy boxes)
                 val topScrimHeight by animateDpAsState(
@@ -822,6 +873,12 @@ internal fun PlayerTransportHud(
                             .widthIn(max = metrics.hudBarMaxWidth)
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
+                            .animateEnterExit(
+                                enter = fadeIn(tween(durationMillis = 260, easing = LinearOutSlowInEasing)) +
+                                    slideInVertically(tween(durationMillis = 280, easing = FastOutSlowInEasing)) { -it / 6 },
+                                exit = fadeOut(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                                    slideOutVertically(tween(durationMillis = 300, easing = FastOutSlowInEasing)) { -it / 6 }
+                            )
                             .padding(
                                 horizontal = metrics.hudHorizontalPadding,
                                 vertical = metrics.hudTopVerticalPadding
@@ -893,54 +950,95 @@ internal fun PlayerTransportHud(
                                 }
                             }
 
-                            // Right: Quick Rotate + Show More / Show Less Toggle
+                            // Right: Quick Layout Size Adjust + Quick Rotate + Show More / Show Less Toggle
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .combinedClickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true, color = OverlayOnSurface),
-                                            role = Role.Button,
-                                            onClickLabel = stringResource(R.string.player_rotate_button_desc),
-                                            onClick = onToggleOrientation,
-                                            onLongClick = onToggleAutoRotate
-                                        )
-                                        .testTag("player_orientation_button"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (autoRotateEnabled) {
-                                            Icons.Rounded.ScreenRotation
-                                        } else {
-                                            Icons.Rounded.ScreenLockRotation
-                                        },
-                                        contentDescription = stringResource(R.string.player_rotate_button_desc),
-                                        tint = if (autoRotateEnabled) accentColor else OverlayOnSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                if (videoZoomPercent > 100) {
+                                    Surface(
+                                        onClick = onResetVideoZoom,
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = Color.Transparent,
+                                        border = null,
+                                        modifier = Modifier.testTag("player_reset_zoom_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(
+                                                horizontal = if (metrics.isNarrowWidth) 8.dp else 10.dp,
+                                                vertical = 8.dp
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.RestartAlt,
+                                                contentDescription = stringResource(R.string.player_zoom_reset_desc),
+                                                tint = accentColor,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.player_zoom_percent_format, videoZoomPercent),
+                                                color = accentColor,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = if (metrics.isNarrowWidth) 11.sp else 12.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
                                 }
+
+                                val isCustomLayout = activeResizeMode != ResizeModeOption.FIT
+                                Surface(
+                                    onClick = onCycleResizeMode,
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.Transparent,
+                                    border = null,
+                                    modifier = Modifier.testTag("player_resize_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = if (metrics.isNarrowWidth) 8.dp else 10.dp,
+                                            vertical = 8.dp
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FitScreen,
+                                            contentDescription = stringResource(R.string.player_layout_size_adjust_desc),
+                                            tint = if (isCustomLayout) accentColor else OverlayOnSurface,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = activeResizeMode.label,
+                                            color = if (isCustomLayout) accentColor else OverlayOnSurface,
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = if (metrics.isNarrowWidth) 11.sp else 12.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+
+                                MinimalistHudIconButton(
+                                    onClick = onToggleOrientation,
+                                    icon = Icons.Rounded.ScreenRotation,
+                                    contentDescription = stringResource(R.string.player_rotate_button_desc),
+                                    size = 44.dp,
+                                    iconSize = 20.dp,
+                                    tint = OverlayOnSurface,
+                                    modifier = Modifier.testTag("player_orientation_button")
+                                )
 
                                 Surface(
                                     onClick = onToggleTopBarExpanded,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (topBarExpanded) {
-                                        accentColor.copy(alpha = 0.24f)
-                                    } else {
-                                        OverlaySurfaceContainer.copy(alpha = 0.82f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        when {
-                                            topBarExpanded -> accentColor.copy(alpha = 0.72f)
-                                            hasHiddenActiveFeature -> accentColor.copy(alpha = 0.45f)
-                                            else -> OverlayOutlineVariant.copy(alpha = 0.62f)
-                                        }
-                                    ),
+                                    color = Color.Transparent,
+                                    border = null,
                                     modifier = Modifier.testTag("player_top_more_less_button")
                                 ) {
                                     Row(
@@ -1007,16 +1105,6 @@ internal fun PlayerTransportHud(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 TopHudOptionChip(
-                                    icon = Icons.Rounded.FitScreen,
-                                    label = activeResizeMode.label,
-                                    contentDescription = "Switch aspect ratio",
-                                    highlighted = activeResizeMode != ResizeModeOption.FIT,
-                                    accentColor = accentColor,
-                                    onClick = onCycleResizeMode,
-                                    modifier = Modifier.testTag("player_resize_button")
-                                )
-
-                                TopHudOptionChip(
                                     icon = Icons.Rounded.BookmarkAdd,
                                     label = stringResource(R.string.player_top_option_add_mark),
                                     contentDescription = stringResource(R.string.bookmark_quick_add_desc),
@@ -1048,20 +1136,6 @@ internal fun PlayerTransportHud(
                                     accentColor = accentColor,
                                     onClick = onEnterMiniPlayer,
                                     modifier = Modifier.testTag("player_pip_button")
-                                )
-
-                                TopHudOptionChip(
-                                    icon = if (autoRotateEnabled) {
-                                        Icons.Rounded.ScreenRotation
-                                    } else {
-                                        Icons.Rounded.ScreenLockRotation
-                                    },
-                                    label = stringResource(R.string.player_top_option_auto_rotate),
-                                    contentDescription = stringResource(R.string.player_auto_rotate_title),
-                                    highlighted = autoRotateEnabled,
-                                    accentColor = accentColor,
-                                    onClick = onToggleAutoRotate,
-                                    modifier = Modifier.testTag("player_top_auto_rotate_button")
                                 )
 
                                 TopHudOptionChip(
@@ -1159,7 +1233,20 @@ internal fun PlayerTransportHud(
 
                     // 2. Open Center Transport Controls (clean bare icons + focal solid accent Play/Pause)
                     Row(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .animateEnterExit(
+                                enter = fadeIn(tween(durationMillis = 240, easing = LinearOutSlowInEasing)) +
+                                    scaleIn(
+                                        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                        initialScale = 0.94f
+                                    ),
+                                exit = fadeOut(tween(durationMillis = 280, easing = FastOutSlowInEasing)) +
+                                    scaleOut(
+                                        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                        targetScale = 0.96f
+                                    )
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(metrics.transportSpacing)
                     ) {
@@ -1227,6 +1314,12 @@ internal fun PlayerTransportHud(
                             .widthIn(max = metrics.hudBarMaxWidth)
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
+                            .animateEnterExit(
+                                enter = fadeIn(tween(durationMillis = 260, easing = LinearOutSlowInEasing)) +
+                                    slideInVertically(tween(durationMillis = 280, easing = FastOutSlowInEasing)) { it / 6 },
+                                exit = fadeOut(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                                    slideOutVertically(tween(durationMillis = 300, easing = FastOutSlowInEasing)) { it / 6 }
+                            )
                             .padding(
                                 horizontal = metrics.hudHorizontalPadding,
                                 vertical = metrics.hudBottomVerticalPadding
@@ -1319,26 +1412,18 @@ internal fun PlayerTransportHud(
                                     Arrangement.SpaceBetween
                                 }
                             ) {
-                                // Speed Pill (1x)
+                                // Speed Option (1x)
                                 val isCustomSpeed = abs(playbackSpeed - 1.0f) >= 0.01f
                                 val speedHighlighted = showSpeedOverlay || isCustomSpeed
                                 Surface(
                                     onClick = onToggleSpeedOverlay,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (speedHighlighted) {
-                                        accentColor.copy(alpha = 0.22f)
-                                    } else {
-                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (speedHighlighted) accentColor.copy(alpha = 0.72f)
-                                        else OverlayOutlineVariant.copy(alpha = 0.55f)
-                                    ),
+                                    color = Color.Transparent,
+                                    border = null,
                                     modifier = Modifier.testTag("player_speed_button")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -1350,7 +1435,7 @@ internal fun PlayerTransportHud(
                                         )
                                         Text(
                                             text = formatPlaybackSpeed(playbackSpeed),
-                                            color = OverlayOnSurface,
+                                            color = if (speedHighlighted) accentColor else OverlayOnSurface,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp,
                                             maxLines = 1,
@@ -1359,32 +1444,24 @@ internal fun PlayerTransportHud(
                                     }
                                 }
 
-                                // CC Pill (solid accent when subtitles enabled/active, subtle dark pill when off)
+                                // CC Option (accent tint when subtitles enabled/active, clean bare label when off)
                                 val ccActive = activeTrackOverlayTab == TrackOverlayTab.SUBTITLES ||
                                     (subtitlesEnabled && (hasSubtitles || activeTrackOverlayTab == null))
                                 Surface(
                                     onClick = onOpenSubtitlesOverlay,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (ccActive) {
-                                        accentColor
-                                    } else {
-                                        OverlaySurfaceContainer.copy(alpha = 0.78f)
-                                    },
-                                    border = if (ccActive) {
-                                        null
-                                    } else {
-                                        BorderStroke(1.dp, OverlayOutlineVariant.copy(alpha = 0.55f))
-                                    },
+                                    color = Color.Transparent,
+                                    border = null,
                                     modifier = Modifier.testTag("player_subtitles_button")
                                 ) {
                                     Text(
                                         text = "CC",
-                                        color = if (ccActive) onAccentColor else OverlayOnSurfaceVariant,
-                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (ccActive) accentColor else OverlayOnSurface,
+                                        fontWeight = if (ccActive) FontWeight.Bold else FontWeight.SemiBold,
                                         fontSize = 13.sp,
                                         maxLines = 1,
                                         softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                     )
                                 }
 
@@ -1435,12 +1512,12 @@ internal fun PlayerTransportHud(
                                     Surface(
                                         onClick = onToggleExtraVolumeOverlay,
                                         shape = RoundedCornerShape(999.dp),
-                                        color = boostTint.copy(alpha = 0.22f),
-                                        border = BorderStroke(1.dp, boostTint.copy(alpha = 0.72f)),
+                                        color = Color.Transparent,
+                                        border = null,
                                         modifier = Modifier.testTag("player_extra_volume_button")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -1452,7 +1529,7 @@ internal fun PlayerTransportHud(
                                             )
                                             Text(
                                                 text = "$extraVolumePercent%",
-                                                color = OverlayOnSurface,
+                                                color = boostTint,
                                                 fontFamily = JetBrainsMonoFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 12.sp,
@@ -1526,20 +1603,12 @@ private fun TopHudOptionChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = if (highlighted) {
-            accentColor.copy(alpha = 0.24f)
-        } else {
-            OverlaySurfaceContainer.copy(alpha = 0.84f)
-        },
-        border = BorderStroke(
-            1.dp,
-            if (highlighted) accentColor.copy(alpha = 0.72f)
-            else OverlayOutlineVariant.copy(alpha = 0.62f)
-        ),
+        color = Color.Transparent,
+        border = null,
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {

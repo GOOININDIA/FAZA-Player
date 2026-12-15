@@ -72,6 +72,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.rememberBentoPalette
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.vault.VaultLockState
 import com.example.vault.formatVaultLockoutDuration
@@ -245,22 +249,17 @@ fun PrivateVaultLockScreen(
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Emblem
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(64.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
-                            contentDescription = "Private Vault Lock",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
+                // Expressive Sage Green Shield Emblem
+                val shieldPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
+                ExpressiveIconBadge(
+                    icon = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
+                    shape = BentoOrganicShape.SOFT_HEXAGON,
+                    containerColor = shieldPalette.container,
+                    iconTint = shieldPalette.badgeIcon,
+                    size = 76.dp,
+                    iconSize = 34.dp,
+                    contentDescription = "Private Vault Lock"
+                )
 
                 Spacer(modifier = Modifier.height(18.dp))
 

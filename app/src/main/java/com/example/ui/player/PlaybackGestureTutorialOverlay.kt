@@ -98,7 +98,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.ResizeModeOption
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -132,16 +131,16 @@ private enum class GestureTutorialStep(
         accentColor = Color(0xFF81C784)
     ),
     DOUBLE_TAP(
-        title = "Double-Tap Seek & Play",
-        subtitle = "Double-tap the left or right edge to jump ±10 seconds, or double-tap the center to play or pause.",
+        title = "Single-Tap Hide & Double-Tap Seek",
+        subtitle = "Single-tap to show or hide Playing UI (optional in Player Studio). Double-tap sides for ±10s seek or center to play/pause.",
         hintAction = "Try double-tapping left, center, or right",
         icon = Icons.Rounded.TouchApp,
         accentColor = Color(0xFFCE93D8)
     ),
     SPEED_AND_ZOOM(
-        title = "Speed Swipe & Pinch Zoom",
-        subtitle = "Tap then swipe (or press, hold & swipe) anywhere to change speed from 0.5× to 5×, or pinch with two fingers to switch Fit / Zoom / Fill.",
-        hintAction = "Try pressing & holding anywhere (or pinching)",
+        title = "Speed Swipe & Pinch Zoom (100%–300%)",
+        subtitle = "Tap then swipe (or hold & swipe) for 0.5×–5× speed, or pinch with two fingers to zoom 100%–300% with live percentage.",
+        hintAction = "Try holding for 2× speed or pinching 100%–300%",
         icon = Icons.Rounded.Speed,
         accentColor = Color(0xFFFF7043)
     )
@@ -149,8 +148,8 @@ private enum class GestureTutorialStep(
 
 /**
  * Interactive fullscreen onboarding overlay that lets new users practice every
- * playback gesture live (brightness, volume, timeline scrubbing, double-tap seek,
- * hold-to-2x speed, and pinch-to-zoom) with instant tactile and visual feedback.
+ * playback gesture live (brightness, volume, timeline scrubbing, tap/double-tap seek,
+ * hold/swipe speed, and continuous 100%-300% pinch-to-zoom) with instant feedback.
  */
 @Composable
 fun PlaybackGestureTutorialOverlay(
@@ -178,7 +177,7 @@ fun PlaybackGestureTutorialOverlay(
     var demoDoubleTapZone by remember { mutableIntStateOf(1) } // 0=left, 1=center, 2=right
     var demoDoubleTapToken by remember { mutableIntStateOf(0) }
     var demoHoldSpeedActive by remember { mutableStateOf(false) }
-    var demoResizeMode by remember { mutableStateOf(ResizeModeOption.FIT) }
+    var demoZoomPercent by remember { mutableIntStateOf(100) }
 
     fun markMastered(step: GestureTutorialStep) {
         if (step !in completedSteps) {
@@ -345,8 +344,7 @@ fun PlaybackGestureTutorialOverlay(
                         val startVolume = demoVolume
                         var totalDx = 0f
                         var totalDy = 0f
-                        var cumulativeZoom = 1f
-                        var pinchCommitted = false
+                        var demoZoomFloat = demoZoomPercent.toFloat()
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -358,19 +356,13 @@ fun PlaybackGestureTutorialOverlay(
 
                             if (currentStep == GestureTutorialStep.SPEED_AND_ZOOM && pressed.size >= 2) {
                                 val zoom = event.calculateZoom()
-                                if (zoom != 1f) {
-                                    cumulativeZoom *= zoom
-                                    if (!pinchCommitted && cumulativeZoom > 1.14f) {
-                                        pinchCommitted = true
-                                        demoResizeMode = if (demoResizeMode == ResizeModeOption.FIT) {
-                                            ResizeModeOption.ZOOM
-                                        } else {
-                                            ResizeModeOption.FILL
-                                        }
-                                        markMastered(GestureTutorialStep.SPEED_AND_ZOOM)
-                                    } else if (!pinchCommitted && cumulativeZoom < 0.88f) {
-                                        pinchCommitted = true
-                                        demoResizeMode = ResizeModeOption.FIT
+                                if (zoom != 1f && zoom.isFinite()) {
+                                    demoZoomFloat = (demoZoomFloat * zoom).coerceIn(100f, 300f)
+                                    val nextPercent = demoZoomFloat.roundToInt().coerceIn(100, 300)
+                                    if (nextPercent != demoZoomPercent) {
+                                        demoZoomPercent = nextPercent
+                                    }
+                                    if (abs(demoZoomPercent - 100) >= 8) {
                                         markMastered(GestureTutorialStep.SPEED_AND_ZOOM)
                                     }
                                     event.changes.forEach { it.consume() }
@@ -486,12 +478,15 @@ fun PlaybackGestureTutorialOverlay(
                     GestureTutorialStep.SPEED_AND_ZOOM -> {
                         SpeedAndZoomPracticeStage(
                             isSpeedBoostActive = demoHoldSpeedActive,
-                            resizeMode = demoResizeMode,
+                            zoomPercent = demoZoomPercent,
                             accentColor = step.accentColor,
                             pulseProgress = pulseProgress,
-                            onCycleDemoResize = {
-                                val modes = ResizeModeOption.entries
-                                demoResizeMode = modes[(modes.indexOf(demoResizeMode) + 1) % modes.size]
+                            onCycleDemoZoom = {
+                                demoZoomPercent = when {
+                                    demoZoomPercent < 140 -> 150
+                                    demoZoomPercent < 210 -> 225
+                                    else -> 100
+                                }
                                 markMastered(GestureTutorialStep.SPEED_AND_ZOOM)
                             }
                         )
@@ -1155,10 +1150,10 @@ private fun DoubleTapZoneCard(
 @Composable
 private fun SpeedAndZoomPracticeStage(
     isSpeedBoostActive: Boolean,
-    resizeMode: ResizeModeOption,
+    zoomPercent: Int,
     accentColor: Color,
     pulseProgress: Float,
-    onCycleDemoResize: () -> Unit
+    onCycleDemoZoom: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -1191,7 +1186,7 @@ private fun SpeedAndZoomPracticeStage(
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = if (isSpeedBoostActive) "2.0× Speed Active!" else "Press & Hold for 2.0× Speed",
+                        text = if (isSpeedBoostActive) "2.0× Speed Active!" else "Press & Hold / Swipe for 0.5×–5× Speed",
                         color = if (isSpeedBoostActive) Color(0xFF0A0D14) else Color.White,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
@@ -1202,12 +1197,15 @@ private fun SpeedAndZoomPracticeStage(
                 }
             }
 
-            // Live Pinch-to-Zoom preview pill (also tappable on single-touch devices)
+            // Live Pinch-to-Zoom percentage preview pill (also tappable on single-touch devices)
             Surface(
-                onClick = onCycleDemoResize,
+                onClick = onCycleDemoZoom,
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF131A26).copy(alpha = 0.84f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                border = BorderStroke(
+                    1.dp,
+                    if (zoomPercent > 100) Color(0xFF4FC3F7).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.18f)
+                ),
                 modifier = Modifier.testTag("gesture_tutorial_demo_zoom_pill")
             ) {
                 Row(
@@ -1223,13 +1221,17 @@ private fun SpeedAndZoomPracticeStage(
                     )
                     Column {
                         Text(
-                            text = "Pinch to Zoom • Layout: ${resizeMode.label}",
+                            text = "Pinch Zoom: $zoomPercent% (100%–300%)",
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
-                            text = "Pinch with 2 fingers or tap to preview",
+                            text = if (zoomPercent > 100) {
+                                "Pinch or tap to reset back to 100%"
+                            } else {
+                                "Pinch with 2 fingers or tap to preview zoom"
+                            },
                             color = Color.White.copy(alpha = 0.68f),
                             style = MaterialTheme.typography.labelSmall
                         )

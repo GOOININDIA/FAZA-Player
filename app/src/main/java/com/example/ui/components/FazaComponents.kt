@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Person
@@ -57,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -111,13 +114,13 @@ object FazaImageLoader {
                 }
                 .memoryCache {
                     MemoryCache.Builder(appCtx)
-                        .maxSizePercent(0.20)
+                        .maxSizePercent(0.25)
                         .build()
                 }
                 .diskCache {
                     DiskCache.Builder()
                         .directory(File(appCtx.cacheDir, "faza_thumb_cache"))
-                        .maxSizeBytes(50L * 1024L * 1024L)
+                        .maxSizeBytes(120L * 1024L * 1024L)
                         .build()
                 }
                 .allowRgb565(true)
@@ -125,6 +128,18 @@ object FazaImageLoader {
                 .crossfade(150)
                 .build()
                 .also { instance = it }
+        }
+    }
+
+    fun trimMemory(level: Int) {
+        val loader = instance ?: return
+        runCatching {
+            val cache = loader.memoryCache ?: return
+            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                cache.clear()
+            } else {
+                cache.trimMemory(level)
+            }
         }
     }
 }
@@ -235,30 +250,35 @@ fun FloatingBottomNavBar(
         selectedTab.ordinal
     }
 
-    val shellBgColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
-    val shellBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shellBgColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.98f)
+    }
+    val shellBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.72f else 0.55f)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
                 .wrapContentWidth()
-                .height(54.dp)
+                .height(60.dp)
                 .testTag("floating_bottom_nav_bar"),
             shape = RoundedCornerShape(999.dp),
             color = shellBgColor,
-            tonalElevation = 0.dp,
-            shadowElevation = 6.dp,
+            tonalElevation = if (isDark) 2.dp else 0.dp,
+            shadowElevation = if (isDark) 10.dp else 14.dp,
             border = BorderStroke(width = 1.dp, color = shellBorderColor)
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -289,7 +309,7 @@ fun FloatingBottomNavBar(
                             }
                         )
                     },
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -308,48 +328,44 @@ fun FloatingBottomNavBar(
 
                     val pillBg by animateColorAsState(
                         targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(durationMillis = 180),
+                        animationSpec = tween(durationMillis = 150),
                         label = "compact_tab_bg_${tab.name}"
                     )
+                    val activeContentColor = if (MaterialTheme.colorScheme.primaryContainer.luminance() > 0.45f) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        Color.White
+                    }
                     val contentColor by animateColorAsState(
                         targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.onPrimary
+                            activeContentColor
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(durationMillis = 180),
+                        animationSpec = tween(durationMillis = 150),
                         label = "compact_tab_content_${tab.name}"
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (isActive) 1.06f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "compact_tab_icon_scale_${tab.name}"
                     )
 
                     Row(
                         modifier = Modifier
-                            .height(46.dp)
+                            .height(48.dp)
                             .widthIn(min = 48.dp)
+                            .tabPopScale(selected = isActive)
                             .clip(RoundedCornerShape(999.dp))
                             .background(pillBg)
                             .semantics { selected = isActive }
                             .clickable(
                                 role = Role.Tab,
                                 onClick = {
-                                    if (selectedTab != tab) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectTab(tab)
                                 }
                             )
-                            .padding(horizontal = if (isActive) 16.dp else 13.dp)
+                            .padding(horizontal = if (isActive) 18.dp else 14.dp)
                             .testTag("nav_tab_${tab.name.lowercase()}"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -358,12 +374,7 @@ fun FloatingBottomNavBar(
                             imageVector = if (isActive) activeIcon else inactiveIcon,
                             contentDescription = tab.label,
                             tint = contentColor,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                }
+                            modifier = Modifier.size(20.dp)
                         )
 
                         AnimatedVisibility(
@@ -409,48 +420,45 @@ fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String = ""
 ) {
+    val cs = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 15.dp)
             .let { if (testTag.isNotEmpty()) it.testTag(testTag) else it },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(10.dp)
-                    ),
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) cs.primaryContainer else cs.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp)
+                    tint = if (checked) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = cs.onSurfaceVariant
                 )
             }
         }
@@ -458,9 +466,25 @@ fun SettingsToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            thumbContent = if (checked) {
+                {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            } else {
+                null
+            },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary
+                checkedThumbColor = cs.onPrimary,
+                checkedTrackColor = cs.primary,
+                checkedBorderColor = Color.Transparent,
+                uncheckedTrackColor = cs.surfaceContainerHighest,
+                uncheckedThumbColor = cs.outline,
+                uncheckedBorderColor = Color.Transparent
             )
         )
     }

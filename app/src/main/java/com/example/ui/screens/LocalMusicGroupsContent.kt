@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -34,20 +37,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.music.MusicAlbumGroup
 import com.example.music.MusicFolderGroup
 import com.example.music.MusicPlaybackState
 import com.example.music.MusicTrack
+import com.example.ui.components.MediaQuickSearchBar
 import com.example.ui.components.MusicArtworkThumb
+import com.example.ui.components.SelectionCheckBadge
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.OutfitFontFamily
 
@@ -57,7 +70,11 @@ internal fun MusicAlbumsTabContent(
     searchQuery: String,
     bottomPadding: Dp,
     onSelectAlbum: (MusicAlbumGroup) -> Unit,
-    onPlayAlbum: (MusicAlbumGroup) -> Unit
+    onPlayAlbum: (MusicAlbumGroup) -> Unit,
+    isSelectionMode: Boolean = false,
+    selectedAlbumIds: Set<String> = emptySet(),
+    onToggleAlbumSelection: (MusicAlbumGroup) -> Unit = {},
+    onLongPressAlbum: (MusicAlbumGroup) -> Unit = {}
 ) {
     val rows = remember(albums) { albums.chunked(2) }
     LazyColumn(
@@ -93,9 +110,15 @@ internal fun MusicAlbumsTabContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     pair.forEach { album ->
+                        val isSelected = album.id in selectedAlbumIds
                         MusicAlbumGridCard(
                             album = album,
-                            onClick = { onSelectAlbum(album) },
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            onClick = {
+                                if (isSelectionMode) onToggleAlbumSelection(album) else onSelectAlbum(album)
+                            },
+                            onLongClick = { onLongPressAlbum(album) },
                             onQuickPlay = { onPlayAlbum(album) },
                             modifier = Modifier.weight(1f)
                         )
@@ -109,19 +132,43 @@ internal fun MusicAlbumsTabContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MusicAlbumGridCard(
     album: MusicAlbumGroup,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onQuickPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
+    val cardShape = RoundedCornerShape(20.dp)
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        shape = cardShape,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = BorderStroke(
+            width = if (isSelected) 2.dp else 1.dp,
+            color = if (isSelected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+            }
+        ),
         modifier = modifier
-            .clickable(onClick = onClick)
+            .clip(cardShape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
             .testTag("music_album_card_${album.id}")
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -156,23 +203,33 @@ private fun MusicAlbumGridCard(
                     )
                 }
 
-                Surface(
-                    onClick = onQuickPlay,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(7.dp)
-                        .size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play Album",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                if (isSelectionMode) {
+                    SelectionCheckBadge(
+                        selected = isSelected,
+                        onMediaOverlay = true,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(7.dp)
+                    )
+                } else {
+                    Surface(
+                        onClick = onQuickPlay,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(7.dp)
+                            .size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Play Album",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -196,14 +253,21 @@ private fun MusicAlbumGridCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MusicFoldersTabContent(
     folders: List<MusicFolderGroup>,
     searchQuery: String,
+    onSearchQueryChange: (String) -> Unit = {},
     bottomPadding: Dp,
     onSelectFolder: (MusicFolderGroup) -> Unit,
-    onPlayFolder: (MusicFolderGroup) -> Unit
+    onPlayFolder: (MusicFolderGroup) -> Unit,
+    isSelectionMode: Boolean = false,
+    selectedFolderIds: Set<String> = emptySet(),
+    onToggleFolderSelection: (MusicFolderGroup) -> Unit = {},
+    onLongPressFolder: (MusicFolderGroup) -> Unit = {}
 ) {
+    val haptic = LocalHapticFeedback.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -216,36 +280,69 @@ internal fun MusicFoldersTabContent(
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (!isSelectionMode && (folders.isNotEmpty() || searchQuery.isNotBlank())) {
+            item(key = "music_folders_quick_search") {
+                MediaQuickSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholder = stringResource(R.string.folder_search_audio_folders_hint),
+                    testTag = "music_folders_search_input"
+                )
+            }
+        }
+
         if (folders.isEmpty()) {
             item(key = "empty_folders") {
                 MusicEmptyStateCard(
-                    icon = Icons.Rounded.Folder,
+                    icon = if (searchQuery.isNotBlank()) Icons.Rounded.SearchOff else Icons.Rounded.Folder,
                     title = if (searchQuery.isNotBlank()) "No Matching Folders" else "No Music Folders Found",
                     subtitle = if (searchQuery.isNotBlank()) {
                         "Try searching with a different folder or song name."
                     } else {
                         "Audio folders on your device storage will appear here once scanned."
                     },
-                    actionLabel = null,
-                    onAction = null
+                    actionLabel = if (searchQuery.isNotBlank()) stringResource(R.string.folder_search_clear_action) else null,
+                    onAction = if (searchQuery.isNotBlank()) ({ onSearchQueryChange("") }) else null
                 )
             }
         } else {
             items(folders, key = { it.id }) { folder ->
                 val totalDurationMs = remember(folder.tracks) { folder.tracks.sumOf { it.durationMs } }
+                val isSelected = folder.id in selectedFolderIds
+                val cardShape = RoundedCornerShape(18.dp)
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+                    shape = cardShape,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+                        }
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectFolder(folder) }
+                        .clip(cardShape)
+                        .combinedClickable(
+                            onClick = {
+                                if (isSelectionMode) onToggleFolderSelection(folder) else onSelectFolder(folder)
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongPressFolder(folder)
+                            }
+                        )
                         .testTag("music_folder_card_${folder.id}")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 12.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                            .padding(start = 12.dp, end = if (isSelectionMode) 14.dp else 6.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
@@ -289,21 +386,26 @@ internal fun MusicFoldersTabContent(
                             }
                         }
 
-                        IconButton(onClick = { onPlayFolder(folder) }) {
+                        if (isSelectionMode) {
+                            Spacer(modifier = Modifier.width(10.dp))
+                            SelectionCheckBadge(selected = isSelected)
+                        } else {
+                            IconButton(onClick = { onPlayFolder(folder) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play Folder",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play Folder",
-                                tint = MaterialTheme.colorScheme.primary
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .size(20.dp)
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(20.dp)
-                        )
                     }
                 }
             }
@@ -322,9 +424,37 @@ internal fun MusicCollectionDetailContent(
     onPlayAll: () -> Unit,
     onShufflePlay: () -> Unit,
     onPlayTrack: (Int) -> Unit,
+    onPlayFilteredQueue: ((List<MusicTrack>, Boolean) -> Unit)? = null,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onPlayNext: (MusicTrack) -> Unit
+    onPlayNext: (MusicTrack) -> Unit,
+    isSelectionMode: Boolean = false,
+    selectedTrackUris: Set<String> = emptySet(),
+    onToggleTrackSelection: (MusicTrack) -> Unit = {},
+    onLongPressTrack: (MusicTrack) -> Unit = {}
 ) {
+    var quickSearchQuery by remember(headerTitle) { mutableStateOf("") }
+
+    BackHandler(enabled = !isSelectionMode && quickSearchQuery.isNotBlank()) {
+        quickSearchQuery = ""
+    }
+
+    val filteredIndexedTracks = remember(tracks, quickSearchQuery) {
+        val q = quickSearchQuery.trim()
+        if (q.isEmpty()) {
+            tracks.mapIndexed { idx, track -> idx to track }
+        } else {
+            tracks.mapIndexedNotNull { idx, track ->
+                val matches = track.title.contains(q, ignoreCase = true) ||
+                    track.artist.contains(q, ignoreCase = true) ||
+                    track.album.contains(q, ignoreCase = true)
+                if (matches) idx to track else null
+            }
+        }
+    }
+    val filteredTracks = remember(filteredIndexedTracks) {
+        filteredIndexedTracks.map { it.second }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -370,45 +500,96 @@ internal fun MusicCollectionDetailContent(
             }
         }
 
-        item(key = "collection_actions") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onPlayAll,
-                    enabled = tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = Modifier.weight(1f)
+        if (!isSelectionMode && tracks.isNotEmpty()) {
+            item(key = "collection_quick_search") {
+                MediaQuickSearchBar(
+                    query = quickSearchQuery,
+                    onQueryChange = { quickSearchQuery = it },
+                    placeholder = stringResource(R.string.folder_search_audio_hint),
+                    matchCount = filteredIndexedTracks.size,
+                    totalCount = tracks.size,
+                    testTag = "music_folder_tracks_search_input"
+                )
+            }
+        }
+
+        if (!isSelectionMode) {
+            item(key = "collection_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Play All", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-                FilledTonalButton(
-                    onClick = onShufflePlay,
-                    enabled = tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(imageVector = Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Shuffle", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Button(
+                        onClick = {
+                            if (quickSearchQuery.isNotBlank() && onPlayFilteredQueue != null) {
+                                onPlayFilteredQueue(filteredTracks, false)
+                            } else {
+                                onPlayAll()
+                            }
+                        },
+                        enabled = filteredTracks.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Play All", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (quickSearchQuery.isNotBlank() && onPlayFilteredQueue != null) {
+                                onPlayFilteredQueue(filteredTracks, true)
+                            } else {
+                                onShufflePlay()
+                            }
+                        },
+                        enabled = filteredTracks.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(imageVector = Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Shuffle", fontFamily = OutfitFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
 
-        itemsIndexed(tracks, key = { _, t -> "col_${t.uriString}" }) { index, track ->
-            MusicTrackRow(
-                track = track,
-                isCurrentTrack = playbackState.currentTrack?.uriString == track.uriString,
-                isPlaying = playbackState.isPlaying,
-                onClick = { onPlayTrack(index) },
-                onAddToPlaylist = { onAddToPlaylist(track) },
-                onPlayNext = { onPlayNext(track) }
-            )
+        if (filteredIndexedTracks.isEmpty() && quickSearchQuery.isNotBlank()) {
+            item(key = "collection_empty_search") {
+                MusicEmptyStateCard(
+                    icon = Icons.Rounded.SearchOff,
+                    title = stringResource(R.string.folder_search_no_audio_title),
+                    subtitle = stringResource(
+                        R.string.folder_search_no_audio_desc,
+                        quickSearchQuery.trim()
+                    ),
+                    actionLabel = stringResource(R.string.folder_search_clear_action),
+                    onAction = { quickSearchQuery = "" }
+                )
+            }
+        } else {
+            items(
+                items = filteredIndexedTracks,
+                key = { (_, t) -> "col_${t.uriString}" }
+            ) { (originalIndex, track) ->
+                val isSelected = track.uriString in selectedTrackUris
+                MusicTrackRow(
+                    track = track,
+                    isCurrentTrack = playbackState.currentTrack?.uriString == track.uriString,
+                    isPlaying = playbackState.isPlaying,
+                    isSelectionMode = isSelectionMode,
+                    isSelected = isSelected,
+                    onClick = {
+                        if (isSelectionMode) onToggleTrackSelection(track) else onPlayTrack(originalIndex)
+                    },
+                    onLongClick = { onLongPressTrack(track) },
+                    onAddToPlaylist = { onAddToPlaylist(track) },
+                    onPlayNext = { onPlayNext(track) }
+                )
+            }
         }
     }
 }

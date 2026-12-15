@@ -2,12 +2,21 @@ package com.example.util
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.view.Window
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+
+enum class PhotoAccessLevel {
+    NONE,
+    PARTIAL,
+    FULL
+}
 
 /**
  * Compatibility utilities spanning Android 7.0 (API 24) through Android 17 (API 37+).
@@ -62,6 +71,25 @@ object AndroidCompatHelper {
     }
 
     /**
+     * Returns combined video + photo library permissions for first-run onboarding so
+     * Android presents a single "Photos and videos" system access prompt.
+     */
+    fun requiredInitialMediaPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_IMAGES
+        )
+        else -> arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        )
+    }
+
+    /**
      * Returns the runtime photo library permissions appropriate for the running Android version:
      * - Android 14–17+ (API 34+): READ_MEDIA_IMAGES + READ_MEDIA_VISUAL_USER_SELECTED
      * - Android 13 (API 33): READ_MEDIA_IMAGES
@@ -81,14 +109,19 @@ object AndroidCompatHelper {
     }
 
     /**
-     * Checks whether the app currently holds full or selected photo library access across API 24–37+.
+     * Returns the exact system photo access level across API 24–37+:
+     * - FULL: full automatic access to all device photo folders
+     * - PARTIAL: Android 14+ limited selection only (user chose "Select photos")
+     * - NONE: no system photo library permission granted
      */
-    fun hasPhotoLibraryAccess(context: Context): Boolean {
+    fun getPhotoAccessLevel(context: Context): PhotoAccessLevel {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val full = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.READ_MEDIA_IMAGES
             ) == PackageManager.PERMISSION_GRANTED
+            if (full) return PhotoAccessLevel.FULL
+
             val partial = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ContextCompat.checkSelfPermission(
                     context,
@@ -97,12 +130,43 @@ object AndroidCompatHelper {
             } else {
                 false
             }
-            full || partial
+            if (partial) PhotoAccessLevel.PARTIAL else PhotoAccessLevel.NONE
         } else {
-            ContextCompat.checkSelfPermission(
+            val granted = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.READ_EXTERNAL_STORAGE
             ) == PackageManager.PERMISSION_GRANTED
+            if (granted) PhotoAccessLevel.FULL else PhotoAccessLevel.NONE
+        }
+    }
+
+    /**
+     * Checks whether the app currently holds full or selected photo library access across API 24–37+.
+     */
+    fun hasPhotoLibraryAccess(context: Context): Boolean {
+        return getPhotoAccessLevel(context) != PhotoAccessLevel.NONE
+    }
+
+    /**
+     * Checks whether the app has full automatic access to all device photo folders.
+     */
+    fun hasFullPhotoLibraryAccess(context: Context): Boolean {
+        return getPhotoAccessLevel(context) == PhotoAccessLevel.FULL
+    }
+
+    /**
+     * Opens the Android system App Info / Permissions screen so the user can enable
+     * "Photos and videos → Always allow all" directly at the OS level.
+     */
+    fun openAppSystemSettings(context: Context) {
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null)
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
         }
     }
 

@@ -11,6 +11,7 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.SystemClock
+import android.view.LayoutInflater
 import android.view.OrientationEventListener
 import android.view.View
 import android.view.ViewGroup
@@ -20,7 +21,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +37,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +76,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.ScreenLockRotation
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -135,6 +141,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -147,6 +154,8 @@ import com.example.R
 import com.example.data.local.VideoBookmarkEntity
 import com.example.data.model.BreakSettings
 import com.example.data.model.BreakTriggerMode
+import com.example.data.model.CustomAudioCodecProfile
+import com.example.data.model.CustomVideoCodecProfile
 import com.example.data.model.DecoderMode
 import com.example.data.model.HwSettings
 import com.example.data.model.OverlayElementConfig
@@ -156,6 +165,7 @@ import com.example.data.model.SubtitleStylePreset
 import com.example.data.model.VideoEqPreset
 import com.example.data.model.VideoEqualizerSettings
 import com.example.data.model.VideoItem
+import com.example.ui.components.ChannelWatermarkLayout
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatRunningTime
@@ -216,7 +226,6 @@ fun VideoPlayerScreen(
     onDeleteBookmark: (Long) -> Unit = {},
     videoEqualizer: VideoEqualizerSettings = VideoEqualizerSettings(),
     onUpdateVideoEqualizer: (VideoEqualizerSettings) -> Unit = {},
-    onToggleAutoRotate: (Boolean) -> Unit = {},
     continueVideoPlaying: Boolean = true,
     continueVideoDuringCall: Boolean = false
 ) {
@@ -282,7 +291,7 @@ fun VideoPlayerScreen(
     var showGestureTutorial by remember { mutableStateOf(false) }
     var tutorialAutoTriggered by remember { mutableStateOf(false) }
     var wasPlayingBeforeTutorial by remember { mutableStateOf(false) }
-    var subtitlesEnabled by remember { mutableStateOf(true) }
+    var subtitlesEnabled by remember(session) { mutableStateOf(false) }
     var selectedSubtitleStyle by remember(playerUi.subtitleStyle) { mutableStateOf(playerUi.subtitleStyle) }
     var subtitleTracks by remember { mutableStateOf<List<PlayerTrackOption>>(emptyList()) }
     var activeSubtitleCues by remember { mutableStateOf<List<Cue>>(emptyList()) }
@@ -312,6 +321,8 @@ fun VideoPlayerScreen(
         mutableStateOf(initialRatio)
     }
     var controlsVisible by remember { mutableStateOf(true) }
+    var overlaysHiddenByTap by remember { mutableStateOf(false) }
+    var controlsAutoHideResetToken by remember { mutableIntStateOf(0) }
     var topBarOptionsExpanded by remember { mutableStateOf(false) }
     var controlsLocked by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
@@ -320,6 +331,9 @@ fun VideoPlayerScreen(
     // Playing UI gesture & feedback state
     var gestureFeedback by remember { mutableStateOf<PlayerGestureFeedback?>(null) }
     var gestureFeedbackToken by remember { mutableIntStateOf(0) }
+    var videoZoom by remember { mutableStateOf(VideoZoomTransform.IDENTITY) }
+    var isPinchZooming by remember { mutableStateOf(false) }
+    val latestVideoZoom by rememberUpdatedState(videoZoom)
     var isSpeedBoostActive by remember { mutableStateOf(false) }
     var isHorizontalScrubbing by remember { mutableStateOf(false) }
     var isGestureInProgress by remember { mutableStateOf(false) }
@@ -347,22 +361,76 @@ fun VideoPlayerScreen(
     val exoPlayer = remember(session, hwSettings) {
         val renderersFactory = DefaultRenderersFactory(context).apply {
             setEnableDecoderFallback(hwSettings.enableDecoderFallback)
-            val extensionMode = when (hwSettings.decoderMode) {
-                DecoderMode.SOFTWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-                DecoderMode.AUTO, DecoderMode.HARDWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            val extensionMode = if (hwSettings.customCodecEnabled) {
+                when (hwSettings.customAudioCodecProfile) {
+                    CustomAudioCodecProfile.FFMPEG_PREFER -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                    CustomAudioCodecProfile.SYSTEM_MEDIACODEC -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                    CustomAudioCodecProfile.DEFAULT,
+                    CustomAudioCodecProfile.CUSTOM_CODEC_NAME -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                }
+            } else {
+                when (hwSettings.decoderMode) {
+                    DecoderMode.SOFTWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                    DecoderMode.AUTO, DecoderMode.HARDWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                }
             }
             setExtensionRendererMode(extensionMode)
-            val customSelector = when (hwSettings.decoderMode) {
-                DecoderMode.AUTO -> MediaCodecSelector.DEFAULT
-                DecoderMode.HARDWARE -> MediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->
-                    val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecure, requiresTunneling)
-                    val hwOnly = all.filter { it.hardwareAccelerated }
-                    if (hwOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) hwOnly else all
-                }
-                DecoderMode.SOFTWARE -> MediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->
-                    val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecure, requiresTunneling)
-                    val swOnly = all.filter { it.softwareOnly || !it.hardwareAccelerated }
-                    if (swOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) swOnly else all
+            val customSelector = MediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->
+                val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecure, requiresTunneling)
+                val isVideoMime = mimeType.startsWith("video/", ignoreCase = true)
+                val isAudioMime = mimeType.startsWith("audio/", ignoreCase = true)
+
+                if (hwSettings.customCodecEnabled && isVideoMime) {
+                    when (hwSettings.customVideoCodecProfile) {
+                        CustomVideoCodecProfile.CUSTOM_CODEC_NAME -> {
+                            val target = hwSettings.customVideoDecoderName.trim()
+                            if (target.isNotEmpty()) {
+                                val matched = all.filter {
+                                    it.name.equals(target, ignoreCase = true) ||
+                                        it.name.contains(target, ignoreCase = true)
+                                }
+                                if (matched.isNotEmpty()) {
+                                    if (hwSettings.enableDecoderFallback) matched + all.filterNot { it in matched }
+                                    else matched
+                                } else all
+                            } else all
+                        }
+                        CustomVideoCodecProfile.HARDWARE_FIRST -> {
+                            val hwOnly = all.filter { it.hardwareAccelerated }
+                            if (hwOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) hwOnly else all
+                        }
+                        CustomVideoCodecProfile.SOFTWARE_COMPAT -> {
+                            val swOnly = all.filter { it.softwareOnly || !it.hardwareAccelerated }
+                            if (swOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) swOnly else all
+                        }
+                        CustomVideoCodecProfile.DEFAULT -> all
+                    }
+                } else if (hwSettings.customCodecEnabled && isAudioMime &&
+                    hwSettings.customAudioCodecProfile == CustomAudioCodecProfile.CUSTOM_CODEC_NAME
+                ) {
+                    val target = hwSettings.customAudioDecoderName.trim()
+                    if (target.isNotEmpty()) {
+                        val matched = all.filter {
+                            it.name.equals(target, ignoreCase = true) ||
+                                it.name.contains(target, ignoreCase = true)
+                        }
+                        if (matched.isNotEmpty()) {
+                            if (hwSettings.enableDecoderFallback) matched + all.filterNot { it in matched }
+                            else matched
+                        } else all
+                    } else all
+                } else {
+                    when (hwSettings.decoderMode) {
+                        DecoderMode.AUTO -> all
+                        DecoderMode.HARDWARE -> {
+                            val hwOnly = all.filter { it.hardwareAccelerated }
+                            if (hwOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) hwOnly else all
+                        }
+                        DecoderMode.SOFTWARE -> {
+                            val swOnly = all.filter { it.softwareOnly || !it.hardwareAccelerated }
+                            if (swOnly.isNotEmpty() || !hwSettings.enableDecoderFallback) swOnly else all
+                        }
+                    }
                 }
             }
             setMediaCodecSelector(customSelector)
@@ -375,11 +443,23 @@ fun VideoPlayerScreen(
                     .setAllowAudioMixedMimeTypeAdaptiveness(true)
                     .setAllowAudioMixedSampleRateAdaptiveness(true)
                     .setAllowAudioMixedChannelCountAdaptiveness(true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             )
         }
 
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // minBufferMs
+                50_000, // maxBufferMs
+                1_500,  // bufferForPlaybackMs
+                2_500   // bufferForPlaybackAfterRebufferMs
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
         ExoPlayer.Builder(context, renderersFactory)
             .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
             .setAudioAttributes(videoAudioAttributes, !continueVideoDuringCall)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -567,9 +647,7 @@ fun VideoPlayerScreen(
         }
     }
 
-    var autoRotateActive by remember(playerUi.autoRotateEnabled) {
-        mutableStateOf(playerUi.autoRotateEnabled)
-    }
+    val autoRotateActive = playerUi.autoRotateEnabled
     var manualOrientationOverride by remember { mutableStateOf<Int?>(null) }
     var lastAppliedOrientation by remember {
         mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
@@ -614,10 +692,24 @@ fun VideoPlayerScreen(
     }
 
     // Device-position auto-rotate in Playing UI using hardware orientation sensor with dead-zone bands & debounce.
-    // Works even when Android's system auto-rotate is off, pauses cleanly while controls are locked or minimized,
-    // and respects manual Rotate button overrides until the device is tilted into the matching orientation.
+    // When Auto-Rotate is turned OFF (or controls are locked), strictly lock the Activity orientation so
+    // Android's system auto-rotate cannot rotate the video when tilting the phone, while still allowing
+    // explicit manual Portrait/Landscape rotation taps.
     DisposableEffect(activity, context, isMiniPlayer, controlsLocked, autoRotateActive) {
-        if (activity == null || isMiniPlayer || controlsLocked || !autoRotateActive) {
+        if (activity == null || isMiniPlayer) {
+            onDispose {}
+        } else if (controlsLocked || !autoRotateActive) {
+            val currentRequested = lastAppliedOrientation
+            val isAlreadyFixed = currentRequested == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT ||
+                currentRequested == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+                currentRequested == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
+                currentRequested == ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            if (!isAlreadyFixed) {
+                lastAppliedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                runCatching {
+                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                }
+            }
             onDispose {}
         } else {
             var candidateOrientation: Int? = null
@@ -802,13 +894,19 @@ fun VideoPlayerScreen(
         }
 
         onDispose {
-            val active = session.playlist.getOrNull(currentIndex)
-            if (active != null) {
-                latestOnRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
+            runCatching {
+                val active = session.playlist.getOrNull(currentIndex)
+                if (active != null) {
+                    latestOnRecordProgress(
+                        active,
+                        exoPlayer.currentPosition.coerceAtLeast(0L),
+                        exoPlayer.duration.coerceAtLeast(active.durationMs)
+                    )
+                }
             }
-            BreakTimerNotificationManager.cancelBreakNotification(context)
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
+            runCatching { BreakTimerNotificationManager.cancelBreakNotification(context) }
+            runCatching { exoPlayer.removeListener(listener) }
+            runCatching { exoPlayer.release() }
         }
     }
 
@@ -837,15 +935,21 @@ fun VideoPlayerScreen(
         }
     }
 
-    // Smooth playback position polling + Recurring / Single-Shot Automatic Break Timer engine
+    // Smooth adaptive playback position polling + Recurring / Single-Shot Automatic Break Timer engine
     LaunchedEffect(exoPlayer, breakSettings, currentIndex, isBreakActive) {
         while (true) {
-            val pollStepMs = if (exoPlayer.isPlaying) 400L else 900L
+            val playingNow = runCatching { exoPlayer.isPlaying }.getOrDefault(false)
+            val pollStepMs = when {
+                !playingNow -> 800L
+                controlsVisible -> 250L
+                latestIsLandscape && latestPlayerUi.runningTime.enabled && !overlaysHiddenByTap -> 500L
+                else -> 1_000L
+            }
             delay(pollStepMs)
             if (!isBreakActive && !isHorizontalScrubbing) {
-                val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                val buffered = exoPlayer.bufferedPosition.coerceAtLeast(pos)
-                val dur = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+                val pos = runCatching { exoPlayer.currentPosition.coerceAtLeast(0L) }.getOrDefault(lastPolledPositionMs)
+                val buffered = runCatching { exoPlayer.bufferedPosition.coerceAtLeast(pos) }.getOrDefault(pos)
+                val dur = runCatching { exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET } }.getOrNull()
                     ?: currentVideo?.durationMs ?: 0L
                 val previousPos = lastPolledPositionMs
                 if (currentPositionMs != pos) currentPositionMs = pos
@@ -939,6 +1043,7 @@ fun VideoPlayerScreen(
     // Auto-hide HUD controls
     LaunchedEffect(
         controlsVisible,
+        controlsAutoHideResetToken,
         topBarOptionsExpanded,
         isPlaying,
         controlsLocked,
@@ -949,6 +1054,7 @@ fun VideoPlayerScreen(
         showEqualizerOverlay,
         isHorizontalScrubbing,
         isGestureInProgress,
+        activeResizeMode,
         playerUi.autoHideControlsSeconds
     ) {
         if (controlsVisible &&
@@ -968,6 +1074,17 @@ fun VideoPlayerScreen(
         }
     }
 
+    // Ensure landscape overlays are never stuck hidden when settings change or video switches
+    LaunchedEffect(
+        currentVideo?.id,
+        playerUi.tapToHidePlayingUi,
+        playerUi.tapToHideLandscapeOverlays
+    ) {
+        if (!playerUi.tapToHidePlayingUi || !playerUi.tapToHideLandscapeOverlays) {
+            overlaysHiddenByTap = false
+        }
+    }
+
     // Safety reset if lock or break activates mid-speed-boost
     LaunchedEffect(controlsLocked, isBreakActive) {
         if ((controlsLocked || isBreakActive) && isSpeedBoostActive) {
@@ -976,10 +1093,17 @@ fun VideoPlayerScreen(
         }
     }
 
+    // Reset zoom & tap-hidden overlays cleanly when switching to another video
+    LaunchedEffect(currentVideo?.id) {
+        videoZoom = VideoZoomTransform.IDENTITY
+        overlaysHiddenByTap = false
+    }
+
     // Clear gesture HUD indicator smoothly after gesture ends
     LaunchedEffect(gestureFeedbackToken, isHorizontalScrubbing, isGestureInProgress) {
         if (gestureFeedback != null && !isHorizontalScrubbing && !isGestureInProgress) {
-            delay(950L)
+            val dismissDelayMs = if (gestureFeedback is PlayerGestureFeedback.VideoZoom) 1800L else 950L
+            delay(dismissDelayMs)
             gestureFeedback = null
         }
     }
@@ -1157,39 +1281,84 @@ fun VideoPlayerScreen(
             (usableOverlayWidthDp * 0.54f).coerceAtLeast(88.dp)
         )
 
-        // 1. Video Surface (Media3 PlayerView filling the entire viewport with zero seam/gap)
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    useController = false
-                    player = exoPlayer
-                    resizeMode = activeResizeMode.toMedia3ResizeMode()
-                    // Subtitles are rendered by our viewport-aligned SubtitleView below so ZOOM/FIT
-                    // scaling, display cutouts, and bottom HUD controls never crop or overlap captions.
-                    subtitleView?.visibility = View.GONE
-                }
-            },
-            update = { view ->
-                if (view.player !== exoPlayer) view.player = exoPlayer
-                val targetResize = activeResizeMode.toMedia3ResizeMode()
-                if (view.resizeMode != targetResize) {
-                    view.resizeMode = targetResize
-                }
-                if (view.subtitleView?.visibility != View.GONE) {
-                    view.subtitleView?.visibility = View.GONE
-                }
-            },
-            onRelease = { view ->
-                view.player = null
+        // Keep zoomed video clamped cleanly across orientation & multi-window viewport size changes
+        LaunchedEffect(containerWidthPx, containerHeightPx) {
+            if (videoZoom.isZoomed) {
+                videoZoom = PlayerZoomController.clampToViewport(
+                    current = videoZoom,
+                    viewportWidth = containerWidthPx.toFloat(),
+                    viewportHeight = containerHeightPx.toFloat()
+                )
             }
+        }
+
+        val zoomAnimSpec = if (isPinchZooming) {
+            snap<Float>()
+        } else {
+            tween(durationMillis = 220, easing = FastOutSlowInEasing)
+        }
+        val renderedZoomScale by animateFloatAsState(
+            targetValue = videoZoom.scale,
+            animationSpec = zoomAnimSpec,
+            label = "video_zoom_scale"
         )
+        val renderedZoomOffsetX by animateFloatAsState(
+            targetValue = videoZoom.offsetX,
+            animationSpec = zoomAnimSpec,
+            label = "video_zoom_offset_x"
+        )
+        val renderedZoomOffsetY by animateFloatAsState(
+            targetValue = videoZoom.offsetY,
+            animationSpec = zoomAnimSpec,
+            label = "video_zoom_offset_y"
+        )
+
+        // 1. Video Surface (TextureView-backed Media3 PlayerView for lag-free GPU pinch-to-zoom)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds()
+        ) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = renderedZoomScale
+                        scaleY = renderedZoomScale
+                        translationX = renderedZoomOffsetX
+                        translationY = renderedZoomOffsetY
+                    },
+                factory = { ctx ->
+                    (LayoutInflater.from(ctx).inflate(R.layout.faza_player_texture_view, null) as PlayerView).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        useController = false
+                        player = exoPlayer
+                        resizeMode = activeResizeMode.toMedia3ResizeMode()
+                        // Subtitles are rendered by our viewport-aligned SubtitleView below so ZOOM/FIT
+                        // scaling, display cutouts, and bottom HUD controls never crop or overlap captions.
+                        subtitleView?.visibility = View.GONE
+                    }
+                },
+                update = { view ->
+                    if (view.player !== exoPlayer) view.player = exoPlayer
+                    val targetResize = activeResizeMode.toMedia3ResizeMode()
+                    if (view.resizeMode != targetResize) {
+                        view.resizeMode = targetResize
+                    }
+                    if (view.subtitleView?.visibility != View.GONE) {
+                        view.subtitleView?.visibility = View.GONE
+                    }
+                },
+                onRelease = { view ->
+                    view.player = null
+                }
+            )
+        }
 
         // 1B. Viewport-Aligned Subtitle Layer (cutout-safe, dynamic clearance above bottom HUD controls)
         val systemBottomDp = with(density) { systemBottomPx.toDp() }
@@ -1351,8 +1520,7 @@ fun VideoPlayerScreen(
                                 ?: 0.5f
 
                             var lockedGesture = ActivePlayerGesture.NONE
-                            var cumulativeZoom = 1f
-                            var pinchCommitted = false
+                            var activePinchTransform = latestVideoZoom
                             var pendingSeekTargetMs: Long? = null
                             var sawMultiTouch = false
                             var lastPrimaryPos = startPos
@@ -1473,30 +1641,32 @@ fun VideoPlayerScreen(
                                 gestureFeedbackToken++
                             }
 
-                            fun applyPinchZoom(zoom: Float) {
-                                if (zoom == 1f) return
-                                cumulativeZoom *= zoom
-                                if (!pinchCommitted && cumulativeZoom > 1.16f) {
-                                    pinchCommitted = true
-                                    activeResizeMode = if (activeResizeMode == ResizeModeOption.FIT) {
-                                        ResizeModeOption.ZOOM
-                                    } else {
-                                        ResizeModeOption.FILL
-                                    }
-                                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                                        label = "Layout: ${activeResizeMode.label}",
-                                        icon = Icons.Rounded.AspectRatio
-                                    )
-                                    gestureFeedbackToken++
-                                } else if (!pinchCommitted && cumulativeZoom < 0.86f) {
-                                    pinchCommitted = true
-                                    activeResizeMode = ResizeModeOption.FIT
-                                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                                        label = "Layout: ${activeResizeMode.label}",
-                                        icon = Icons.Rounded.AspectRatio
-                                    )
-                                    gestureFeedbackToken++
-                                }
+                            fun applyPinchZoom(zoom: Float, pan: Offset, centroid: Offset) {
+                                if (zoom == 1f && pan == Offset.Zero) return
+                                val updated = PlayerZoomController.applyPinchStep(
+                                    current = activePinchTransform,
+                                    zoomFactor = zoom,
+                                    panDelta = pan,
+                                    centroid = centroid,
+                                    viewportWidth = size.width.toFloat(),
+                                    viewportHeight = size.height.toFloat()
+                                )
+                                activePinchTransform = updated
+                                videoZoom = updated
+                                gestureFeedback = PlayerGestureFeedback.VideoZoom(updated.zoomPercent)
+                                gestureFeedbackToken++
+                            }
+
+                            fun triggerDoubleTapZoom(tapPos: Offset) {
+                                val toggled = PlayerZoomController.toggleDoubleTapZoom(
+                                    current = latestVideoZoom,
+                                    tapPosition = tapPos,
+                                    viewportWidth = size.width.toFloat(),
+                                    viewportHeight = size.height.toFloat()
+                                )
+                                videoZoom = toggled
+                                gestureFeedback = PlayerGestureFeedback.VideoZoom(toggled.zoomPercent)
+                                gestureFeedbackToken++
                             }
 
                             try {
@@ -1517,8 +1687,14 @@ fun VideoPlayerScreen(
 
                                                 if (canUsePlaybackGestures) {
                                                     lockedGesture = ActivePlayerGesture.PINCH_ZOOM
+                                                    activePinchTransform = latestVideoZoom
+                                                    isPinchZooming = true
                                                     isGestureInProgress = true
-                                                    applyPinchZoom(event.calculateZoom())
+                                                    applyPinchZoom(
+                                                        zoom = event.calculateZoom(),
+                                                        pan = event.calculatePan(),
+                                                        centroid = event.calculateCentroid(useCurrent = true)
+                                                    )
                                                 } else {
                                                     lockedGesture = ActivePlayerGesture.IGNORED
                                                 }
@@ -1600,7 +1776,11 @@ fun VideoPlayerScreen(
                                         ActivePlayerGesture.PINCH_ZOOM -> {
                                             // Locked strictly to pinch: if a finger lifts, never switch to drag
                                             if (pressed.size >= 2) {
-                                                applyPinchZoom(event.calculateZoom())
+                                                applyPinchZoom(
+                                                    zoom = event.calculateZoom(),
+                                                    pan = event.calculatePan(),
+                                                    centroid = event.calculateCentroid(useCurrent = true)
+                                                )
                                             }
                                             event.changes.forEach { it.consume() }
                                         }
@@ -1670,15 +1850,15 @@ fun VideoPlayerScreen(
                                             0 -> if (ui.doubleTapSeekEnabled) {
                                                 triggerDoubleTapSeek(isForward = false)
                                             } else {
-                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                                triggerDoubleTapZoom(startPos)
                                             }
                                             2 -> if (ui.doubleTapSeekEnabled) {
                                                 triggerDoubleTapSeek(isForward = true)
                                             } else {
-                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                                triggerDoubleTapZoom(startPos)
                                             }
                                             else -> {
-                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                                triggerDoubleTapZoom(startPos)
                                             }
                                         }
                                     } else if (
@@ -1698,8 +1878,24 @@ fun VideoPlayerScreen(
                                         pendingSingleTapJob = launch {
                                             delay(doubleTapTimeoutMs)
                                             lastSingleTapTimeMs = 0L
-                                            if (latestPlayerUi.showOnScreenControls || latestControlsLocked) {
+                                            if (latestControlsLocked) {
                                                 controlsVisible = !controlsVisible
+                                            } else if (latestPlayerUi.showOnScreenControls) {
+                                                if (controlsVisible) {
+                                                    if (latestPlayerUi.tapToHidePlayingUi) {
+                                                        controlsVisible = false
+                                                        if (latestPlayerUi.tapToHideLandscapeOverlays) {
+                                                            overlaysHiddenByTap = true
+                                                        }
+                                                    } else {
+                                                        controlsAutoHideResetToken += 1
+                                                    }
+                                                } else {
+                                                    overlaysHiddenByTap = false
+                                                    controlsVisible = true
+                                                }
+                                            } else if (latestPlayerUi.tapToHidePlayingUi && latestPlayerUi.tapToHideLandscapeOverlays) {
+                                                overlaysHiddenByTap = !overlaysHiddenByTap
                                             }
                                         }
                                     }
@@ -1727,6 +1923,7 @@ fun VideoPlayerScreen(
                                     }
                                 }
                                 isHorizontalScrubbing = false
+                                isPinchZooming = false
                                 isGestureInProgress = false
                             }
                         }
@@ -1745,7 +1942,17 @@ fun VideoPlayerScreen(
         val nowPlayingCollidesWithTopBar = hudTopBarShowing &&
             playerUi.nowPlaying.resolvedY < 0.25f &&
             playerUi.nowPlaying.resolvedX < 0.65f
-        if (metrics.isLandscape && playerUi.nowPlaying.enabled && currentVideo != null && !nowPlayingCollidesWithTopBar) {
+        val nowPlayingVisible = metrics.isLandscape &&
+            playerUi.nowPlaying.enabled &&
+            currentVideo != null &&
+            !nowPlayingCollidesWithTopBar &&
+            !overlaysHiddenByTap
+        AnimatedVisibility(
+            visible = nowPlayingVisible,
+            enter = fadeIn(animationSpec = tween(durationMillis = 260, easing = LinearOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+        ) {
+            val activeNowVideo = currentVideo ?: return@AnimatedVisibility
             val filenameSizeSp = (playerUi.nowPlaying.fontSizeSp * metrics.overlayScale).coerceIn(10f, 28f)
             val labelSizeSp = (filenameSizeSp * 0.78f).coerceIn(9f, 22f)
             val nowHorizontalAlignment = when {
@@ -1819,7 +2026,7 @@ fun VideoPlayerScreen(
                         modifier = Modifier.testTag("player_now_label")
                     )
                     Text(
-                        text = currentVideo.displayName,
+                        text = activeNowVideo.displayName,
                         style = TextStyle(
                             color = Color.White,
                             fontFamily = PlusJakartaSansFamily,
@@ -1839,8 +2046,12 @@ fun VideoPlayerScreen(
         }
 
         // B. Permanent Channel Watermark (Custom .png or default App Icon + optional Channel Name)
-        if (metrics.isLandscape && playerUi.appIcon.enabled) {
-            val iconDp = (playerUi.appIcon.fontSizeSp * metrics.overlayScale).coerceIn(18f, 76.dp.value).dp
+        AnimatedVisibility(
+            visible = metrics.isLandscape && playerUi.appIcon.enabled && !overlaysHiddenByTap,
+            enter = fadeIn(animationSpec = tween(durationMillis = 220, easing = LinearOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
+        ) {
+            val iconDp = (playerUi.channelIconSizeDp * metrics.overlayScale).coerceIn(14f, 88f).dp
             val nameSizeSp = (playerUi.appIcon.fontSizeSp * 0.48f * metrics.overlayScale).coerceIn(10f, 28f).sp
             val customIconFile = remember(playerUi.channelCustomIconPath) {
                 playerUi.channelCustomIconPath?.let { File(it) }?.takeIf { it.exists() }
@@ -1861,37 +2072,40 @@ fun VideoPlayerScreen(
                 boundRightPx = edgeBoundRightPx,
                 boundBottomPx = edgeBoundBottomPx
             ) {
-                Row(
+                ChannelWatermarkLayout(
+                    iconPosition = playerUi.channelIconPosition,
+                    showName = playerUi.channelShowName,
+                    horizontalSpacing = 4.dp,
+                    verticalSpacing = 2.dp,
                     modifier = Modifier.testTag("player_channel_overlay"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (customIconFile != null) {
-                        AsyncImage(
-                            model = customIconFile,
-                            contentDescription = "Channel Icon",
-                            modifier = Modifier.size(iconDp),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        // Trim the transparent outer margin baked into faza_logo.png while preserving the exact icon artwork & size
-                        Box(
-                            modifier = Modifier
-                                .size(iconDp * 0.62f)
-                                .clipToBounds(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.faza_logo),
+                    icon = {
+                        if (customIconFile != null) {
+                            AsyncImage(
+                                model = customIconFile,
                                 contentDescription = "Channel Icon",
-                                modifier = Modifier
-                                    .requiredSize(iconDp)
-                                    .offset(x = iconDp * 0.025f, y = -iconDp * 0.04f),
+                                modifier = Modifier.size(iconDp),
                                 contentScale = ContentScale.Fit
                             )
+                        } else {
+                            // Trim the transparent outer margin baked into faza_logo.png while preserving the exact icon artwork & size
+                            Box(
+                                modifier = Modifier
+                                    .size(iconDp * 0.62f)
+                                    .clipToBounds(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.faza_logo),
+                                    contentDescription = "Channel Icon",
+                                    modifier = Modifier
+                                        .requiredSize(iconDp)
+                                        .offset(x = iconDp * 0.025f, y = -iconDp * 0.04f),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                         }
-                    }
-                    if (playerUi.channelShowName) {
+                    },
+                    name = {
                         Text(
                             text = playerUi.resolvedChannelName,
                             style = buildChannelNameTextStyle(
@@ -1906,12 +2120,16 @@ fun VideoPlayerScreen(
                                 .testTag("player_channel_name")
                         )
                     }
-                }
+                )
             }
         }
 
         // C. Permanent Running Time (Transparent background with configurable time theme)
-        if (metrics.isLandscape && playerUi.runningTime.enabled) {
+        AnimatedVisibility(
+            visible = metrics.isLandscape && playerUi.runningTime.enabled && !overlaysHiddenByTap,
+            enter = fadeIn(animationSpec = tween(durationMillis = 220, easing = LinearOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
+        ) {
             val runningTimeSizeSp = (playerUi.runningTime.fontSizeSp * metrics.overlayScale).coerceIn(10f, 28f).sp
             val compactTimeLineHeightStyle = remember {
                 LineHeightStyle(
@@ -1952,7 +2170,7 @@ fun VideoPlayerScreen(
         }
 
         // D. Next Video Information (Shown only in the last 10:00 minutes in Landscape; hidden in Portrait or when no next video)
-        val showNextVideo = metrics.isLandscape && shouldShowNextVideoOverlay(
+        val showNextVideo = metrics.isLandscape && !overlaysHiddenByTap && shouldShowNextVideoOverlay(
             enabled = playerUi.nextVideo.enabled,
             hasNextVideo = nextVideo != null,
             currentPositionMs = currentPositionMs,
@@ -1960,8 +2178,8 @@ fun VideoPlayerScreen(
         )
         AnimatedVisibility(
             visible = showNextVideo,
-            enter = fadeIn(),
-            exit = fadeOut()
+            enter = fadeIn(animationSpec = tween(durationMillis = 280, easing = LinearOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing))
         ) {
             if (nextVideo != null) {
                 val nextTextSizeSp = (playerUi.nextVideo.fontSizeSp * metrics.overlayScale).coerceIn(9f, 26f)
@@ -2068,10 +2286,17 @@ fun VideoPlayerScreen(
             onCycleResizeMode = {
                 val modes = ResizeModeOption.entries
                 activeResizeMode = modes[(modes.indexOf(activeResizeMode) + 1) % modes.size]
+                videoZoom = VideoZoomTransform.IDENTITY
                 gestureFeedback = PlayerGestureFeedback.StatusBadge(
                     label = "Layout: ${activeResizeMode.label}",
                     icon = Icons.Rounded.AspectRatio
                 )
+                gestureFeedbackToken++
+            },
+            videoZoomPercent = videoZoom.zoomPercent,
+            onResetVideoZoom = {
+                videoZoom = VideoZoomTransform.IDENTITY
+                gestureFeedback = PlayerGestureFeedback.VideoZoom(100)
                 gestureFeedbackToken++
             },
             onEnterMiniPlayer = {
@@ -2104,12 +2329,13 @@ fun VideoPlayerScreen(
                 showEqualizerOverlay = false
                 showBookmarksOverlay = !showBookmarksOverlay
             },
-            autoRotateEnabled = autoRotateActive,
             onToggleOrientation = {
                 val target = if (metrics.isLandscape) {
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                } else {
+                } else if (autoRotateActive) {
                     ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 }
                 manualOrientationOverride = if (autoRotateActive) target else null
                 lastAppliedOrientation = target
@@ -2122,20 +2348,6 @@ fun VideoPlayerScreen(
                         else R.string.player_orientation_landscape_badge
                     ),
                     icon = Icons.Rounded.ScreenRotation
-                )
-                gestureFeedbackToken++
-            },
-            onToggleAutoRotate = {
-                val next = !autoRotateActive
-                autoRotateActive = next
-                manualOrientationOverride = null
-                onToggleAutoRotate(next)
-                gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                    label = context.getString(
-                        if (next) R.string.player_auto_rotate_on_badge
-                        else R.string.player_auto_rotate_off_badge
-                    ),
-                    icon = if (next) Icons.Rounded.ScreenRotation else Icons.Rounded.ScreenLockRotation
                 )
                 gestureFeedbackToken++
             },
@@ -2248,7 +2460,7 @@ fun VideoPlayerScreen(
             } else {
                 24.dp
             },
-            animationSpec = tween(220),
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             label = "quickRestartBottomOffset"
         )
         AnimatedVisibility(

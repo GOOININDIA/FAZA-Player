@@ -29,49 +29,49 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 13, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.4 (BETA) → v1.5 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 15, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.5 (BETA) → v1.6 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "FAZA TRANSFER — Fast Offline File Sharing",
-                description = "Transfer videos, photos, installed apps (APKs), music, and any files offline over local Wi-Fi or hotspot using high-speed local servers — right from the Slide Bar.",
-                category = "Transfer"
-            ),
-            ReleaseHighlight(
-                title = "Photos Gallery & Auto-Scan Folders",
-                description = "Added a dedicated Photos section in the Slide Bar that automatically scans all device photo folders with album browsing, pinch-to-zoom, and custom folder support.",
+                title = "Photo Resize & Share Studio (KB / MB Target)",
+                description = "Resize JPG, PNG & WebP photos 100% offline with custom W×H dimensions, 480p–4K presets, 25%–200% scaling, Custom Target File Size (KB / MB), Compare view, and FileProvider sharing.",
                 category = "Photos"
             ),
             ReleaseHighlight(
-                title = "Private Vault Privacy & Policy",
-                description = "Added a dedicated Privacy & Policy sheet inside Private Vault (accessible from lock/PIN setup, empty vault, and settings) detailing AES-256-GCM encryption and offline safeguards.",
-                category = "Private Vault"
-            ),
-            ReleaseHighlight(
-                title = "Playback Speed Gesture (Tap & Swipe)",
-                description = "Tap then swipe (or hold & swipe) directly on the video player to smoothly adjust playback speed between 0.5x and 5.0x with live HUD feedback.",
+                title = "Pinch-to-Zoom with Live Percentage (100%–300%)",
+                description = "Smooth focal-point two-finger pinch zoom and pan in Video Player with live zoom percentage HUD feedback and quick reset back to 100%.",
                 category = "Gestures"
             ),
             ReleaseHighlight(
-                title = "Show Less / More Top Bar & 5s Quick Restart",
-                description = "Toggle compact or expanded top controls in Video Playing UI, and tap the 5-second auto-hiding Restart pill in Video & Audio players to jump straight to 00:00:00.",
+                title = "Optional Tap-to-Hide Playing UI & Overlays",
+                description = "Toggle single-tap hiding of player controls in Player UI & Break Studio, with an optional setting to also hide landscape overlays until your next tap.",
                 category = "Player UI"
             ),
             ReleaseHighlight(
-                title = "Optional Extra Volume & \"NEW\" Period Tags",
-                description = "Enable or disable Extra Volume (up to 200% boost) optionally in Playing UI Studio, and automatically tag recently modified folders and videos as NEW until opened.",
-                category = "Audio & Library"
+                title = "FAZA Doc — Offline Document Scanner",
+                description = "Scan documents via Camera or Photo Picker, crop & apply crisp filters, adjust PDF compression, organize folders, and export PDF or JPG locally.",
+                category = "Documents"
             ),
             ReleaseHighlight(
-                title = "Cleaner Offline Music Player",
-                description = "Removed Online Music from Music Player for a faster, distraction-free 100% offline local music experience.",
-                category = "Music"
+                title = "Material You FAZA CRAZY Vector Emojis",
+                description = "Redesigned all 16 FAZA CRAZY profile avatars with custom Material You tonal geometric vector artworks and tone customization in the Me tab.",
+                category = "Profile & UI"
             ),
             ReleaseHighlight(
-                title = "Bug Fixes & Stability Improvements",
-                description = "Fixed playback gesture edge cases, media & photo folder refresh issues, player overlay layout bugs, and improved overall stability alongside an updated Application Guide.",
-                category = "Bug Fixes"
+                title = "One-Time Launch Intro & Emoji Scan Screen",
+                description = "Added a smooth one-time launch intro animation on app open and a Material You scalloped emoji loading & scan experience across media libraries.",
+                category = "Visuals"
+            ),
+            ReleaseHighlight(
+                title = "Quick Media Folder Search",
+                description = "Filter video folders, individual videos, music folders, and audio tracks instantly by name with a built-in search bar inside browsing screens.",
+                category = "Search"
+            ),
+            ReleaseHighlight(
+                title = "Smooth Stability, Cleaner Settings & Bug Fixes",
+                description = "Removed Profile from Slide Bar, opaque pill backgrounds in Playing UI, Build Number from App Settings, and tag pills from Settings tab; added smoother springs, optimized video buffering, and memory trimming.",
+                category = "Fixes & Stability"
             )
         )
 

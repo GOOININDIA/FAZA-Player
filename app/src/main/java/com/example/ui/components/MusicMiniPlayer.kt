@@ -191,11 +191,11 @@ fun MusicMiniPlayerBar(
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                shadowElevation = 6.dp,
-                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                shadowElevation = 10.dp,
+                tonalElevation = 2.dp,
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
@@ -208,7 +208,7 @@ fun MusicMiniPlayerBar(
                         progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(2.dp),
+                            .height(2.5.dp),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
@@ -216,14 +216,14 @@ fun MusicMiniPlayerBar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         MusicArtworkThumb(
                             artworkUriString = track.artworkUriString,
                             title = track.title,
-                            size = 42.dp,
-                            cornerRadius = 10.dp,
+                            size = 44.dp,
+                            cornerRadius = 12.dp,
                             isPlayingIndicator = playbackState.isPlaying
                         )
 

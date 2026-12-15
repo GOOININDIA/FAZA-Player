@@ -516,6 +516,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun playNextTracks(tracks: List<MusicTrack>) {
+        if (tracks.isEmpty()) return
+        withController { controller ->
+            if (controller.mediaItemCount == 0) {
+                playQueue(tracks, 0)
+            } else {
+                val insertIndex = (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
+                controller.addMediaItems(insertIndex, tracks.map { it.toMediaItem() })
+                syncPlaybackState(includeQueue = true)
+            }
+        }
+    }
+
     fun togglePlayPause() {
         withController { controller ->
             if (controller.isPlaying) {
@@ -630,9 +643,34 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun createPlaylistWithTracks(name: String, initialTracks: List<MusicTrack>) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            val playlistId = musicDao.insertPlaylist(
+                MusicPlaylistEntity(
+                    name = cleanName,
+                    createdAtMs = System.currentTimeMillis()
+                )
+            )
+            initialTracks.forEach { track ->
+                musicDao.addSongToPlaylist(track.toPlaylistItemEntity(playlistId))
+            }
+        }
+    }
+
     fun deletePlaylist(playlistId: Long) {
         viewModelScope.launch {
             musicDao.deletePlaylist(playlistId)
+        }
+    }
+
+    fun deletePlaylists(playlistIds: Set<Long>) {
+        if (playlistIds.isEmpty()) return
+        viewModelScope.launch {
+            playlistIds.forEach { id ->
+                musicDao.deletePlaylist(id)
+            }
         }
     }
 
@@ -642,9 +680,27 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addSongsToPlaylist(playlistId: Long, tracks: List<MusicTrack>) {
+        if (tracks.isEmpty()) return
+        viewModelScope.launch {
+            tracks.forEach { track ->
+                musicDao.addSongToPlaylist(track.toPlaylistItemEntity(playlistId))
+            }
+        }
+    }
+
     fun removeSongFromPlaylist(playlistId: Long, uriString: String) {
         viewModelScope.launch {
             musicDao.removeSongFromPlaylist(playlistId, uriString)
+        }
+    }
+
+    fun removeSongsFromPlaylist(playlistId: Long, uriStrings: Set<String>) {
+        if (uriStrings.isEmpty()) return
+        viewModelScope.launch {
+            uriStrings.forEach { uri ->
+                musicDao.removeSongFromPlaylist(playlistId, uri)
+            }
         }
     }
 

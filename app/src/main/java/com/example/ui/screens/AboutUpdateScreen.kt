@@ -93,9 +93,13 @@ import com.example.R
 import com.example.data.model.GitHubReleaseEntry
 import com.example.data.model.UpdateInfo
 import com.example.data.repository.UpdateRepository
+import com.example.ui.components.BentoTone
 import com.example.ui.components.FazaLogoBadge
+import com.example.ui.components.FreshSectionLabel
+import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.openEmailIntent
 import com.example.ui.components.openExternalUrl
+import com.example.ui.components.rememberBentoPalette
 import com.example.util.AndroidCompatHelper
 import com.example.util.ApkDownloadState
 import com.example.ui.theme.CoffeeBrown
@@ -168,9 +172,9 @@ fun AboutUpdateScreen(
         }
     }
 
-    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
 
     Column(
         modifier = Modifier
@@ -180,108 +184,105 @@ fun AboutUpdateScreen(
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Sticky Top App Bar with subtle bottom hairline divider
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("about_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "About & Update",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            HorizontalDivider(color = dividerColor)
-        }
+        FreshSubScreenHeader(
+            title = "About & Update",
+            subtitle = "Releases, support & legal info",
+            onBack = onBack,
+            backTestTag = "about_back_button",
+            badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.6" },
+            modifier = Modifier.widthIn(max = 580.dp)
+        )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 560.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .widthIn(max = 580.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // 1. App Identity & Build Info Card
+            // 1. App Identity & Build Info Fresh Hero Card
             item(key = "about_hero") {
+                val heroPalette = rememberBentoPalette(BentoTone.SKY_BLUE)
+                val heroDivider = heroPalette.onContainer.copy(alpha = 0.14f)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = cardColor,
-                    border = BorderStroke(1.dp, cardBorderColor)
+                    shape = RoundedCornerShape(24.dp),
+                    color = heroPalette.container,
+                    border = BorderStroke(1.dp, heroPalette.border)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        FazaLogoBadge(size = 64.dp, withCardBackdrop = true)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = heroPalette.watermark,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(156.dp)
+                                .padding(top = 18.dp)
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            FazaLogoBadge(size = 68.dp, withCardBackdrop = true)
+                            Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = formatVersionTag(BuildConfig.VERSION_NAME),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = heroPalette.onContainer
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = heroPalette.pillBg
+                            ) {
+                                Text(
+                                    text = formatVersionTag(BuildConfig.VERSION_NAME),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = heroPalette.pillText,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, heroDivider),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    DeveloperMetaRow(
+                                        label = "Developer",
+                                        value = stringResource(R.string.developer_name),
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                    HorizontalDivider(color = dividerColor)
+                                    DeveloperMetaRow(
+                                        label = "Company",
+                                        value = stringResource(R.string.company_name),
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                    HorizontalDivider(color = dividerColor)
+                                    DeveloperMetaRow(
+                                        label = "Android Support",
+                                        value = AndroidCompatHelper.SUPPORTED_ANDROID_RANGE,
+                                        useMonoValue = true,
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.height(20.dp))
-                        HorizontalDivider(color = dividerColor)
-                        DeveloperMetaRow(
-                            label = "Developer",
-                            value = stringResource(R.string.developer_name),
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                        HorizontalDivider(color = dividerColor)
-                        DeveloperMetaRow(
-                            label = "Company",
-                            value = stringResource(R.string.company_name),
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                        HorizontalDivider(color = dividerColor)
-                        DeveloperMetaRow(
-                            label = "Android Support",
-                            value = AndroidCompatHelper.SUPPORTED_ANDROID_RANGE,
-                            useMonoValue = true,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
                     }
                 }
             }
@@ -365,9 +366,10 @@ fun AboutUpdateScreen(
                     AboutSectionLabel(text = "GUIDE & SUPPORT")
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = cardColor,
-                        border = BorderStroke(1.dp, cardBorderColor)
+                        border = BorderStroke(1.dp, cardBorderColor),
+                        shadowElevation = 1.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             // Application Guide
@@ -483,9 +485,10 @@ fun AboutUpdateScreen(
                     AboutSectionLabel(text = "CONTACT US")
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = cardColor,
-                        border = BorderStroke(1.dp, cardBorderColor)
+                        border = BorderStroke(1.dp, cardBorderColor),
+                        shadowElevation = 1.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             ContactLinkRow(
@@ -540,9 +543,10 @@ fun AboutUpdateScreen(
                     AboutSectionLabel(text = "LEGAL")
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = cardColor,
-                        border = BorderStroke(1.dp, cardBorderColor)
+                        border = BorderStroke(1.dp, cardBorderColor),
+                        shadowElevation = 1.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             AboutGroupedActionRow(
@@ -579,13 +583,10 @@ fun AboutUpdateScreen(
 
 @Composable
 private fun AboutSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 1.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp)
+    FreshSectionLabel(
+        title = text.lowercase().split(" ").joinToString(" ") { word ->
+            word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
     )
 }
 
@@ -770,32 +771,25 @@ fun BuyMeACoffeeScreen(onBack: () -> Unit) {
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("coffee_back_button")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                text = stringResource(R.string.buy_me_coffee_title),
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
+        FreshSubScreenHeader(
+            title = stringResource(R.string.buy_me_coffee_title),
+            subtitle = "Support FAZA Player development",
+            onBack = onBack,
+            backTestTag = "coffee_back_button"
+        )
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, CoffeeGold.copy(alpha = 0.45f))
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, CoffeeGold.copy(alpha = 0.45f)),
+                shadowElevation = 1.dp
             ) {
                 Column(
                     modifier = Modifier.padding(26.dp),
@@ -888,54 +882,53 @@ fun CheckUpdateScreen(
             .navigationBarsPadding()
             .testTag("github_update_screen")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("update_back_button")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+        FreshSubScreenHeader(
+            title = stringResource(R.string.github_update_screen_title),
+            subtitle = updateInfo?.repositoryName ?: UpdateRepository.GITHUB_REPO_SLUG,
+            onBack = onBack,
+            backTestTag = "update_back_button",
+            trailingContent = {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    ),
+                    shadowElevation = 1.dp
+                ) {
+                    IconButton(
+                        onClick = {
+                            openExternalUrl(
+                                context,
+                                updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
+                            )
+                        },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("update_open_github_repo_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = stringResource(R.string.github_update_browse_releases),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.github_update_screen_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = updateInfo?.repositoryName ?: UpdateRepository.GITHUB_REPO_SLUG,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            IconButton(
-                onClick = {
-                    openExternalUrl(
-                        context,
-                        updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
-                    )
-                },
-                modifier = Modifier.testTag("update_open_github_repo_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = stringResource(R.string.github_update_browse_releases)
-                )
-            }
-        }
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "version_status_card") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)),
+                    shadowElevation = 1.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -1783,10 +1776,19 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
             FazaLogoBadge(size = 44.dp, withCardBackdrop = true)
         },
         title = {
-            Text(
-                text = "What's New in ${formatVersionTag(BuildConfig.VERSION_NAME)}",
-                textAlign = TextAlign.Center
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "What's New in ${formatVersionTag(BuildConfig.VERSION_NAME)}",
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${UpdateRepository.CHANGELOG_RANGE_LABEL} • ${UpdateRepository.CURRENT_RELEASE_DATE}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+            }
         },
         text = {
             LazyColumn(

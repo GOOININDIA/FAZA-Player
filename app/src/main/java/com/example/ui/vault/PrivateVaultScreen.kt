@@ -12,9 +12,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -100,9 +103,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveEmptyStateCard
+import com.example.ui.components.FazaLoadingScanScreen
+import com.example.ui.components.FazaScanContext
+import com.example.ui.components.FreshSelectionActionBar
+import com.example.ui.components.FreshSelectionTopBar
+import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.SelectionBarAction
+import com.example.ui.components.SelectionCheckBadge
+import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.tabPopScale
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -127,7 +144,7 @@ import com.example.vault.VaultSortOption
 import com.example.vault.VaultViewMode
 import com.example.viewmodel.PrivateVaultViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PrivateVaultScreen(
     viewModel: PrivateVaultViewModel,
@@ -135,6 +152,7 @@ fun PrivateVaultScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val activity = remember(context) { context.findVaultActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -154,6 +172,23 @@ fun PrivateVaultScreen(
     var itemToRename by remember { mutableStateOf<VaultItem?>(null) }
     var itemToDelete by remember { mutableStateOf<VaultItem?>(null) }
     var itemToRestore by remember { mutableStateOf<VaultItem?>(null) }
+
+    // Multi-selection state
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedItemIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchRestoreDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+
+    val exitSelectionMode: () -> Unit = {
+        isSelectionMode = false
+        selectedItemIds = emptySet()
+    }
+
+    LaunchedEffect(uiState.lockState) {
+        if (uiState.lockState != VaultLockState.UNLOCKED && isSelectionMode) {
+            exitSelectionMode()
+        }
+    }
 
     // Hide Private Vault from Recents preview snapshots on Android 13+ without blacking out virtual/streaming displays
     DisposableEffect(activity) {
@@ -285,6 +320,7 @@ fun PrivateVaultScreen(
         when {
             showPrivacyPolicySheet -> showPrivacyPolicySheet = false
             activeViewerItem != null -> activeViewerItem = null
+            isSelectionMode -> exitSelectionMode()
             showSearchBar -> {
                 showSearchBar = false
                 viewModel.setSearchQuery("")
@@ -296,14 +332,11 @@ fun PrivateVaultScreen(
     // 1. Loading / Lock / First-Time PIN Setup Gate
     if (uiState.lockState != VaultLockState.UNLOCKED) {
         if (uiState.lockState == VaultLockState.LOADING) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            FazaLoadingScanScreen(
+                scanContext = FazaScanContext.VAULT,
+                fullScreen = true,
+                testTag = "vault_loading_state"
+            )
         } else {
             val biometricReady = uiState.lockState == VaultLockState.LOCKED &&
                 uiState.biometricAvailability == VaultBiometricAvailability.AVAILABLE &&
@@ -406,137 +439,195 @@ fun PrivateVaultScreen(
         }
     }
 
+    LaunchedEffect(filteredItems) {
+        val validIds = filteredItems.map { it.id }.toSet()
+        if (selectedItemIds.any { it !in validIds }) {
+            selectedItemIds = selectedItemIds.intersect(validIds)
+        }
+        if (filteredItems.isEmpty() && isSelectionMode) {
+            isSelectionMode = false
+        }
+    }
+
+    val selectedVaultItems = remember(filteredItems, selectedItemIds) {
+        filteredItems.filter { it.id in selectedItemIds }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddSheet = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .testTag("vault_add_files_fab"),
-                icon = {
-                    Icon(imageVector = Icons.Rounded.Add, contentDescription = "Add files to vault")
-                },
-                text = {
-                    Text(text = "Add Files", fontWeight = FontWeight.SemiBold)
-                }
-            )
+            if (!isSelectionMode) {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .testTag("vault_add_files_fab"),
+                    icon = {
+                        Icon(imageVector = Icons.Rounded.Add, contentDescription = "Add files to vault")
+                    },
+                    text = {
+                        Text(text = "Add Files", fontWeight = FontWeight.SemiBold)
+                    }
+                )
+            }
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Sticky Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { exitVault() },
-                    modifier = Modifier.testTag("vault_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Private Vault",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (isSelectionMode) {
+                FreshSelectionTopBar(
+                    selectedCount = selectedItemIds.size,
+                    totalCount = filteredItems.size,
+                    allSelected = filteredItems.isNotEmpty() && selectedItemIds.size == filteredItems.size,
+                    onClearSelection = exitSelectionMode,
+                    onToggleSelectAll = {
+                        selectedItemIds = if (selectedItemIds.size == filteredItems.size) {
+                            emptySet()
+                        } else {
+                            filteredItems.map { it.id }.toSet()
+                        }
+                    },
+                    testTagPrefix = "vault",
+                    includeStatusBarsPadding = false
+                )
+            } else {
+            // Fresh & Clean Sticky Header
+            FreshSubScreenHeader(
+                title = "Private Vault",
+                subtitle = "Encrypted • ${uiState.items.size} hidden files",
+                onBack = { exitVault() },
+                backTestTag = "vault_back_button",
+                trailingContent = {
+                    if (filteredItems.isNotEmpty()) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                            shadowElevation = 1.dp
                         ) {
-                            Text(
-                                text = "${uiState.items.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = JetBrainsMonoFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            IconButton(
+                                onClick = {
+                                    isSelectionMode = true
+                                    selectedItemIds = emptySet()
+                                },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("vault_select_mode_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                        shadowElevation = 1.dp
+                    ) {
+                        IconButton(
+                            onClick = {
+                                showSearchBar = !showSearchBar
+                                if (!showSearchBar) viewModel.setSearchQuery("")
+                            },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("vault_search_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = "Search vault",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    Text(
-                        text = "Encrypted • Hidden from device folders",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentEmeraldLight
-                    )
-                }
 
-                IconButton(
-                    onClick = {
-                        showSearchBar = !showSearchBar
-                        if (!showSearchBar) viewModel.setSearchQuery("")
-                    },
-                    modifier = Modifier.testTag("vault_search_toggle")
-                ) {
-                    Icon(
-                        imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = "Search vault",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                IconButton(
-                    onClick = viewModel::toggleViewMode,
-                    modifier = Modifier.testTag("vault_view_mode_toggle")
-                ) {
-                    Icon(
-                        imageVector = if (uiState.viewMode == VaultViewMode.GRID) {
-                            Icons.AutoMirrored.Rounded.ViewList
-                        } else {
-                            Icons.Rounded.GridView
-                        },
-                        contentDescription = "Switch view mode",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                IconButton(
-                    onClick = { viewModel.lockVault() },
-                    modifier = Modifier.testTag("vault_lock_now_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Lock vault",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { showSettingsMenu = true },
-                        modifier = Modifier.testTag("vault_more_menu_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                        shadowElevation = 1.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Vault settings",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                        IconButton(
+                            onClick = viewModel::toggleViewMode,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("vault_view_mode_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.viewMode == VaultViewMode.GRID) {
+                                    Icons.AutoMirrored.Rounded.ViewList
+                                } else {
+                                    Icons.Rounded.GridView
+                                },
+                                contentDescription = "Switch view mode",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                    DropdownMenu(
-                        expanded = showSettingsMenu,
-                        onDismissRequest = { showSettingsMenu = false }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
                     ) {
+                        IconButton(
+                            onClick = { viewModel.lockVault() },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("vault_lock_now_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Lock vault",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                            shadowElevation = 1.dp
+                        ) {
+                            IconButton(
+                                onClick = { showSettingsMenu = true },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("vault_more_menu_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = "Vault settings",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showSettingsMenu,
+                            onDismissRequest = { showSettingsMenu = false }
+                        ) {
                         DropdownMenuItem(
                             text = {
                                 val statusLabel = when {
@@ -659,8 +750,10 @@ fun PrivateVaultScreen(
                                 showWipeConfirmDialog = true
                             }
                         )
+                        }
                     }
                 }
+            )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
@@ -823,52 +916,102 @@ fun PrivateVaultScreen(
                         }
                     }
 
-                    uiState.viewMode == VaultViewMode.GRID -> {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 156.dp),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = 96.dp
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filteredItems, key = { it.id }) { item ->
-                                VaultGridCard(
-                                    item = item,
-                                    viewModel = viewModel,
-                                    onOpen = { activeViewerItem = item },
-                                    onRename = { itemToRename = item },
-                                    onRestore = { itemToRestore = item },
-                                    onDelete = { itemToDelete = item }
-                                )
-                            }
-                        }
-                    }
-
                     else -> {
-                        LazyColumn(
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = 96.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filteredItems, key = { it.id }) { item ->
-                                VaultListRow(
-                                    item = item,
-                                    viewModel = viewModel,
-                                    onOpen = { activeViewerItem = item },
-                                    onRename = { itemToRename = item },
-                                    onRestore = { itemToRestore = item },
-                                    onDelete = { itemToDelete = item }
-                                )
+                        TabPopUpContent(
+                            targetState = (uiState.selectedCategory?.name ?: "ALL") to uiState.viewMode,
+                            modifier = Modifier.fillMaxSize(),
+                            label = "vault_category_tab_pop_up"
+                        ) { (_, activeViewMode) ->
+                            if (activeViewMode == VaultViewMode.GRID) {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 156.dp),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = 96.dp
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(filteredItems, key = { it.id }) { item ->
+                                        val isSelected = item.id in selectedItemIds
+                                        VaultGridCard(
+                                            item = item,
+                                            viewModel = viewModel,
+                                            selectionMode = isSelectionMode,
+                                            selected = isSelected,
+                                            onOpen = {
+                                                if (isSelectionMode) {
+                                                    selectedItemIds = if (isSelected) {
+                                                        selectedItemIds - item.id
+                                                    } else {
+                                                        selectedItemIds + item.id
+                                                    }
+                                                } else {
+                                                    activeViewerItem = item
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                isSelectionMode = true
+                                                selectedItemIds = if (isSelected) {
+                                                    selectedItemIds - item.id
+                                                } else {
+                                                    selectedItemIds + item.id
+                                                }
+                                            },
+                                            onRename = { itemToRename = item },
+                                            onRestore = { itemToRestore = item },
+                                            onDelete = { itemToDelete = item }
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = 96.dp
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(filteredItems, key = { it.id }) { item ->
+                                        val isSelected = item.id in selectedItemIds
+                                        VaultListRow(
+                                            item = item,
+                                            viewModel = viewModel,
+                                            selectionMode = isSelectionMode,
+                                            selected = isSelected,
+                                            onOpen = {
+                                                if (isSelectionMode) {
+                                                    selectedItemIds = if (isSelected) {
+                                                        selectedItemIds - item.id
+                                                    } else {
+                                                        selectedItemIds + item.id
+                                                    }
+                                                } else {
+                                                    activeViewerItem = item
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                isSelectionMode = true
+                                                selectedItemIds = if (isSelected) {
+                                                    selectedItemIds - item.id
+                                                } else {
+                                                    selectedItemIds + item.id
+                                                }
+                                            },
+                                            onRename = { itemToRename = item },
+                                            onRestore = { itemToRestore = item },
+                                            onDelete = { itemToDelete = item }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -912,6 +1055,31 @@ fun PrivateVaultScreen(
                     }
                 }
             }
+        }
+
+        FreshSelectionActionBar(
+            visible = isSelectionMode,
+            actions = listOf(
+                SelectionBarAction(
+                    id = "restore",
+                    label = stringResource(R.string.multi_select_action_restore),
+                    icon = Icons.Rounded.DriveFileMove,
+                    enabled = selectedVaultItems.isNotEmpty(),
+                    onClick = { showBatchRestoreDialog = true }
+                ),
+                SelectionBarAction(
+                    id = "delete",
+                    label = stringResource(R.string.multi_select_action_delete),
+                    icon = Icons.Rounded.DeleteOutline,
+                    isDestructive = true,
+                    enabled = selectedItemIds.isNotEmpty(),
+                    onClick = { showBatchDeleteDialog = true }
+                )
+            ),
+            testTagPrefix = "vault",
+            includeNavigationBarsPadding = true,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
         }
     }
 
@@ -1198,6 +1366,84 @@ fun PrivateVaultScreen(
         )
     }
 
+    // Batch Restore Confirmation Dialog
+    if (showBatchRestoreDialog && selectedVaultItems.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showBatchRestoreDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.DriveFileMove,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Restore ${selectedVaultItems.size} file(s)?") },
+            text = {
+                Text(
+                    text = "Selected encrypted files will be decrypted back to your device's FAZA Restored folder and removed from Private Vault.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchRestoreDialog = false }) { Text("Cancel") }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val batch = selectedVaultItems.toList()
+                        showBatchRestoreDialog = false
+                        exitSelectionMode()
+                        viewModel.restoreItems(batch, onPublicMediaChanged = onPublicMediaChanged)
+                    }
+                ) {
+                    Text("Restore All")
+                }
+            }
+        )
+    }
+
+    // Batch Delete Confirmation Dialog
+    if (showBatchDeleteDialog && selectedItemIds.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete ${selectedItemIds.size} file(s) permanently?") },
+            text = {
+                Text(
+                    text = "Permanently erase ${selectedItemIds.size} selected item(s) from Private Vault? This cannot be undone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteDialog = false }) { Text("Cancel") }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val ids = selectedItemIds.toSet()
+                        showBatchDeleteDialog = false
+                        exitSelectionMode()
+                        viewModel.deleteItems(ids)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Delete All")
+                }
+            }
+        )
+    }
+
     // Private Vault Privacy & Policy Sheet
     if (showPrivacyPolicySheet) {
         PrivateVaultPrivacyPolicySheet(
@@ -1218,100 +1464,76 @@ private fun VaultEmptyState(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 400.dp)
+                .widthIn(max = 440.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                modifier = Modifier.size(76.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Your Private Vault is Empty",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ExpressiveEmptyStateCard(
+                tone = BentoTone.SAGE_GREEN,
+                organicShape = BentoOrganicShape.SOFT_HEXAGON,
+                icon = Icons.Rounded.Shield,
+                badgeLabel = "AES-256 Encrypted • Offline",
+                title = "Your Private Vault is Empty",
+                description = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries."
+            ) { palette ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.badgeBg
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = AccentEmeraldLight,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "AES-256 Encrypted",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = palette.badgeIcon,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "AES-256",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.onContainer
+                            )
+                        }
                     }
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.badgeBg
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.VisibilityOff,
-                            contentDescription = null,
-                            tint = AccentEmeraldLight,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "No MediaStore Index",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VisibilityOff,
+                                contentDescription = null,
+                                tint = palette.badgeIcon,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "No MediaStore Index",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.onContainer
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1348,19 +1570,17 @@ private fun VaultEmptyState(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
             Surface(
                 onClick = onOpenPrivacyPolicy,
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("vault_empty_privacy_policy_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1430,7 +1650,8 @@ private fun VaultFilterChip(
         border = if (selected) null else BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        )
+        ),
+        modifier = Modifier.tabPopScale(selected = selected)
     ) {
         Text(
             text = label,
@@ -1442,17 +1663,22 @@ private fun VaultFilterChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VaultGridCard(
     item: VaultItem,
     viewModel: PrivateVaultViewModel,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
     onOpen: () -> Unit,
+    onLongClick: () -> Unit = {},
     onRename: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
     var thumbBitmap by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
 
     LaunchedEffect(item.id, item.hasThumbnail) {
         if (item.hasThumbnail) {
@@ -1461,13 +1687,20 @@ private fun VaultGridCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.52f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpen)
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongClick
+            )
             .testTag("vault_item_grid_${item.id}")
     ) {
         Column {
@@ -1492,6 +1725,14 @@ private fun VaultGridCard(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                         modifier = Modifier.size(34.dp)
+                    )
+                }
+
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(cs.primary.copy(alpha = 0.2f))
                     )
                 }
 
@@ -1527,6 +1768,16 @@ private fun VaultGridCard(
                         fontFamily = JetBrainsMonoFamily,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
+                if (selectionMode) {
+                    SelectionCheckBadge(
+                        selected = selected,
+                        onMediaOverlay = true,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
                     )
                 }
 
@@ -1574,43 +1825,50 @@ private fun VaultGridCard(
                     )
                 }
 
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "File options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                if (!selectionMode) {
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "File options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        VaultItemOverflowMenu(
+                            expanded = showMenu,
+                            onDismiss = { showMenu = false },
+                            onOpen = onOpen,
+                            onRename = onRename,
+                            onRestore = onRestore,
+                            onDelete = onDelete
                         )
                     }
-                    VaultItemOverflowMenu(
-                        expanded = showMenu,
-                        onDismiss = { showMenu = false },
-                        onOpen = onOpen,
-                        onRename = onRename,
-                        onRestore = onRestore,
-                        onDelete = onDelete
-                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VaultListRow(
     item: VaultItem,
     viewModel: PrivateVaultViewModel,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
     onOpen: () -> Unit,
+    onLongClick: () -> Unit = {},
     onRename: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
     var thumbBitmap by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
 
     LaunchedEffect(item.id, item.hasThumbnail) {
         if (item.hasThumbnail) {
@@ -1629,19 +1887,26 @@ private fun VaultListRow(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.52f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpen)
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongClick
+            )
             .testTag("vault_item_list_${item.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = if (selectionMode) 14.dp else 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1690,22 +1955,26 @@ private fun VaultListRow(
                 )
             }
 
-            Box {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "File options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+            if (selectionMode) {
+                SelectionCheckBadge(selected = selected)
+            } else {
+                Box {
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "File options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VaultItemOverflowMenu(
+                        expanded = showMenu,
+                        onDismiss = { showMenu = false },
+                        onOpen = onOpen,
+                        onRename = onRename,
+                        onRestore = onRestore,
+                        onDelete = onDelete
                     )
                 }
-                VaultItemOverflowMenu(
-                    expanded = showMenu,
-                    onDismiss = { showMenu = false },
-                    onOpen = onOpen,
-                    onRename = onRename,
-                    onRestore = onRestore,
-                    onDelete = onDelete
-                )
             }
         }
     }

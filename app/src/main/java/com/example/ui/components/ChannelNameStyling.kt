@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -79,6 +80,7 @@ import com.example.data.model.ChannelColorMode
 import com.example.data.model.ChannelFontStyle
 import com.example.data.model.ChannelGradientDirection
 import com.example.data.model.ChannelGradientPreset
+import com.example.data.model.ChannelIconPosition
 import com.example.data.model.PlayerUiSettings
 import kotlin.math.roundToInt
 
@@ -1045,5 +1047,404 @@ private fun HsvColorMixerPanel(
                 modifier = Modifier.testTag("${testTagPrefix}_val_slider")
             )
         }
+    }
+}
+
+/**
+ * Shared layout for rendering the Channel watermark icon and optional name according
+ * to the user's chosen [ChannelIconPosition] (Left, Right, Top, or Bottom).
+ */
+@Composable
+fun ChannelWatermarkLayout(
+    iconPosition: ChannelIconPosition,
+    showName: Boolean,
+    horizontalSpacing: Dp = 4.dp,
+    verticalSpacing: Dp = 2.dp,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    name: @Composable () -> Unit
+) {
+    if (!showName) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
+        }
+        return
+    }
+    when (iconPosition) {
+        ChannelIconPosition.LEFT -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
+            ) {
+                icon()
+                name()
+            }
+        }
+        ChannelIconPosition.RIGHT -> {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
+            ) {
+                name()
+                icon()
+            }
+        }
+        ChannelIconPosition.TOP -> {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing)
+            ) {
+                icon()
+                name()
+            }
+        }
+        ChannelIconPosition.BOTTOM -> {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing)
+            ) {
+                name()
+                icon()
+            }
+        }
+    }
+}
+
+/**
+ * Visual 4-way selector allowing users to place the Channel Icon to the
+ * Left, Right, Top, or Bottom of the Channel Name.
+ */
+@Composable
+fun ChannelIconPositionSelector(
+    selectedPosition: ChannelIconPosition,
+    enabled: Boolean,
+    onSelect: (ChannelIconPosition) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f)
+    ) {
+        Text(
+            text = stringResource(R.string.channel_icon_position_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.channel_icon_position_subtitle),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ChannelIconPosition.entries.forEach { position ->
+                val isSelected = position == selectedPosition
+                val primary = MaterialTheme.colorScheme.primary
+                val accentTint = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                val lineTint = if (isSelected) {
+                    primary.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                }
+
+                Surface(
+                    onClick = { if (enabled) onSelect(position) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) {
+                        primary.copy(alpha = 0.14f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) {
+                            primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 60.dp)
+                        .testTag("channel_icon_pos_${position.name.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Mini visual schematic showing icon dot + text bar placement
+                        Box(
+                            modifier = Modifier.height(20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when (position) {
+                                ChannelIconPosition.LEFT -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(accentTint)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .width(16.dp)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(lineTint)
+                                        )
+                                    }
+                                }
+                                ChannelIconPosition.RIGHT -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(16.dp)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(lineTint)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(accentTint)
+                                        )
+                                    }
+                                }
+                                ChannelIconPosition.TOP -> {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(accentTint)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .width(18.dp)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(lineTint)
+                                        )
+                                    }
+                                }
+                                ChannelIconPosition.BOTTOM -> {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(18.dp)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(lineTint)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(accentTint)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = position.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val ChannelIconSizePresets: List<Pair<String, Float>> = listOf(
+    "Small" to 22f,
+    "Medium" to 30f,
+    "Large" to 44f,
+    "XL" to 58f
+)
+
+/**
+ * Dedicated Channel Icon Size selector with quick size presets (Small / Medium / Large / XL)
+ * and a precision dp slider (16–72 dp).
+ */
+@Composable
+fun ChannelIconSizeEditor(
+    iconSizeDp: Float,
+    enabled: Boolean,
+    onSizeChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clampedSize = iconSizeDp.coerceIn(16f, 72f)
+    val roundedDp = clampedSize.roundToInt()
+    val primary = MaterialTheme.colorScheme.primary
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.channel_icon_size_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.channel_icon_size_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (roundedDp != 30) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .clickable(enabled = enabled) { onSizeChange(30f) }
+                            .testTag("channel_icon_size_reset")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.channel_icon_size_reset),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = primary.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, primary.copy(alpha = 0.4f))
+                ) {
+                    Text(
+                        text = "$roundedDp dp",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("channel_icon_size_value")
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ChannelIconSizePresets.forEach { (label, presetDp) ->
+                val isSelected = kotlin.math.abs(clampedSize - presetDp) <= 1.5f
+                Surface(
+                    onClick = { if (enabled) onSizeChange(presetDp) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        primary.copy(alpha = 0.15f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) {
+                            primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("channel_icon_size_preset_${label.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = "${presetDp.roundToInt()}dp",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Slider(
+            value = clampedSize,
+            enabled = enabled,
+            onValueChange = { onSizeChange(it.coerceIn(16f, 72f)) },
+            valueRange = 16f..72f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("channel_icon_size_slider")
+        )
     }
 }

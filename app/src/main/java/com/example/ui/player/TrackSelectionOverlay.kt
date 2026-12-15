@@ -80,6 +80,8 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.example.R
 import com.example.data.model.SubtitleStylePreset
+import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
 import java.io.File
 import java.util.Locale
@@ -453,7 +455,13 @@ internal fun TrackSelectionOverlay(
                                 .weight(1f, fill = false)
                                 .verticalScroll(bodyScrollState)
                         ) {
-                            if (currentTab == TrackOverlayTab.SUBTITLES) {
+                            TabPopUpContent(
+                                targetState = currentTab,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = "player_track_tab_pop_up"
+                            ) { activeTrackTab ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                            if (activeTrackTab == TrackOverlayTab.SUBTITLES) {
                                 // Subtitles On / Off Toggle Row
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -642,6 +650,8 @@ internal fun TrackSelectionOverlay(
                                     }
                                 }
                             }
+                            }
+                            }
                         }
                     }
                 }
@@ -667,6 +677,7 @@ private fun TrackTabPill(
             MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
         },
         modifier = Modifier
+            .tabPopScale(selected = selected)
             .heightIn(min = 40.dp)
             .testTag(testTag)
     ) {

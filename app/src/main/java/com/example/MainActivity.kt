@@ -11,6 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -62,31 +66,45 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appcheck.configureAppCheck
 import com.example.data.model.MainTab
 import com.example.music.MusicPlaybackService
-import com.example.ui.components.AppIntroVideoOverlay
+import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FloatingBottomNavBar
+import com.example.ui.components.LaunchIntroOverlay
 import com.example.ui.components.MusicMiniPlayerBar
 import com.example.ui.components.MusicNowPlayingSheet
 import com.example.ui.components.RightSlideBarDrawer
+import com.example.ui.components.ScreenPopUpContent
+import com.example.ui.components.SlideBarAnimatedExtraItems
+import com.example.ui.components.SlideBarMoreLessButton
 import com.example.ui.components.SlideBarOptionRow
 import com.example.ui.components.SlideBarSectionHeader
 import com.example.ui.components.openExternalUrl
 import com.example.ui.player.VideoPlayerScreen
+import com.example.audio.FazaUiSoundEngine
+import com.example.audio.UiSoundCue
 import com.example.ui.screens.AboutUpdateScreen
+import com.example.ui.screens.AppSettingsScreen
+import com.example.ui.screens.AppSoundsSettingsScreen
 import com.example.ui.screens.BookmarksScreen
 import com.example.ui.screens.BuyMeACoffeeScreen
 import com.example.ui.screens.CheckUpdateScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.HwEngineScreen
 import com.example.ui.screens.LocalMusicScreen
+import com.example.ui.screens.LookAndFeelScreen
 import com.example.ui.screens.MeScreen
 import com.example.ui.screens.PhotosScreen
 import com.example.ui.screens.PlayerUiSettingsScreen
@@ -97,7 +115,13 @@ import com.example.ui.screens.UtilityTool
 import com.example.ui.screens.WelcomePermissionScreen
 import com.example.ui.screens.WhatsNewDialog
 import com.example.ui.theme.FazaPlayerTheme
+import com.example.doc.FazaDocViewModel
+import com.example.statussaver.StatusSaverViewModel
 import com.example.transfer.FazaTransferViewModel
+import com.example.ui.doc.FazaDocScreen
+import com.example.ui.statussaver.StatusSaverScreen
+import com.example.ui.statussaver.WhatsAppStatusGreen
+import com.example.ui.statussaver.WhatsAppStatusRingIcon
 import com.example.ui.transfer.FazaTransferScreen
 import com.example.ui.vault.PrivateVaultScreen
 import com.example.util.ApkDownloadState
@@ -111,11 +135,17 @@ private enum class SettingsSubPage {
     NONE,
     LOCAL_MUSIC,
     PHOTOS,
+    STATUS_SAVER,
     FAZA_TRANSFER,
+    FAZA_DOC,
     BOOKMARKS,
     PRIVATE_VAULT,
     TOOLS_UTILITIES,
+    LOOK_AND_FEEL,
+    HW_ENGINE,
     PLAYER_UI,
+    APP_SETTINGS,
+    APP_SOUNDS,
     ABOUT,
     BUY_ME_COFFEE,
     CHECK_UPDATE
@@ -123,15 +153,21 @@ private enum class SettingsSubPage {
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        @Volatile
+        private var hasShownLaunchIntroInProcess = false
+    }
+
     private val fazaViewModel: FazaViewModel by viewModels()
     private val musicViewModel: MusicViewModel by viewModels()
     private val privateVaultViewModel: PrivateVaultViewModel by viewModels()
     private val fazaTransferViewModel: FazaTransferViewModel by viewModels()
+    private val fazaDocViewModel: FazaDocViewModel by viewModels()
+    private val statusSaverViewModel: StatusSaverViewModel by viewModels()
     private var openLocalMusicTrigger by mutableStateOf(0)
     private var openUtilityToolKey by mutableStateOf<String?>(null)
     private var openUtilityToolTrigger by mutableStateOf(0)
-    private var appIntroPlayTrigger by mutableIntStateOf(1)
-    private var suppressNextRestartIntro = false
+    private var showLaunchIntro by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -145,43 +181,37 @@ class MainActivity : ComponentActivity() {
             handleIncomingIntent(intent)
         }
 
+        if (!hasShownLaunchIntroInProcess && savedInstanceState == null && intent?.action != Intent.ACTION_VIEW) {
+            hasShownLaunchIntroInProcess = true
+            showLaunchIntro = true
+        }
+
         setContent {
             FazaPlayerRoot(
                 fazaViewModel = fazaViewModel,
                 musicViewModel = musicViewModel,
                 privateVaultViewModel = privateVaultViewModel,
                 fazaTransferViewModel = fazaTransferViewModel,
-                appIntroPlayTrigger = appIntroPlayTrigger,
+                fazaDocViewModel = fazaDocViewModel,
+                statusSaverViewModel = statusSaverViewModel,
                 openLocalMusicTrigger = openLocalMusicTrigger,
                 openUtilityToolKey = openUtilityToolKey,
-                openUtilityToolTrigger = openUtilityToolTrigger
+                openUtilityToolTrigger = openUtilityToolTrigger,
+                showLaunchIntro = showLaunchIntro,
+                onLaunchIntroFinished = { showLaunchIntro = false }
             )
         }
     }
 
-    override fun onRestart() {
-        super.onRestart()
-        if (suppressNextRestartIntro) {
-            suppressNextRestartIntro = false
-        } else if (fazaViewModel.activeSession.value == null) {
-            appIntroPlayTrigger++
-        }
-    }
-
-    override fun startActivity(intent: Intent?, options: Bundle?) {
-        suppressNextRestartIntro = true
-        super.startActivity(intent, options)
-    }
-
-    @Suppress("DEPRECATION")
-    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
-        suppressNextRestartIntro = true
-        super.startActivityForResult(intent, requestCode, options)
-    }
-
     override fun onResume() {
         super.onResume()
-        fazaViewModel.checkForUpdatesIfStale()
+        runCatching { fazaViewModel.checkForUpdatesIfStale() }
+        runCatching { statusSaverViewModel.onAppForegrounded() }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        FazaImageLoader.trimMemory(level)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -190,19 +220,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        when (intent?.action) {
-            Intent.ACTION_VIEW -> {
-                intent.data?.let { uri ->
-                    fazaViewModel.playExternalVideoUri(uri)
+        runCatching {
+            when (intent?.action) {
+                Intent.ACTION_VIEW -> {
+                    intent.data?.let { uri ->
+                        fazaViewModel.playExternalVideoUri(uri)
+                    }
                 }
-            }
-            MusicPlaybackService.ACTION_OPEN_LOCAL_MUSIC -> {
-                openLocalMusicTrigger++
-            }
-            ToolsUtilitiesWidgetProvider.ACTION_OPEN_UTILITY_TOOL -> {
-                openUtilityToolKey = intent.getStringExtra(ToolsUtilitiesWidgetProvider.EXTRA_UTILITY_TOOL)
-                    ?: ToolsUtilitiesWidgetProvider.TOOL_CALENDAR
-                openUtilityToolTrigger++
+                MusicPlaybackService.ACTION_OPEN_LOCAL_MUSIC -> {
+                    openLocalMusicTrigger++
+                }
+                ToolsUtilitiesWidgetProvider.ACTION_OPEN_UTILITY_TOOL -> {
+                    openUtilityToolKey = intent.getStringExtra(ToolsUtilitiesWidgetProvider.EXTRA_UTILITY_TOOL)
+                        ?: ToolsUtilitiesWidgetProvider.TOOL_CALENDAR
+                    openUtilityToolTrigger++
+                }
             }
         }
     }
@@ -214,10 +246,13 @@ private fun FazaPlayerRoot(
     musicViewModel: MusicViewModel,
     privateVaultViewModel: PrivateVaultViewModel,
     fazaTransferViewModel: FazaTransferViewModel,
-    appIntroPlayTrigger: Int,
+    fazaDocViewModel: FazaDocViewModel,
+    statusSaverViewModel: StatusSaverViewModel,
     openLocalMusicTrigger: Int,
     openUtilityToolKey: String?,
-    openUtilityToolTrigger: Int
+    openUtilityToolTrigger: Int,
+    showLaunchIntro: Boolean,
+    onLaunchIntroFinished: () -> Unit
 ) {
     val context = LocalContext.current
     val settings by fazaViewModel.settings.collectAsStateWithLifecycle()
@@ -229,6 +264,8 @@ private fun FazaPlayerRoot(
     val totalPhotoCount = remember(photoAlbums) { photoAlbums.sumOf { it.photoCount } }
     val hasVideoPermission by fazaViewModel.hasVideoPermission.collectAsStateWithLifecycle()
     val hasPhotoPermission by fazaViewModel.hasPhotoPermission.collectAsStateWithLifecycle()
+    val photoAccessLevel by fazaViewModel.photoAccessLevel.collectAsStateWithLifecycle()
+    val hasAutoRequestedPhotoPermission by fazaViewModel.hasAutoRequestedPhotoPermission.collectAsStateWithLifecycle()
     val activeSession by fazaViewModel.activeSession.collectAsStateWithLifecycle()
     val isOnline by fazaViewModel.isOnline.collectAsStateWithLifecycle()
     val updateInfo by fazaViewModel.updateInfo.collectAsStateWithLifecycle()
@@ -241,8 +278,10 @@ private fun FazaPlayerRoot(
     val hasActiveMusicTrack by musicViewModel.hasActiveTrack.collectAsStateWithLifecycle()
     val isMusicPlaying by musicViewModel.isMusicPlaying.collectAsStateWithLifecycle()
     val transferServerState by fazaTransferViewModel.serverState.collectAsStateWithLifecycle()
+    val fazaDocState by fazaDocViewModel.uiState.collectAsStateWithLifecycle()
 
-    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(settings.defaultStartTab) }
+    var appliedInitialStartTab by rememberSaveable { mutableStateOf(false) }
     var activeSubPage by rememberSaveable { mutableStateOf(SettingsSubPage.NONE) }
     var checkUpdateReturnPage by rememberSaveable { mutableStateOf(SettingsSubPage.ABOUT) }
     var activeUtilityToolName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -250,13 +289,11 @@ private fun FazaPlayerRoot(
     var showMusicNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
     var isVideoMiniPlayer by rememberSaveable { mutableStateOf(false) }
     var showHomeSlideBar by rememberSaveable { mutableStateOf(false) }
-    var showAppIntro by remember { mutableStateOf(true) }
-    var lastHandledIntroTrigger by remember { mutableIntStateOf(appIntroPlayTrigger) }
 
-    LaunchedEffect(appIntroPlayTrigger) {
-        if (appIntroPlayTrigger != lastHandledIntroTrigger) {
-            lastHandledIntroTrigger = appIntroPlayTrigger
-            showAppIntro = true
+    LaunchedEffect(settings.defaultStartTab) {
+        if (!appliedInitialStartTab && activeSubPage == SettingsSubPage.NONE && settings.defaultStartTab != MainTab.HOME) {
+            selectedTab = settings.defaultStartTab
+            appliedInitialStartTab = true
         }
     }
 
@@ -324,20 +361,34 @@ private fun FazaPlayerRoot(
             color = MaterialTheme.colorScheme.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    // First-time Welcome & Permission Flow
-                    !settings.onboardingCompleted -> {
-                    WelcomePermissionScreen(
-                        hasVideoPermission = hasVideoPermission,
-                        onPermissionResult = fazaViewModel::refreshPermissionAndScan,
-                        onAddSafFolder = fazaViewModel::addSafFolder,
-                        onFinishOnboarding = fazaViewModel::completeOnboarding
-                    )
+                val rootDestinationKey = if (!settings.onboardingCompleted) {
+                    "ONBOARDING"
+                } else {
+                    activeSubPage.name
                 }
+                ScreenPopUpContent(
+                    targetState = rootDestinationKey,
+                    modifier = Modifier.fillMaxSize(),
+                    label = "root_screen_pop_up"
+                ) { destinationKey ->
+                    val currentSubPage = remember(destinationKey) {
+                        SettingsSubPage.entries.firstOrNull { it.name == destinationKey }
+                            ?: SettingsSubPage.NONE
+                    }
+                    when {
+                        // First-time Welcome & Permission Flow
+                        destinationKey == "ONBOARDING" -> {
+                            WelcomePermissionScreen(
+                                hasVideoPermission = hasVideoPermission,
+                                onPermissionResult = fazaViewModel::refreshPermissionAndScan,
+                                onAddSafFolder = fazaViewModel::addSafFolder,
+                                onFinishOnboarding = fazaViewModel::completeOnboarding
+                            )
+                        }
 
-                // Settings, Local Music & About Sub-Screens
-                activeSubPage != SettingsSubPage.NONE -> {
-                    when (activeSubPage) {
+                        // Settings, Local Music & About Sub-Screens
+                        currentSubPage != SettingsSubPage.NONE -> {
+                            when (currentSubPage) {
                         SettingsSubPage.LOCAL_MUSIC -> LocalMusicScreenHost(
                             musicViewModel = musicViewModel,
                             onExpandNowPlaying = { showMusicNowPlayingSheet = true },
@@ -348,11 +399,24 @@ private fun FazaPlayerRoot(
                             albums = photoAlbums,
                             isScanning = isScanningPhotos,
                             hasPhotoPermission = hasPhotoPermission,
+                            photoAccessLevel = photoAccessLevel,
+                            photosSettings = settings.photosSettings,
+                            hasAutoRequestedPermission = hasAutoRequestedPhotoPermission,
+                            onMarkAutoRequestedPermission = fazaViewModel::markAutoRequestedPhotoPermission,
+                            onUpdatePhotosSettings = fazaViewModel::updatePhotosSettings,
+                            onSyncIfNeeded = fazaViewModel::syncPhotosIfNeeded,
                             onRefreshScan = fazaViewModel::refreshPhotoPermissionAndScan,
                             onPickPhotos = fazaViewModel::addPickedPhotos,
                             onRemovePickedPhoto = fazaViewModel::removePickedPhoto,
+                            onRemovePickedPhotos = fazaViewModel::removePickedPhotos,
                             onAddSafFolder = fazaViewModel::addPhotoSafFolder,
                             onRemoveSafFolder = fazaViewModel::removePhotoSafFolder,
+                            onRemoveSafFolders = fazaViewModel::removePhotoSafFolders,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.STATUS_SAVER -> StatusSaverScreen(
+                            viewModel = statusSaverViewModel,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
@@ -360,6 +424,11 @@ private fun FazaPlayerRoot(
                             viewModel = fazaTransferViewModel,
                             videoFolders = folders,
                             photoAlbums = photoAlbums,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_DOC -> FazaDocScreen(
+                            viewModel = fazaDocViewModel,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
@@ -395,6 +464,21 @@ private fun FazaPlayerRoot(
                             }
                         )
 
+                        SettingsSubPage.LOOK_AND_FEEL -> LookAndFeelScreen(
+                            settings = settings,
+                            onSetThemeMode = fazaViewModel::setThemeMode,
+                            onSetAccentPreset = fazaViewModel::setAccentPreset,
+                            onSetDynamicWallpaperAccent = fazaViewModel::setDynamicWallpaperAccent,
+                            onSetCustomAccentColor = fazaViewModel::setCustomAccentColor,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.HW_ENGINE -> HwEngineScreen(
+                            hwSettings = settings.hwSettings,
+                            onUpdateHwSettings = fazaViewModel::updateHwSettings,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
                         SettingsSubPage.PLAYER_UI -> PlayerUiSettingsScreen(
                             playerUi = settings.playerUi,
                             breakSettings = settings.breakSettings,
@@ -410,6 +494,38 @@ private fun FazaPlayerRoot(
                             onSetContinueVideoDuringCall = fazaViewModel::setContinueVideoDuringCall,
                             onSetContinueAudioDuringCall = fazaViewModel::setContinueAudioDuringCall,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.APP_SETTINGS -> {
+                            val recentMusicSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
+                            AppSettingsScreen(
+                                settings = settings,
+                                recentVideoCount = recentVideos.size,
+                                recentMusicCount = recentMusicSongs.size,
+                                onSetAutoCheckUpdates = fazaViewModel::setAutoCheckUpdates,
+                                onSetDefaultStartTab = fazaViewModel::setDefaultStartTab,
+                                onSetNewTagPeriodDays = fazaViewModel::setNewTagPeriodDays,
+                                onSetContinueVideoPlaying = fazaViewModel::setContinueVideoPlaying,
+                                onSetContinueAudioPlaying = fazaViewModel::setContinueAudioPlaying,
+                                onRescanAllLibraries = {
+                                    fazaViewModel.refreshPermissionAndScan()
+                                    fazaViewModel.refreshPhotoPermissionAndScan()
+                                    musicViewModel.refreshPermissionAndScan(force = true)
+                                },
+                                onClearVideoHistory = fazaViewModel::clearPlaybackHistory,
+                                onClearMusicHistory = musicViewModel::clearRecentSongs,
+                                onResetAppSettings = fazaViewModel::resetGeneralAppSettings,
+                                onOpenSoundsSettings = { activeSubPage = SettingsSubPage.APP_SOUNDS },
+                                onBack = { activeSubPage = SettingsSubPage.NONE }
+                            )
+                        }
+
+                        SettingsSubPage.APP_SOUNDS -> AppSoundsSettingsScreen(
+                            settings = settings,
+                            onSetSoundEffectsEnabled = fazaViewModel::setSoundEffectsEnabled,
+                            onSetMuteInSilentAndDnd = fazaViewModel::setMuteSoundEffectsInSilentOrDnd,
+                            onSetSoundEffectsVolume = fazaViewModel::setSoundEffectsVolume,
+                            onBack = { activeSubPage = SettingsSubPage.APP_SETTINGS }
                         )
 
                         SettingsSubPage.ABOUT -> AboutUpdateScreen(
@@ -468,6 +584,13 @@ private fun FazaPlayerRoot(
                         val pageTab = tabs[pagerState.settledPage]
                         if (selectedTab != pageTab) {
                             selectedTab = pageTab
+                            appliedInitialStartTab = true
+                        }
+                    }
+
+                    LaunchedEffect(selectedTab) {
+                        if (!pagerState.isScrollInProgress && pagerState.currentPage != selectedTab.ordinal) {
+                            pagerState.scrollToPage(selectedTab.ordinal)
                         }
                     }
 
@@ -488,9 +611,14 @@ private fun FazaPlayerRoot(
                                     onRefreshScan = fazaViewModel::refreshPermissionAndScan,
                                     onAddSafFolder = fazaViewModel::addSafFolder,
                                     onRemoveSafFolder = fazaViewModel::removeSafFolder,
+                                    onRemoveSafFolders = fazaViewModel::removeSafFolders,
                                     onPlayFolderVideo = { folder, index ->
                                         isVideoMiniPlayer = false
                                         fazaViewModel.playVideoFromFolder(folder, index)
+                                    },
+                                    onPlaySelectedVideos = { selectedVideos ->
+                                        isVideoMiniPlayer = false
+                                        fazaViewModel.playSelectedVideos(selectedVideos)
                                     },
                                     onPickSingleVideo = { uri ->
                                         isVideoMiniPlayer = false
@@ -500,6 +628,19 @@ private fun FazaPlayerRoot(
                                         musicViewModel.refreshPermissionAndScan(force = false)
                                         activeSubPage = SettingsSubPage.LOCAL_MUSIC
                                     },
+                                    onOpenPhotos = {
+                                        fazaViewModel.syncPhotosIfNeeded()
+                                        activeSubPage = SettingsSubPage.PHOTOS
+                                    },
+                                    onOpenFazaTransfer = {
+                                        activeSubPage = SettingsSubPage.FAZA_TRANSFER
+                                    },
+                                    onOpenPrivateVault = {
+                                        activeSubPage = SettingsSubPage.PRIVATE_VAULT
+                                    },
+                                    musicCount = musicTotalCount,
+                                    photoCount = totalPhotoCount,
+                                    isTransferServerRunning = transferServerState.isRunning,
                                     isMusicPlaying = isMusicPlaying,
                                     onOpenSlideBar = { showHomeSlideBar = true },
                                     hasActiveVideoSession = activeSession != null,
@@ -540,14 +681,18 @@ private fun FazaPlayerRoot(
 
                                 MainTab.SETTING -> SettingsScreen(
                                     settings = settings,
-                                    onSetThemeMode = fazaViewModel::setThemeMode,
-                                    onSetAccentPreset = fazaViewModel::setAccentPreset,
-                                    onSetDynamicWallpaperAccent = fazaViewModel::setDynamicWallpaperAccent,
-                                    onSetCustomAccentColor = fazaViewModel::setCustomAccentColor,
-                                    onUpdateHwSettings = fazaViewModel::updateHwSettings,
+                                    onOpenLookAndFeel = {
+                                        activeSubPage = SettingsSubPage.LOOK_AND_FEEL
+                                    },
+                                    onOpenHwEngine = {
+                                        activeSubPage = SettingsSubPage.HW_ENGINE
+                                    },
                                     onOpenPlayerUiSettings = {
                                         playerUiInitialTabIndex = 0
                                         activeSubPage = SettingsSubPage.PLAYER_UI
+                                    },
+                                    onOpenAppSettings = {
+                                        activeSubPage = SettingsSubPage.APP_SETTINGS
                                     },
                                     onOpenAbout = { activeSubPage = SettingsSubPage.ABOUT },
                                     bottomContentPadding = bottomPadding
@@ -573,15 +718,27 @@ private fun FazaPlayerRoot(
                         FloatingBottomNavBar(
                             selectedTab = currentTargetTab,
                             onSelectTab = { tab ->
+                                if (tab != currentTargetTab) {
+                                    FazaUiSoundEngine.play(context, settings, UiSoundCue.TAP)
+                                }
+                                appliedInitialStartTab = true
                                 selectedTab = tab
                                 coroutineScope.launch {
-                                    pagerState.animateScrollToPage(tab.ordinal)
+                                    pagerState.animateScrollToPage(
+                                        page = tab.ordinal,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    )
                                 }
                             },
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
 
                         // Clean Top-Right Slide Bar Drawer (More Options)
+                        var showMoreLibraryActions by rememberSaveable { mutableStateOf(false) }
+                        var showMoreToolsUtilities by rememberSaveable { mutableStateOf(false) }
                         RightSlideBarDrawer(
                             visible = showHomeSlideBar,
                             title = stringResource(R.string.slide_bar_home_title),
@@ -617,17 +774,37 @@ private fun FazaPlayerRoot(
                                 badgeText = if (totalPhotoCount > 0) "$totalPhotoCount" else null,
                                 onClick = {
                                     showHomeSlideBar = false
-                                    fazaViewModel.refreshPhotoPermissionAndScan()
+                                    fazaViewModel.syncPhotosIfNeeded()
                                     activeSubPage = SettingsSubPage.PHOTOS
                                 },
                                 testTag = "home_slide_option_photos"
+                            )
+
+                            val statusSaverState by statusSaverViewModel.uiState.collectAsStateWithLifecycle()
+                            SlideBarOptionRow(
+                                title = stringResource(R.string.slide_bar_status_saver_title),
+                                subtitle = stringResource(R.string.slide_bar_status_saver_subtitle),
+                                icon = Icons.Rounded.PhotoLibrary,
+                                badgeText = if (statusSaverState.items.isNotEmpty()) "${statusSaverState.items.size}" else "WA",
+                                iconContainerColor = WhatsAppStatusGreen.copy(alpha = 0.16f),
+                                customIcon = {
+                                    WhatsAppStatusRingIcon(
+                                        size = 22.dp,
+                                        ringColor = WhatsAppStatusGreen
+                                    )
+                                },
+                                onClick = {
+                                    showHomeSlideBar = false
+                                    activeSubPage = SettingsSubPage.STATUS_SAVER
+                                },
+                                testTag = "home_slide_option_status_saver"
                             )
 
                             SlideBarOptionRow(
                                 title = stringResource(R.string.slide_bar_faza_transfer_title),
                                 subtitle = stringResource(R.string.slide_bar_faza_transfer_subtitle),
                                 icon = Icons.Rounded.WifiTethering,
-                                badgeText = if (transferServerState.isRunning) "LIVE" else "FAST",
+                                badgeText = if (transferServerState.isRunning) "LIVE" else "QUICK",
                                 highlighted = transferServerState.isRunning,
                                 onClick = {
                                     showHomeSlideBar = false
@@ -637,61 +814,83 @@ private fun FazaPlayerRoot(
                             )
 
                             SlideBarOptionRow(
-                                title = stringResource(R.string.slide_bar_bookmarks_title),
-                                subtitle = stringResource(R.string.slide_bar_bookmarks_subtitle),
-                                icon = Icons.Rounded.Bookmarks,
-                                badgeText = if (drawerBookmarks.isNotEmpty()) "${drawerBookmarks.size}" else null,
+                                title = stringResource(R.string.slide_bar_faza_doc_title),
+                                subtitle = stringResource(R.string.slide_bar_faza_doc_subtitle),
+                                icon = Icons.Rounded.DocumentScanner,
+                                badgeText = if (fazaDocState.documents.isNotEmpty()) "${fazaDocState.documents.size}" else "SCAN",
                                 onClick = {
                                     showHomeSlideBar = false
-                                    activeSubPage = SettingsSubPage.BOOKMARKS
+                                    fazaDocViewModel.openLibrary()
+                                    activeSubPage = SettingsSubPage.FAZA_DOC
                                 },
-                                testTag = "home_slide_option_bookmarks"
+                                testTag = "home_slide_option_faza_doc"
                             )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.slide_bar_private_vault_title),
-                                subtitle = stringResource(R.string.slide_bar_private_vault_subtitle),
-                                icon = Icons.Rounded.Lock,
-                                badgeText = "PIN",
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    activeSubPage = SettingsSubPage.PRIVATE_VAULT
-                                },
-                                testTag = "home_slide_option_private_vault"
-                            )
+                            SlideBarAnimatedExtraItems(expanded = showMoreLibraryActions) {
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.slide_bar_bookmarks_title),
+                                    subtitle = stringResource(R.string.slide_bar_bookmarks_subtitle),
+                                    icon = Icons.Rounded.Bookmarks,
+                                    badgeText = if (drawerBookmarks.isNotEmpty()) "${drawerBookmarks.size}" else null,
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        activeSubPage = SettingsSubPage.BOOKMARKS
+                                    },
+                                    testTag = "home_slide_option_bookmarks"
+                                )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.slide_bar_add_folder_title),
-                                subtitle = stringResource(R.string.slide_bar_add_folder_subtitle),
-                                icon = Icons.Rounded.CreateNewFolder,
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    runCatching { homeAddFolderLauncher.launch(null) }
-                                },
-                                testTag = "home_slide_option_add_folder"
-                            )
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.slide_bar_private_vault_title),
+                                    subtitle = stringResource(R.string.slide_bar_private_vault_subtitle),
+                                    icon = Icons.Rounded.Lock,
+                                    badgeText = "PIN",
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        activeSubPage = SettingsSubPage.PRIVATE_VAULT
+                                    },
+                                    testTag = "home_slide_option_private_vault"
+                                )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.slide_bar_open_video_title),
-                                subtitle = stringResource(R.string.slide_bar_open_video_subtitle),
-                                icon = Icons.Rounded.VideoFile,
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    runCatching { homePickVideoLauncher.launch(arrayOf("video/*")) }
-                                },
-                                testTag = "home_slide_option_open_video"
-                            )
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.slide_bar_add_folder_title),
+                                    subtitle = stringResource(R.string.slide_bar_add_folder_subtitle),
+                                    icon = Icons.Rounded.CreateNewFolder,
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        runCatching { homeAddFolderLauncher.launch(null) }
+                                    },
+                                    testTag = "home_slide_option_add_folder"
+                                )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.slide_bar_rescan_videos_title),
-                                subtitle = stringResource(R.string.slide_bar_rescan_videos_subtitle),
-                                icon = Icons.Rounded.Refresh,
-                                isLoading = isScanning,
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    fazaViewModel.refreshPermissionAndScan()
-                                },
-                                testTag = "home_slide_option_rescan"
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.slide_bar_open_video_title),
+                                    subtitle = stringResource(R.string.slide_bar_open_video_subtitle),
+                                    icon = Icons.Rounded.VideoFile,
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        runCatching { homePickVideoLauncher.launch(arrayOf("video/*")) }
+                                    },
+                                    testTag = "home_slide_option_open_video"
+                                )
+
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.slide_bar_rescan_videos_title),
+                                    subtitle = stringResource(R.string.slide_bar_rescan_videos_subtitle),
+                                    icon = Icons.Rounded.Refresh,
+                                    isLoading = isScanning,
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        fazaViewModel.refreshPermissionAndScan()
+                                    },
+                                    testTag = "home_slide_option_rescan"
+                                )
+                            }
+
+                            SlideBarMoreLessButton(
+                                expanded = showMoreLibraryActions,
+                                hiddenCount = 5,
+                                onToggle = { showMoreLibraryActions = !showMoreLibraryActions },
+                                testTag = "home_slide_library_more_less_button"
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -774,47 +973,57 @@ private fun FazaPlayerRoot(
                                 testTag = "home_slide_option_tool_calculator"
                             )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.profile_emi_calculator_title),
-                                subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
-                                icon = Icons.Rounded.AccountBalance,
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    activeUtilityToolName = UtilityTool.EMI_CALCULATOR.name
-                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
-                                },
-                                testTag = "home_slide_option_tool_emi"
-                            )
+                            SlideBarAnimatedExtraItems(expanded = showMoreToolsUtilities) {
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.profile_emi_calculator_title),
+                                    subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
+                                    icon = Icons.Rounded.AccountBalance,
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        activeUtilityToolName = UtilityTool.EMI_CALCULATOR.name
+                                        activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                    },
+                                    testTag = "home_slide_option_tool_emi"
+                                )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.profile_gst_calculator_title),
-                                subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
-                                icon = Icons.Rounded.ReceiptLong,
-                                badgeText = "Excl / Incl",
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    activeUtilityToolName = UtilityTool.GST_CALCULATOR.name
-                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
-                                },
-                                testTag = "home_slide_option_tool_gst"
-                            )
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.profile_gst_calculator_title),
+                                    subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
+                                    icon = Icons.Rounded.ReceiptLong,
+                                    badgeText = "Excl / Incl",
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        activeUtilityToolName = UtilityTool.GST_CALCULATOR.name
+                                        activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                    },
+                                    testTag = "home_slide_option_tool_gst"
+                                )
 
-                            SlideBarOptionRow(
-                                title = stringResource(R.string.profile_age_calculator_title),
-                                subtitle = stringResource(R.string.profile_age_calculator_subtitle),
-                                icon = Icons.Rounded.Cake,
-                                badgeText = "Y / M / D",
-                                onClick = {
-                                    showHomeSlideBar = false
-                                    activeUtilityToolName = UtilityTool.AGE_CALCULATOR.name
-                                    activeSubPage = SettingsSubPage.TOOLS_UTILITIES
-                                },
-                                testTag = "home_slide_option_tool_age"
+                                SlideBarOptionRow(
+                                    title = stringResource(R.string.profile_age_calculator_title),
+                                    subtitle = stringResource(R.string.profile_age_calculator_subtitle),
+                                    icon = Icons.Rounded.Cake,
+                                    badgeText = "Y / M / D",
+                                    onClick = {
+                                        showHomeSlideBar = false
+                                        activeUtilityToolName = UtilityTool.AGE_CALCULATOR.name
+                                        activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                    },
+                                    testTag = "home_slide_option_tool_age"
+                                )
+                            }
+
+                            SlideBarMoreLessButton(
+                                expanded = showMoreToolsUtilities,
+                                hiddenCount = 3,
+                                onToggle = { showMoreToolsUtilities = !showMoreToolsUtilities },
+                                testTag = "home_slide_tools_more_less_button"
                             )
                         }
                     }
                 }
             }
+                }
 
                 // Active Media3 Video Player (Fullscreen OR Draggable Floating Corner Mini-Player)
                 if (activeSession != null) {
@@ -830,23 +1039,10 @@ private fun FazaPlayerRoot(
                         }
                     )
                 }
-
-                // Full-Screen App Intro Video (plays every time the application opens)
-                AnimatedVisibility(
-                    visible = showAppIntro,
-                    enter = EnterTransition.None,
-                    exit = fadeOut(animationSpec = tween(durationMillis = 320)),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    AppIntroVideoOverlay(
-                        playTrigger = appIntroPlayTrigger,
-                        onFinished = { showAppIntro = false }
-                    )
-                }
             }
 
             // Automatic Update Available Notification Popup
-            if (!showAppIntro && showUpdatePopup && updateInfo != null && updateInfo!!.isUpdateAvailable) {
+            if (showUpdatePopup && updateInfo != null && updateInfo!!.isUpdateAvailable) {
                 val availableUpdate = updateInfo!!
                 UpdateAvailablePopupDialog(
                     updateInfo = availableUpdate,
@@ -880,7 +1076,7 @@ private fun FazaPlayerRoot(
             }
 
             // Post-Update What's New Screen / Dialog (shown once per version upgrade)
-            if (!showAppIntro && showWhatsNewDialog) {
+            if (showWhatsNewDialog) {
                 WhatsNewDialog(onDismiss = fazaViewModel::dismissWhatsNew)
             }
 
@@ -894,6 +1090,11 @@ private fun FazaPlayerRoot(
                         activeSubPage = SettingsSubPage.LOCAL_MUSIC
                     }
                 )
+            }
+
+            // One-time Launch Intro Animation shown only when the user opens the application
+            if (showLaunchIntro) {
+                LaunchIntroOverlay(onFinished = onLaunchIntroFinished)
             }
         }
     }
@@ -951,6 +1152,11 @@ private fun LocalMusicScreenHost(
         onDeletePlaylist = musicViewModel::deletePlaylist,
         onAddSongToPlaylist = musicViewModel::addSongToPlaylist,
         onRemoveSongFromPlaylist = musicViewModel::removeSongFromPlaylist,
+        onPlayNextTracks = musicViewModel::playNextTracks,
+        onAddSongsToPlaylist = musicViewModel::addSongsToPlaylist,
+        onCreatePlaylistWithTracks = musicViewModel::createPlaylistWithTracks,
+        onRemoveSongsFromPlaylist = musicViewModel::removeSongsFromPlaylist,
+        onDeletePlaylists = musicViewModel::deletePlaylists,
         onBack = onBack
     )
 }
@@ -989,6 +1195,8 @@ private fun MeScreenHost(
         onSaveProfileName = fazaViewModel::setProfileName,
         onSelectProfilePhoto = fazaViewModel::saveProfilePhoto,
         onRemoveProfilePhoto = fazaViewModel::removeProfilePhoto,
+        onSelectProfileEmoji = fazaViewModel::selectProfileEmoji,
+        onSelectProfileEmojiTone = fazaViewModel::selectProfileEmojiTone,
         onOpenSlideBar = onOpenSlideBar,
         bottomContentPadding = bottomContentPadding
     )
@@ -1056,9 +1264,6 @@ private fun VideoPlayerHost(
         onDeleteBookmark = fazaViewModel::deleteVideoBookmark,
         videoEqualizer = settings.videoEqualizer,
         onUpdateVideoEqualizer = fazaViewModel::updateVideoEqualizer,
-        onToggleAutoRotate = { enabled ->
-            fazaViewModel.updatePlayerUi(settings.playerUi.copy(autoRotateEnabled = enabled))
-        },
         continueVideoPlaying = settings.continueVideoPlaying,
         continueVideoDuringCall = settings.continueVideoDuringCall,
         onRecordProgress = fazaViewModel::recordPlaybackProgress,

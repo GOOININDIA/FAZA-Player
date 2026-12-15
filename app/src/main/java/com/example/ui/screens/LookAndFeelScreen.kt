@@ -1,0 +1,332 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.model.AccentPreset
+import com.example.data.model.AppSettings
+import com.example.data.model.ThemeMode
+import com.example.ui.components.BentoTone
+import com.example.ui.components.DynamicColorThemePicker
+import com.example.ui.components.FreshActionCard
+import com.example.ui.components.FreshCardSurface
+import com.example.ui.components.FreshSectionLabel
+import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.tabPopScale
+import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.FazaCrimsonContainer
+import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.SplineSansMonoFamily
+
+@Composable
+fun LookAndFeelScreen(
+    settings: AppSettings,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAccentPreset: (AccentPreset) -> Unit,
+    onSetDynamicWallpaperAccent: (Boolean) -> Unit,
+    onSetCustomAccentColor: (Long) -> Unit,
+    onBack: () -> Unit
+) {
+    BackHandler { onBack() }
+
+    val themeModeLabel = when (settings.themeMode) {
+        ThemeMode.DARK -> "Dark"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.SYSTEM -> "System"
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 580.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            FreshSubScreenHeader(
+                title = "Look & feel",
+                subtitle = "Theme mode, Material You & accent palette",
+                onBack = onBack,
+                backTestTag = "look_and_feel_back_button",
+                badgeText = themeModeLabel
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                // 1. Live Appearance Preview Hero Card (Lavender FreshActionCard)
+                item(key = "look_and_feel_preview_hero") {
+                    FreshActionCard(
+                        tone = BentoTone.LAVENDER,
+                        icon = Icons.Rounded.Palette,
+                        title = settings.activeAccentSummary(),
+                        subtitle = "Active theme adapts cards, accents & controls across FAZA Player",
+                        circularIconBadge = false,
+                        trailingBadgeText = themeModeLabel,
+                        showChevron = false,
+                        onClick = null
+                    ) { palette ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val swatches = listOf(
+                                MaterialTheme.colorScheme.primary,
+                                FazaCrimsonContainer,
+                                AccentIndigo,
+                                AccentEmerald
+                            )
+                            swatches.forEachIndexed { index, color ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .then(
+                                            if (index == 0) {
+                                                Modifier
+                                                    .border(2.dp, palette.onContainer, CircleShape)
+                                                    .padding(3.dp)
+                                            } else {
+                                                Modifier.border(2.dp, palette.badgeBg, CircleShape)
+                                            }
+                                        )
+                                        .clip(CircleShape)
+                                        .background(color)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. Theme Mode Selection Card (Dark / Light / System)
+                item(key = "look_and_feel_theme_mode") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FreshSectionLabel(title = "Theme Mode")
+                        FreshCardSurface {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "APPEARANCE",
+                                        fontFamily = SplineSansMonoFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.6.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Choose how FAZA Player adapts to light & dark surfaces",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    ThemeModeTile(
+                                        label = "Dark",
+                                        icon = Icons.Rounded.DarkMode,
+                                        selected = settings.themeMode == ThemeMode.DARK,
+                                        onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                        testTag = "theme_mode_dark",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeTile(
+                                        label = "Light",
+                                        icon = Icons.Rounded.LightMode,
+                                        selected = settings.themeMode == ThemeMode.LIGHT,
+                                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                        testTag = "theme_mode_light",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeTile(
+                                        label = "System",
+                                        icon = Icons.Rounded.BrightnessAuto,
+                                        selected = settings.themeMode == ThemeMode.SYSTEM,
+                                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                        testTag = "theme_mode_system",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Full Accent Color Studio Card (Material You, Presets & Custom Picker)
+                item(key = "look_and_feel_accent_studio") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FreshSectionLabel(title = "Accent Palette")
+                        FreshCardSurface {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "COLOR STUDIO",
+                                        fontFamily = SplineSansMonoFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.6.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Dynamic wallpaper colors, curated presets & custom picker",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
+
+                                DynamicColorThemePicker(
+                                    accentPreset = settings.accentPreset,
+                                    accentColorSource = settings.accentColorSource,
+                                    customAccentArgb = settings.customAccentArgb,
+                                    onSelectPreset = onSetAccentPreset,
+                                    onToggleDynamicWallpaper = onSetDynamicWallpaperAccent,
+                                    onSelectCustomAccent = onSetCustomAccentColor
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "look_and_feel_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeTile(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "theme_tile_bg_$label"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "theme_tile_content_$label"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+        border = if (selected) null else BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        ),
+        modifier = modifier
+            .tabPopScale(selected = selected)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}

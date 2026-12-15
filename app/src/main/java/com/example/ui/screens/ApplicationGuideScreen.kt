@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
@@ -88,12 +89,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.tabPopScale
 
 private enum class GuideCategory(val label: String) {
     ALL("All"),
     VIDEO_PLAYER("Video Player"),
     GESTURES("Gestures"),
     PHOTOS_TRANSFER("Photos & Transfer"),
+    DOCUMENTS("FAZA Doc"),
     PRIVATE_VAULT("Private Vault"),
     AUDIO_EQ("Audio & EQ"),
     BOOKMARKS("Bookmarks"),
@@ -122,26 +126,27 @@ private val QUICK_GESTURES = listOf(
     GestureQuickItem("Left Swipe", "Adjust screen brightness", Icons.Rounded.Brightness6),
     GestureQuickItem("Right Swipe", "Volume (optional 200% boost)", Icons.Rounded.VolumeUp),
     GestureQuickItem("Horizontal Swipe", "Precision timeline scrub", Icons.Rounded.Swipe),
+    GestureQuickItem("Single Tap", "Show or hide Playing UI", Icons.Rounded.TouchApp),
     GestureQuickItem("Double-Tap Sides", "Jump -10s / +10s (stackable)", Icons.Rounded.TouchApp),
     GestureQuickItem("Tap & Swipe", "Adjust speed 0.5x–5.0x live", Icons.Rounded.Speed),
     GestureQuickItem("Long-Press Screen", "2x hold (swipe for speed)", Icons.Rounded.FastForward),
-    GestureQuickItem("Pinch Screen", "Smooth zoom in / fit", Icons.Rounded.Pinch)
+    GestureQuickItem("Pinch Screen", "Zoom 100%–300% + live % HUD", Icons.Rounded.Pinch)
 )
 
 private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "getting_started",
-        title = "Getting Started, Video Library & NEW Tags",
-        summary = "Auto-scan folders, pin custom storage, and track newly modified videos with NEW tags",
+        title = "Getting Started, Quick Search & NEW Tags",
+        summary = "Auto-scan folders, filter videos instantly with Quick Folder Search, and track NEW items",
         category = GuideCategory.VIDEO_PLAYER,
         icon = Icons.Rounded.FolderOpen,
         steps = listOf(
-            "Grant video library permission on first launch to automatically scan all device video folders.",
-            "Tap More Options (top-right slide bar) -> Add New Folder to pin any custom folder via Android Storage Access Framework.",
-            "Tap Open File on Home or Open Video File in More Options to play any single video file directly.",
+            "Grant video library permission on first launch to scan device video folders with the Material You scalloped Emoji Scan screen.",
+            "Use the Quick Search bar inside Home folders or inside any opened video folder to filter folders and video files instantly by name.",
+            "Tap More Options (top-right slide bar) -> Add New Folder to pin any custom folder via Android Storage Access Framework, or Open File to play a single video directly.",
             "Folders and videos modified within your configured NEW tag period display a glowing NEW badge until you open them."
         ),
-        proTip = "Customize the NEW tag period (such as 1, 3, 7, 14, or 30 days) anytime inside Setting -> General."
+        proTip = "Customize the NEW tag period (1, 3, 7, 14, or 30 days) anytime inside Setting -> General."
     ),
     GuideTopic(
         id = "continue_playing_button",
@@ -159,31 +164,45 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "playback_gestures",
-        title = "Video Controls, Speed Gesture & Quick Restart",
-        summary = "Use Tap & Swipe speed control, Show Less/More top controls, 5s Restart pill, and PiP",
+        title = "Playing UI, Pinch-to-Zoom % & Speed Gesture",
+        summary = "Smooth 100%–300% pinch zoom with live %, optional Tap-to-Hide UI, 0.5x–5x speed & 5s Restart",
         category = GuideCategory.GESTURES,
         icon = Icons.Rounded.TouchApp,
         steps = listOf(
-            "Tap the screen to toggle the playback HUD; tap Show More / Show Less in the top bar to expand or collapse quick controls on demand.",
-            "Tap then swipe (or press-and-hold & swipe) anywhere on the video player to smoothly adjust playback speed from 0.5x up to 5.0x with live speed HUD feedback.",
-            "When resuming a video or audio track past the beginning, a compact Restart pill appears for 5 seconds—tap it to jump straight back to 00:00:00.",
-            "Use the player controls to cycle Fit / Fill / Zoom aspect ratios, launch the floating Picture-in-Picture mini-player, rotate orientation, or lock touches."
+            "Pinch anywhere on the video with two fingers to smoothly zoom between 100% and 300% and pan around with live percentage HUD feedback; tap Reset or pinch back to return to 100%.",
+            "Enable optional Tap to Hide Playing UI in Player UI Studio to dismiss transparent controls on a single tap (plus an optional toggle to hide landscape overlays too).",
+            "Tap then swipe (or hold & swipe) anywhere on the player to adjust speed between 0.5x and 5.0x, or tap the 5-second Restart pill when resuming to jump to 00:00:00.",
+            "Tap Show More / Show Less in the clean transparent top bar to toggle quick actions like Aspect Mode (Fit / Fill / Zoom), PiP, Rotate, and Lock."
         ),
-        proTip = "Enable or disable the Tap & Swipe Playback Speed Gesture anytime inside Setting -> Player UI & Break Studio -> Controls."
+        proTip = "Practice every gesture live inside Setting -> Player UI & Break Studio -> Controls -> Interactive Gesture Guide."
     ),
     GuideTopic(
         id = "photos_gallery",
-        title = "Photos Gallery & Auto-Scan Folders",
-        summary = "Browse all device photo folders automatically, pinch-to-zoom, and pin custom folders",
+        title = "Photos Gallery, Resize & Share Studio",
+        summary = "Auto-scan albums, resize JPG/PNG/WebP offline by px or KB/MB target, compare & share",
         category = GuideCategory.PHOTOS_TRANSFER,
         icon = Icons.Rounded.PhotoLibrary,
         steps = listOf(
-            "Open More Options (top-right slide bar) -> Photos to launch the built-in Photos gallery.",
-            "Grant photo access when prompted to automatically scan and organize all photo folders on your device into Folders and All Photos views.",
-            "Use Add Folder to pin additional storage folders via Android Storage Access Framework, or Pick Photos to select individual images.",
-            "Tap any photo for full-screen pinch-to-zoom viewing, file details, or one-tap sharing."
+            "Open More Options (top-right slide bar) -> Photos to browse device photo albums automatically, pin custom folders, or pick photos via Android Photo Picker.",
+            "Tap Resize Photo from any photo or the Photos toolbar to open the 100% offline Photo Resize & Share Studio supporting JPG, PNG, and WebP output.",
+            "Resize by custom W×H pixels (with Aspect Ratio lock), preset resolutions (480p–4K), percentage scaling (25%–200%), or Custom Target File Size (KB / MB) auto-tuning.",
+            "Preview Original vs Resized in the Compare tab, save to Pictures/FAZA Player/Resized Photos (keeping the original untouched), or share instantly via Android Share Sheet."
         ),
-        proTip = "Switch grid density or search by photo or folder name right from the Photos top bar."
+        proTip = "Custom File Size mode automatically optimizes compression quality and dimensions so your photo fits under strict KB/MB upload limits."
+    ),
+    GuideTopic(
+        id = "faza_doc",
+        title = "FAZA Doc — Offline Document Scanner",
+        summary = "Scan documents via Camera or Gallery, crop, filter, compress, organize & export PDF/JPG",
+        category = GuideCategory.DOCUMENTS,
+        icon = Icons.Rounded.DocumentScanner,
+        steps = listOf(
+            "Open More Options (top-right slide bar) -> FAZA Doc to launch your private offline document scanner and organizer.",
+            "Tap Scan with Camera or Import from Gallery to capture multi-page documents without uploading anything to the cloud.",
+            "Adjust corner crop, apply crisp document filters (Original, Enhanced, Grayscale, Black & White), rotate pages, or organize scans into custom folders.",
+            "Use Compress to control output quality and file size, then export and share clean multi-page PDF documents or high-resolution JPG pages."
+        ),
+        proTip = "All FAZA Doc scans, folders, and PDF exports stay strictly inside your device storage — 100% offline and private."
     ),
     GuideTopic(
         id = "faza_transfer",
@@ -256,14 +275,15 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "player_overlays",
-        title = "Player UI & Custom Overlays Studio",
-        summary = "Customize overlays, Playback Speed Gesture, optional Extra Volume, and playback controls",
+        title = "Player UI, Tap-to-Hide & Overlays Studio",
+        summary = "Customize Tap-to-Hide controls, landscape overlays, speed swipe, and optional Extra Volume",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Tune,
         steps = listOf(
             "Open Setting -> Player UI & Break Studio (or More Options -> Player UI & Break Studio).",
             "Toggle and position permanent on-screen overlays: Now Playing title, Channel Icon & custom name/gradient/PNG logo, Running Time format, and Next Video preview.",
-            "Use the Controls and Extra Volume sections to customize auto-hide timeout, double-tap seek, Tap & Swipe Playback Speed Gesture, and optional Extra Volume (up to 200%)."
+            "Use Controls & Tap to Hide Playing UI to optionally hide on-screen controls on a single tap (and optionally hide landscape overlays until your next tap).",
+            "Configure auto-hide timeout, double-tap seek, Tap & Swipe Playback Speed Gesture, and optional Extra Volume (up to 200%)."
         ),
         proTip = "You can upload your own transparent PNG icon for the Channel Badge right inside the Channel tab."
     ),
@@ -283,13 +303,13 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "local_online_music",
-        title = "Offline Music Player & Quick Restart",
-        summary = "Play device audio 100% offline with 5-band EQ, crossfade, playlists, sleep timer & 5s Restart",
+        title = "Offline Music Player, Quick Search & Restart",
+        summary = "Play device audio offline with folder search, 5-band EQ, crossfade, sleep timer & 5s Restart",
         category = GuideCategory.MUSIC,
         icon = Icons.Rounded.LibraryMusic,
         steps = listOf(
-            "Open More Options -> Music Player to launch the streamlined 100% offline Local Music Player for your device storage.",
-            "Browse local audio by Songs, Albums, Folders, Playlists, or Recent tracks with instant search and sort options.",
+            "Open More Options -> Music Player to launch the 100% offline Local Music Player for your device storage.",
+            "Browse by Songs, Albums, Folders, Playlists, or Recent tracks, and use the built-in Quick Search bar inside Music Folders and Album/Folder track lists.",
             "When opening a playing track past the start, tap the 5-second Restart pill in the Audio Playing UI to jump straight back to 00:00:00.",
             "Open Music Settings inside Music Player to adjust the 5-band Music Equalizer, Bass Boost, Crossfade (0–12s), Skip Silence, and Sleep Timer."
         ),
@@ -311,28 +331,28 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "me_profile_stats",
-        title = "Me Tab, Local Profile & Watch Stats",
-        summary = "Customize your local profile and track your viewing activity privately",
+        title = "Me Tab & FAZA CRAZY Material You Emojis",
+        summary = "Customize your Material You geometric vector avatar or photo and view local watch stats",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Person,
         steps = listOf(
-            "Switch to the Me tab in the bottom navigation bar to view your personal dashboard.",
-            "Tap Edit Profile to customize your display name or pick a local profile photo using Android Photo Picker.",
+            "Switch to the Me tab in the bottom navigation bar to view your personal dashboard and local media statistics.",
+            "Tap your FAZA CRAZY avatar to choose from 16 custom Material You geometric vector emojis and 5 dynamic Material You Tone palettes, or pick a local photo via Android Photo Picker.",
             "Track your watched videos count, discovered video folders, and total watch time — calculated purely on your device."
         ),
-        proTip = "Your profile name, avatar, and watch stats stay 100% local on your phone with no account or sign-in required."
+        proTip = "Your FAZA CRAZY avatar, name, and watch stats stay 100% local on your phone with no account or sign-in required."
     ),
     GuideTopic(
         id = "dynamic_color_themes",
-        title = "Dynamic Color Theme Picker & System Size",
-        summary = "Customize primary accent colors with Material You, 8 presets, or Custom HSV sliders",
+        title = "Material You Themes, Launch Intro & Smooth UI",
+        summary = "Customize Dynamic Color, experience the Launch Intro & Emoji Scan screen, and smooth stability",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Palette,
         steps = listOf(
-            "Go to Setting -> Appearance to switch between Light, Dark, and System Default theme modes with a Live Theme Preview card.",
-            "On Android 12+, toggle System Dynamic Color (Material You) to automatically match FAZA Player's accent palette to your device wallpaper.",
-            "Pick from 8 curated Accent Presets (including FAZA Crimson, Electric Indigo, Emerald Pulse, Royal Violet, and Neon Magenta) or tap the rainbow Custom swatch.",
-            "Inside the Custom Primary Color Studio, fine-tune Hue, Vibrancy, and Tone sliders, pick a Quick Shade, or tap Reset Default anytime."
+            "Enjoy a smooth one-time Launch Intro animation each time you open FAZA Player, plus an expressive scalloped Emoji Loading & Scan screen during library scans.",
+            "Go to Setting -> Appearance to switch between Light, Dark, and System Default themes, or toggle System Dynamic Color (Material You) on Android 12+.",
+            "Pick from 8 curated Accent Presets or fine-tune Hue, Vibrancy, and Tone sliders inside the Custom Primary Color Studio.",
+            "Settings & Slide Bar stay clean and distraction-free with streamlined rows, no build-number clutter, and smooth non-bouncy spring animations."
         ),
         proTip = "FAZA Player uses Android's System Default typography scale, automatically adapting text sizes to your phone's System Font & Display Size settings."
     ),
@@ -518,7 +538,9 @@ fun ApplicationGuideScreen(
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             }
                         ),
-                        modifier = Modifier.testTag("guide_category_${category.name.lowercase()}")
+                        modifier = Modifier
+                            .tabPopScale(selected = isSelected)
+                            .testTag("guide_category_${category.name.lowercase()}")
                     ) {
                         Text(
                             text = category.label,
@@ -540,6 +562,11 @@ fun ApplicationGuideScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Guide Content List
+            TabPopUpContent(
+                targetState = selectedCategory,
+                modifier = Modifier.weight(1f),
+                label = "guide_category_tab_pop_up"
+            ) { _ ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
@@ -610,6 +637,7 @@ fun ApplicationGuideScreen(
                 }
 
                 item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
             }
         }
     }

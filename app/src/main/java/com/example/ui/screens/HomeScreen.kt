@@ -1,17 +1,24 @@
 package com.example.ui.screens
 
-import android.Manifest
+import android.app.Activity
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,21 +46,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -80,7 +90,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,12 +106,29 @@ import com.example.R
 import com.example.data.local.PlaybackHistoryEntity
 import com.example.data.model.VideoFolder
 import com.example.data.model.VideoItem
+import com.example.ui.components.BentoOrganicShape
+import com.example.ui.components.BentoTone
+import com.example.ui.components.ExpressiveAmbientHeaderBackdrop
+import com.example.ui.components.ExpressiveEmptyStateCard
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.FazaLoadingScanScreen
 import com.example.ui.components.FazaLogoBadge
+import com.example.ui.components.FazaScanContext
+import com.example.ui.components.FazaScanOverlayHost
+import com.example.ui.components.FreshCardSurface
+import com.example.ui.components.FreshSelectionActionBar
+import com.example.ui.components.FreshSelectionTopBar
+import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.MediaQuickSearchBar
+import com.example.ui.components.MultiSelectMediaHelper
 import com.example.ui.components.NewTagBadge
 import com.example.ui.components.NewTagPeriodDialog
+import com.example.ui.components.SelectionBarAction
+import com.example.ui.components.SelectionCheckBadge
 import com.example.ui.components.TopRightSlideBarButton
 import com.example.ui.components.VideoThumbnail
 import com.example.ui.components.extractMediaTitleAndFormat
+import com.example.ui.components.rememberBentoPalette
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatFileSize
 import com.example.ui.components.formatNewTagPeriodShortLabel
@@ -105,7 +136,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 import com.example.util.AndroidCompatHelper
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     folders: List<VideoFolder>,
@@ -115,8 +146,16 @@ fun HomeScreen(
     onAddSafFolder: (Uri) -> Unit,
     onRemoveSafFolder: (String) -> Unit,
     onPlayFolderVideo: (VideoFolder, Int) -> Unit,
+    onPlaySelectedVideos: (List<VideoItem>) -> Unit = {},
+    onRemoveSafFolders: (Collection<String>) -> Unit = { uris -> uris.forEach(onRemoveSafFolder) },
     onPickSingleVideo: (Uri) -> Unit,
     onOpenLocalMusic: () -> Unit,
+    onOpenPhotos: (() -> Unit)? = null,
+    onOpenFazaTransfer: (() -> Unit)? = null,
+    onOpenPrivateVault: (() -> Unit)? = null,
+    musicCount: Int = 0,
+    photoCount: Int = 0,
+    isTransferServerRunning: Boolean = false,
     isMusicPlaying: Boolean = false,
     onOpenSlideBar: (() -> Unit)? = null,
     hasActiveVideoSession: Boolean = false,
@@ -129,11 +168,35 @@ fun HomeScreen(
     onSetNewTagPeriodDays: (Int) -> Unit = {},
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
     var showNewTagPeriodDialog by remember { mutableStateOf(false) }
+    var showManualScanOverlay by remember { mutableStateOf(false) }
+    var folderSearchQuery by remember { mutableStateOf("") }
+
+    // Multi-selection state for folders list
+    var isFolderSelectionMode by remember { mutableStateOf(false) }
+    var selectedFolderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val selectedFolder = remember(folders, selectedFolderId) {
         folders.firstOrNull { it.id == selectedFolderId }
+    }
+
+    LaunchedEffect(folders) {
+        val validIds = folders.map { it.id }.toSet()
+        val pruned = selectedFolderIds.intersect(validIds)
+        if (pruned != selectedFolderIds) {
+            selectedFolderIds = pruned
+        }
+        if (folders.isEmpty() && isFolderSelectionMode) {
+            isFolderSelectionMode = false
+        }
+    }
+
+    val exitFolderSelection: () -> Unit = {
+        isFolderSelectionMode = false
+        selectedFolderIds = emptySet()
     }
 
     val addFolderLauncher = rememberLauncherForActivityResult(
@@ -171,6 +234,8 @@ fun HomeScreen(
             onOpenNewTagPeriod = { showNewTagPeriodDialog = true },
             onBack = { selectedFolderId = null },
             onPlayVideo = { index -> onPlayFolderVideo(selectedFolder, index) },
+            onPlaySelectedVideos = onPlaySelectedVideos,
+            onRefreshScan = onRefreshScan,
             onRemoveSafFolder = if (selectedFolder.isSafFolder && selectedFolder.safTreeUri != null) {
                 {
                     onRemoveSafFolder(selectedFolder.safTreeUri)
@@ -182,98 +247,158 @@ fun HomeScreen(
         return
     }
 
+    BackHandler(enabled = isFolderSelectionMode) {
+        exitFolderSelection()
+    }
+    BackHandler(enabled = !isFolderSelectionMode && folderSearchQuery.isNotBlank()) {
+        folderSearchQuery = ""
+    }
+
+    val filteredFolders = remember(folders, folderSearchQuery) {
+        val q = folderSearchQuery.trim()
+        if (q.isEmpty()) {
+            folders
+        } else {
+            folders.filter { folder ->
+                folder.name.contains(q, ignoreCase = true) ||
+                    folder.videos.any { it.title.contains(q, ignoreCase = true) }
+            }
+        }
+    }
+
+    val selectedFoldersList = remember(folders, selectedFolderIds) {
+        folders.filter { it.id in selectedFolderIds }
+    }
+    val selectedFolderVideos = remember(selectedFoldersList) {
+        selectedFoldersList.flatMap { it.videos }
+    }
+    val selectedSafUris = remember(selectedFoldersList) {
+        selectedFoldersList.mapNotNull { if (it.isSafFolder) it.safTreeUri else null }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
+        ExpressiveAmbientHeaderBackdrop(
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-        // Top Header: Official FAZA Player Icon + Name + Slide Bar Menu
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FazaLogoBadge(size = 40.dp, withCardBackdrop = true)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            if (isFolderSelectionMode) {
+                FreshSelectionTopBar(
+                    selectedCount = selectedFolderIds.size,
+                    totalCount = folders.size,
+                    allSelected = folders.isNotEmpty() && selectedFolderIds.size == folders.size,
+                    onClearSelection = exitFolderSelection,
+                    onToggleSelectAll = {
+                        selectedFolderIds = if (selectedFolderIds.size == folders.size) {
+                            emptySet()
+                        } else {
+                            folders.map { it.id }.toSet()
+                        }
+                    },
+                    testTagPrefix = "home_folders",
+                    includeStatusBarsPadding = false
+                )
+            } else {
+                // Top Header: Official FAZA Player Icon + Name + Slide Bar Menu
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    if (hasActiveVideoSession || isMusicPlaying) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(LiveStatusGreen)
+                    FazaLogoBadge(size = 42.dp, withCardBackdrop = true)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (hasActiveVideoSession || isMusicPlaying) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(LiveStatusGreen)
+                                )
+                            }
+                        }
+                        val totalVideos = remember(folders) { folders.sumOf { it.videoCount } }
+                        Text(
+                            text = if (folders.isEmpty()) "Local Video Library" else "${folders.size} folders • $totalVideos videos",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                val totalVideos = remember(folders) { folders.sumOf { it.videoCount } }
-                Text(
-                    text = if (folders.isEmpty()) "Local Video Library" else "${folders.size} folders • $totalVideos videos",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-            TopRightSlideBarButton(
-                onClick = {
-                    if (onOpenSlideBar != null) {
-                        onOpenSlideBar()
-                    } else {
-                        onOpenLocalMusic()
-                    }
-                },
-                showActivityDot = isMusicPlaying || isScanning,
-                testTag = "home_slide_bar_button"
-            )
-        }
+                    TopRightSlideBarButton(
+                        onClick = {
+                            if (onOpenSlideBar != null) {
+                                onOpenSlideBar()
+                            } else {
+                                onOpenLocalMusic()
+                            }
+                        },
+                        showActivityDot = isMusicPlaying || isScanning,
+                        testTag = "home_slide_bar_button"
+                    )
+                }
+            }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
+                start = 20.dp,
+                end = 20.dp,
                 top = 4.dp,
-                bottom = bottomContentPadding.calculateBottomPadding() + 70.dp
+                bottom = bottomContentPadding.calculateBottomPadding() + 72.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Permission nudge banner if MediaStore permission isn't granted
             if (!hasVideoPermission) {
                 item(key = "permission_banner") {
+                    val bannerPalette = rememberBentoPalette(BentoTone.WARM_PEACH)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                        shape = RoundedCornerShape(24.dp),
+                        color = bannerPalette.container,
+                        border = BorderStroke(1.dp, bannerPalette.border)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            ExpressiveIconBadge(
+                                icon = Icons.Rounded.VideoLibrary,
+                                shape = BentoOrganicShape.CLOUD_CLOVER,
+                                containerColor = bannerPalette.badgeBg,
+                                iconTint = bannerPalette.badgeIcon,
+                                size = 44.dp,
+                                iconSize = 20.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Auto-Scan Device Videos",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = bannerPalette.onContainer
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Grant video access to automatically discover all device folders.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = bannerPalette.subtitle
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
@@ -282,6 +407,10 @@ fun HomeScreen(
                                     permissionLauncher.launch(AndroidCompatHelper.requiredVideoPermissions())
                                 },
                                 shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = bannerPalette.pillBg,
+                                    contentColor = bannerPalette.pillText
+                                ),
                                 modifier = Modifier.testTag("home_grant_access_button")
                             ) {
                                 Text("Grant", maxLines = 1, softWrap = false)
@@ -311,10 +440,11 @@ fun HomeScreen(
                         Surface(
                             onClick = { runCatching { pickVideoLauncher.launch(arrayOf("video/*")) } },
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.dp,
                             border = BorderStroke(
                                 1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier.testTag("home_pick_video_button")
                         ) {
@@ -339,8 +469,29 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        if (folders.isNotEmpty() && !isFolderSelectionMode) {
+                            IconButton(
+                                onClick = {
+                                    isFolderSelectionMode = true
+                                    selectedFolderIds = emptySet()
+                                },
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .testTag("home_folders_select_mode_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                         IconButton(
-                            onClick = onRefreshScan,
+                            onClick = {
+                                showManualScanOverlay = true
+                                onRefreshScan()
+                            },
                             modifier = Modifier
                                 .size(42.dp)
                                 .testTag("home_refresh_scan_button")
@@ -363,24 +514,26 @@ fun HomeScreen(
                 }
             }
 
+            if (folders.isNotEmpty() && !isFolderSelectionMode) {
+                item(key = "home_folders_quick_search") {
+                    MediaQuickSearchBar(
+                        query = folderSearchQuery,
+                        onQueryChange = { folderSearchQuery = it },
+                        placeholder = stringResource(R.string.folder_search_video_folders_hint),
+                        matchCount = filteredFolders.size,
+                        totalCount = folders.size,
+                        testTag = "home_folders_search_input"
+                    )
+                }
+            }
+
             if (isScanning && folders.isEmpty()) {
                 item(key = "scanning_state") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator()
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "Scanning device video folders...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    FazaLoadingScanScreen(
+                        scanContext = FazaScanContext.VIDEOS,
+                        fullScreen = false,
+                        testTag = "home_scanning_state"
+                    )
                 }
             } else if (folders.isEmpty()) {
                 item(key = "empty_videos_state") {
@@ -390,16 +543,66 @@ fun HomeScreen(
                         onRescan = onRefreshScan
                     )
                 }
+            } else if (filteredFolders.isEmpty()) {
+                item(key = "empty_folder_search_state") {
+                    ExpressiveEmptyStateCard(
+                        tone = BentoTone.ICE_CYAN,
+                        organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.folder_search_no_video_folders_title),
+                        description = stringResource(
+                            R.string.folder_search_no_video_folders_desc,
+                            folderSearchQuery.trim()
+                        ),
+                        actions = { palette ->
+                            Button(
+                                onClick = { folderSearchQuery = "" },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.pillBg,
+                                    contentColor = palette.pillText
+                                ),
+                                modifier = Modifier.testTag("home_folders_clear_search_button")
+                            ) {
+                                Text(stringResource(R.string.folder_search_clear_action))
+                            }
+                        }
+                    )
+                }
             } else {
-                items(folders, key = { it.id }) { folder ->
+                items(
+                    items = filteredFolders,
+                    key = { it.id },
+                    contentType = { "video_folder" }
+                ) { folder ->
+                    val isSelected = folder.id in selectedFolderIds
                     VideoFolderCard(
                         folder = folder,
                         newTagPeriodDays = newTagPeriodDays,
                         seenNewFolderKeys = seenNewFolderKeys,
                         seenNewVideoKeys = seenNewVideoKeys,
+                        selectionMode = isFolderSelectionMode,
+                        selected = isSelected,
                         onClick = {
-                            onMarkFolderOpened(folder)
-                            selectedFolderId = folder.id
+                            if (isFolderSelectionMode) {
+                                selectedFolderIds = if (isSelected) {
+                                    selectedFolderIds - folder.id
+                                } else {
+                                    selectedFolderIds + folder.id
+                                }
+                            } else {
+                                onMarkFolderOpened(folder)
+                                selectedFolderId = folder.id
+                            }
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            isFolderSelectionMode = true
+                            selectedFolderIds = if (isSelected) {
+                                selectedFolderIds - folder.id
+                            } else {
+                                selectedFolderIds + folder.id
+                            }
                         }
                     )
                 }
@@ -407,7 +610,7 @@ fun HomeScreen(
         }
         }
 
-        if (hasActiveVideoSession || continueVideoPlaying) {
+        if (!isFolderSelectionMode && (hasActiveVideoSession || continueVideoPlaying)) {
             FloatingContinuePlayingButton(
                 isActiveSession = hasActiveVideoSession,
                 onClick = onContinuePlaying,
@@ -421,16 +624,84 @@ fun HomeScreen(
                     )
             )
         }
+
+        val folderActions = buildList {
+            add(
+                SelectionBarAction(
+                    id = "play",
+                    label = stringResource(R.string.multi_select_action_play),
+                    icon = Icons.Rounded.PlayArrow,
+                    enabled = selectedFolderVideos.isNotEmpty(),
+                    onClick = {
+                        onPlaySelectedVideos(selectedFolderVideos)
+                        exitFolderSelection()
+                    }
+                )
+            )
+            add(
+                SelectionBarAction(
+                    id = "share",
+                    label = stringResource(R.string.multi_select_action_share),
+                    icon = Icons.Rounded.Share,
+                    enabled = selectedFolderVideos.isNotEmpty(),
+                    onClick = {
+                        val uris = selectedFolderVideos.map { Uri.parse(it.uriString) }
+                        MultiSelectMediaHelper.shareUris(
+                            context = context,
+                            uris = uris,
+                            mimeType = "video/*",
+                            chooserTitle = "Share Videos"
+                        )
+                        exitFolderSelection()
+                    }
+                )
+            )
+            if (selectedSafUris.isNotEmpty()) {
+                add(
+                    SelectionBarAction(
+                        id = "unlink",
+                        label = stringResource(R.string.multi_select_action_unlink),
+                        icon = Icons.Rounded.LinkOff,
+                        isDestructive = true,
+                        onClick = {
+                            onRemoveSafFolders(selectedSafUris)
+                            exitFolderSelection()
+                        }
+                    )
+                )
+            }
+        }
+
+        FreshSelectionActionBar(
+            visible = isFolderSelectionMode,
+            actions = folderActions,
+            testTagPrefix = "home_folders",
+            includeNavigationBarsPadding = false,
+            bottomPadding = bottomContentPadding.calculateBottomPadding() + 6.dp,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        FazaScanOverlayHost(
+            visible = showManualScanOverlay,
+            isScanning = isScanning,
+            scanContext = FazaScanContext.VIDEOS,
+            onDismiss = { showManualScanOverlay = false },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoFolderCard(
     folder: VideoFolder,
     newTagPeriodDays: Int,
     seenNewFolderKeys: Set<String>,
     seenNewVideoKeys: Set<String>,
-    onClick: () -> Unit
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     val showNewTag = remember(folder, newTagPeriodDays, seenNewFolderKeys, seenNewVideoKeys) {
         folder.shouldShowNewTag(
@@ -442,27 +713,53 @@ private fun VideoFolderCard(
     val newCount = remember(folder, newTagPeriodDays, seenNewVideoKeys) {
         folder.newVideoCount(newTagPeriodDays, seenNewVideoKeys)
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "folder_card_press_scale"
+    )
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(26.dp))
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .testTag("video_folder_card_${folder.id}"),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(26.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
+        shadowElevation = if (isDark) 0.dp else 1.dp,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = if (isDark) 0.65f else 0.52f)
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(96.dp)
-                    .height(62.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .width(102.dp)
+                    .height(66.dp)
+                    .clip(RoundedCornerShape(16.dp))
             ) {
                 VideoThumbnail(
                     uriString = folder.thumbnailUri,
@@ -471,11 +768,20 @@ private fun VideoFolderCard(
                 )
                 Box(
                     modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f))
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(5.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Color.Black.copy(alpha = 0.64f))
+                        .padding(horizontal = 5.dp, vertical = 3.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Folder,
@@ -485,7 +791,7 @@ private fun VideoFolderCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -494,7 +800,7 @@ private fun VideoFolderCard(
                     Text(
                         text = folder.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -517,7 +823,7 @@ private fun VideoFolderCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
@@ -527,13 +833,13 @@ private fun VideoFolderCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                     if (folder.isSafFolder) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
                         ) {
                             Text(
                                 text = "SAF",
@@ -542,7 +848,7 @@ private fun VideoFolderCard(
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -559,12 +865,25 @@ private fun VideoFolderCard(
                     }
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.size(20.dp)
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            if (selectionMode) {
+                SelectionCheckBadge(selected = selected)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -575,90 +894,66 @@ private fun EmptyVideosCard(
     onPickVideo: () -> Unit,
     onRescan: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-    ) {
-        Column(
+    ExpressiveEmptyStateCard(
+        tone = BentoTone.SKY_BLUE,
+        organicShape = BentoOrganicShape.SCALLOP_FLOWER,
+        icon = Icons.Rounded.VideoLibrary,
+        badgeLabel = "Offline Library",
+        title = stringResource(R.string.empty_videos_title),
+        description = stringResource(R.string.empty_videos_desc)
+    ) { palette ->
+        Button(
+            onClick = onAddFolder,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .height(48.dp)
+                .testTag("empty_add_folder_button"),
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.pillBg,
+                contentColor = palette.pillText
+            )
         ) {
-            Box(
+            Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Add Video Folder", fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = onPickVideo,
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.VideoLibrary,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = stringResource(R.string.empty_videos_title),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.empty_videos_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
-                onClick = onAddFolder,
-                modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(48.dp)
-                    .testTag("empty_add_folder_button"),
-                shape = RoundedCornerShape(999.dp)
+                    .testTag("empty_pick_video_button"),
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
+                contentPadding = PaddingValues(horizontal = 10.dp)
             ) {
-                Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add Video Folder")
+                Text("Pick Video", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            OutlinedButton(
+                onClick = onRescan,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("empty_rescan_button"),
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
+                contentPadding = PaddingValues(horizontal = 10.dp)
             ) {
-                OutlinedButton(
-                    onClick = onPickVideo,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("empty_pick_video_button"),
-                    shape = RoundedCornerShape(999.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
-                ) {
-                    Text("Pick Video", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = onRescan,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("empty_rescan_button"),
-                    shape = RoundedCornerShape(999.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
-                ) {
-                    Text("Rescan", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
+                Text("Rescan", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderVideosScreen(
     folder: VideoFolder,
@@ -667,186 +962,464 @@ private fun FolderVideosScreen(
     onOpenNewTagPeriod: () -> Unit,
     onBack: () -> Unit,
     onPlayVideo: (Int) -> Unit,
+    onPlaySelectedVideos: (List<VideoItem>) -> Unit,
+    onRefreshScan: () -> Unit,
     onRemoveSafFolder: (() -> Unit)?,
     bottomContentPadding: PaddingValues
 ) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val newCount = remember(folder, newTagPeriodDays, seenNewVideoKeys) {
         folder.newVideoCount(newTagPeriodDays, seenNewVideoKeys)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("folder_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to folders"
-                )
+    var isVideoSelectionMode by remember(folder.id) { mutableStateOf(false) }
+    var selectedVideoIds by remember(folder.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var videoSearchQuery by remember(folder.id) { mutableStateOf("") }
+
+    val filteredIndexedVideos = remember(folder.videos, videoSearchQuery) {
+        val q = videoSearchQuery.trim()
+        if (q.isEmpty()) {
+            folder.videos.mapIndexed { idx, video -> idx to video }
+        } else {
+            folder.videos.mapIndexedNotNull { idx, video ->
+                if (video.title.contains(q, ignoreCase = true)) idx to video else null
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = folder.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        }
+    }
+
+    val exitVideoSelection: () -> Unit = {
+        isVideoSelectionMode = false
+        selectedVideoIds = emptySet()
+    }
+
+    LaunchedEffect(folder.videos) {
+        val valid = folder.videos.map { it.id }.toSet()
+        val pruned = selectedVideoIds.intersect(valid)
+        if (pruned != selectedVideoIds) selectedVideoIds = pruned
+        if (folder.videos.isEmpty() && isVideoSelectionMode) isVideoSelectionMode = false
+    }
+
+    val mediaDeleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            onRefreshScan()
+            exitVideoSelection()
+        }
+    }
+
+    BackHandler(enabled = isVideoSelectionMode) {
+        exitVideoSelection()
+    }
+    BackHandler(enabled = !isVideoSelectionMode && videoSearchQuery.isNotBlank()) {
+        videoSearchQuery = ""
+    }
+
+    val selectedVideos = remember(folder.videos, selectedVideoIds) {
+        folder.videos.filter { it.id in selectedVideoIds }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            if (isVideoSelectionMode) {
+                FreshSelectionTopBar(
+                    selectedCount = selectedVideoIds.size,
+                    totalCount = folder.videos.size,
+                    allSelected = folder.videos.isNotEmpty() && selectedVideoIds.size == folder.videos.size,
+                    onClearSelection = exitVideoSelection,
+                    onToggleSelectAll = {
+                        selectedVideoIds = if (selectedVideoIds.size == folder.videos.size) {
+                            emptySet()
+                        } else {
+                            folder.videos.map { it.id }.toSet()
+                        }
+                    },
+                    testTagPrefix = "folder_videos",
+                    includeStatusBarsPadding = false
                 )
-                Text(
-                    text = if (newCount > 0) {
+            } else {
+                FreshSubScreenHeader(
+                    title = folder.name,
+                    subtitle = if (newCount > 0) {
                         "${folder.videoCount} videos • $newCount new"
                     } else {
                         "${folder.videoCount} videos"
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    onBack = onBack,
+                    backTestTag = "folder_back_button",
+                    trailingContent = {
+                        if (folder.videos.isNotEmpty()) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        isVideoSelectionMode = true
+                                        selectedVideoIds = emptySet()
+                                    },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("folder_videos_select_mode_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Checklist,
+                                        contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = onOpenNewTagPeriod,
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (newTagPeriodDays > 0) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (newTagPeriodDays > 0) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                }
+                            ),
+                            modifier = Modifier.testTag("folder_new_tag_period_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NewReleases,
+                                    contentDescription = stringResource(R.string.folder_new_tag_period_title),
+                                    tint = if (newTagPeriodDays > 0) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "NEW · ${formatNewTagPeriodShortLabel(newTagPeriodDays)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (newTagPeriodDays > 0) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        if (onRemoveSafFolder != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                            ) {
+                                IconButton(
+                                    onClick = onRemoveSafFolder,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Remove SAF folder",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 )
             }
-            Surface(
-                onClick = onOpenNewTagPeriod,
-                shape = RoundedCornerShape(999.dp),
-                color = if (newTagPeriodDays > 0) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
-                border = BorderStroke(
-                    1.dp,
-                    if (newTagPeriodDays > 0) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                    }
-                ),
-                modifier = Modifier
-                    .padding(end = 6.dp)
-                    .testTag("folder_new_tag_period_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+
+            if (!isVideoSelectionMode && folder.videos.isNotEmpty()) {
+                MediaQuickSearchBar(
+                    query = videoSearchQuery,
+                    onQueryChange = { videoSearchQuery = it },
+                    placeholder = stringResource(R.string.folder_search_videos_hint),
+                    matchCount = filteredIndexedVideos.size,
+                    totalCount = folder.videos.size,
+                    testTag = "folder_videos_search_input",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                )
+            }
+
+            if (folder.videos.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.NewReleases,
-                        contentDescription = stringResource(R.string.folder_new_tag_period_title),
-                        tint = if (newTagPeriodDays > 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "NEW · ${formatNewTagPeriodShortLabel(newTagPeriodDays)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (newTagPeriodDays > 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        softWrap = false
+                    ExpressiveEmptyStateCard(
+                        tone = BentoTone.ICE_CYAN,
+                        organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                        icon = Icons.Rounded.VideoLibrary,
+                        badgeLabel = folder.name,
+                        title = "Empty Folder",
+                        description = "No supported video files were found inside this folder yet."
                     )
                 }
-            }
-            if (onRemoveSafFolder != null) {
-                IconButton(onClick = onRemoveSafFolder) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Remove SAF folder",
-                        tint = MaterialTheme.colorScheme.error
+            } else if (filteredIndexedVideos.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ExpressiveEmptyStateCard(
+                        tone = BentoTone.ICE_CYAN,
+                        organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                        icon = Icons.Rounded.SearchOff,
+                        badgeLabel = folder.name,
+                        title = stringResource(R.string.folder_search_no_videos_title),
+                        description = stringResource(
+                            R.string.folder_search_no_videos_desc,
+                            videoSearchQuery.trim()
+                        ),
+                        actions = { palette ->
+                            Button(
+                                onClick = { videoSearchQuery = "" },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.pillBg,
+                                    contentColor = palette.pillText
+                                ),
+                                modifier = Modifier.testTag("folder_videos_clear_search_button")
+                            ) {
+                                Text(stringResource(R.string.folder_search_clear_action))
+                            }
+                        }
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 4.dp,
+                        bottom = bottomContentPadding.calculateBottomPadding() + if (isVideoSelectionMode) 88.dp else 0.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = filteredIndexedVideos,
+                        key = { (_, v) -> v.id }
+                    ) { (originalIndex, video) ->
+                        val isSelected = video.id in selectedVideoIds
+                        VideoListItemRow(
+                            video = video,
+                            isNew = remember(video, newTagPeriodDays, seenNewVideoKeys) {
+                                video.isTaggedNew(newTagPeriodDays, seenNewVideoKeys)
+                            },
+                            selectionMode = isVideoSelectionMode,
+                            selected = isSelected,
+                            onClick = {
+                                if (isVideoSelectionMode) {
+                                    selectedVideoIds = if (isSelected) {
+                                        selectedVideoIds - video.id
+                                    } else {
+                                        selectedVideoIds + video.id
+                                    }
+                                } else {
+                                    onPlayVideo(originalIndex)
+                                }
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                isVideoSelectionMode = true
+                                selectedVideoIds = if (isSelected) {
+                                    selectedVideoIds - video.id
+                                } else {
+                                    selectedVideoIds + video.id
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
 
-        if (folder.videos.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No supported video files in this folder.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 18.dp,
-                    end = 18.dp,
-                    top = 6.dp,
-                    bottom = bottomContentPadding.calculateBottomPadding()
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                itemsIndexed(folder.videos, key = { _, v -> v.id }) { index, video ->
-                    VideoListItemRow(
-                        video = video,
-                        isNew = remember(video, newTagPeriodDays, seenNewVideoKeys) {
-                            video.isTaggedNew(newTagPeriodDays, seenNewVideoKeys)
-                        },
-                        onClick = { onPlayVideo(index) }
-                    )
+        val videoActions = listOf(
+            SelectionBarAction(
+                id = "play",
+                label = stringResource(R.string.multi_select_action_play),
+                icon = Icons.Rounded.PlayArrow,
+                enabled = selectedVideos.isNotEmpty(),
+                onClick = {
+                    onPlaySelectedVideos(selectedVideos)
+                    exitVideoSelection()
                 }
-            }
-        }
+            ),
+            SelectionBarAction(
+                id = "share",
+                label = stringResource(R.string.multi_select_action_share),
+                icon = Icons.Rounded.Share,
+                enabled = selectedVideos.isNotEmpty(),
+                onClick = {
+                    MultiSelectMediaHelper.shareUris(
+                        context = context,
+                        uris = selectedVideos.map { Uri.parse(it.uriString) },
+                        mimeType = "video/*",
+                        chooserTitle = "Share Videos"
+                    )
+                    exitVideoSelection()
+                }
+            ),
+            SelectionBarAction(
+                id = "delete",
+                label = stringResource(R.string.multi_select_action_delete),
+                icon = Icons.Rounded.DeleteOutline,
+                isDestructive = true,
+                enabled = selectedVideos.isNotEmpty(),
+                onClick = {
+                    val uris = selectedVideos.map { Uri.parse(it.uriString) }
+                    val deleteSender = MultiSelectMediaHelper.createMediaStoreDeleteSender(context, uris)
+                    if (deleteSender != null) {
+                        runCatching {
+                            mediaDeleteLauncher.launch(IntentSenderRequest.Builder(deleteSender).build())
+                        }.onFailure {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.multi_select_delete_unsupported),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        var deletedSaf = 0
+                        uris.forEach { uri ->
+                            runCatching {
+                                if (DocumentsContract.deleteDocument(context.contentResolver, uri)) {
+                                    deletedSaf++
+                                }
+                            }
+                        }
+                        if (deletedSaf > 0) {
+                            onRefreshScan()
+                            exitVideoSelection()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.multi_select_delete_unsupported),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            )
+        )
+
+        FreshSelectionActionBar(
+            visible = isVideoSelectionMode,
+            actions = videoActions,
+            testTagPrefix = "folder_videos",
+            includeNavigationBarsPadding = false,
+            bottomPadding = bottomContentPadding.calculateBottomPadding() + 6.dp,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoListItemRow(
     video: VideoItem,
     isNew: Boolean,
-    onClick: () -> Unit
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     val (cleanTitle, formatBadge) = remember(video.displayName, video.mimeType) {
         extractMediaTitleAndFormat(video.displayName, video.mimeType)
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "video_row_press_scale"
+    )
+    val cs = MaterialTheme.colorScheme
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .testTag("video_item_${video.id}"),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.52f)
+        )
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(114.dp)
-                    .height(66.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .width(116.dp)
+                    .height(68.dp)
+                    .clip(RoundedCornerShape(13.dp))
             ) {
                 VideoThumbnail(
                     uriString = video.uriString,
                     contentDescription = video.displayName,
                     modifier = Modifier.fillMaxSize()
                 )
+                if (selectionMode) {
+                    SelectionCheckBadge(
+                        selected = selected,
+                        onMediaOverlay = true,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
+                }
                 if (video.durationMs > 0L) {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(5.dp),
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = Color.Black.copy(alpha = 0.78f)
                     ) {
                         Text(
@@ -856,17 +1429,17 @@ private fun VideoListItemRow(
                             color = Color.White,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = cleanTitle,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -884,7 +1457,7 @@ private fun VideoListItemRow(
                     }
                     if (formatBadge != null) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Text(
@@ -894,7 +1467,7 @@ private fun VideoListItemRow(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -906,8 +1479,8 @@ private fun VideoListItemRow(
                             else -> "${video.height}p"
                         }
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
                         ) {
                             Text(
                                 text = badge,
@@ -916,7 +1489,7 @@ private fun VideoListItemRow(
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }

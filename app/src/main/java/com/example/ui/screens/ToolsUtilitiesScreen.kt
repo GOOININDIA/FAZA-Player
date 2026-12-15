@@ -59,10 +59,16 @@ import com.example.R
 import com.example.calendar.CalendarFilterType
 import com.example.calendar.MultiCalendarEngine
 import com.example.ui.components.AgeCalculatorView
+import com.example.ui.components.BentoTone
 import com.example.ui.components.EmiCalculatorView
+import com.example.ui.components.FreshActionCard
+import com.example.ui.components.FreshSectionLabel
+import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.GstCalculatorView
 import com.example.ui.components.NormalCalculatorView
 import com.example.ui.components.ProfileCalendarCard
+import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.tabPopScale
 import com.example.widget.ToolsUtilitiesWidgetProvider
 
 enum class UtilityTool(val title: String, val shortLabel: String) {
@@ -126,61 +132,54 @@ fun ToolsUtilitiesScreen(
                         if (isEmiTool) base else base.navigationBarsPadding()
                     }
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = handleBack,
-                        modifier = Modifier.testTag("tools_utility_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back"
+                FreshSubScreenHeader(
+                    title = currentTool.title,
+                    subtitle = "Built-in utility tool",
+                    onBack = handleBack,
+                    backTestTag = "tools_utility_back_button",
+                    trailingContent = {
+                        ToolsWidgetPinChip(
+                            onClick = {
+                                val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
+                                if (!pinned) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.widget_pin_unsupported),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         )
                     }
-                    Text(
-                        text = currentTool.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ToolsWidgetPinChip(
-                        onClick = {
-                            val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
-                            if (!pinned) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.widget_pin_unsupported),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        },
-                        modifier = Modifier.padding(end = 10.dp)
-                    )
-                }
+                )
 
                 // Quick Group Switcher Pills (Calendar | Calculator | EMI | GST)
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 2.dp),
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     UtilityTool.entries.forEach { entry ->
+                        val isSelected = currentTool == entry
                         FilterChip(
-                            selected = currentTool == entry,
+                            selected = isSelected,
                             onClick = { activeTool = entry },
                             label = { Text(entry.shortLabel, maxLines = 1, softWrap = false) },
-                            modifier = Modifier.testTag("tools_utility_switch_${entry.name.lowercase()}")
+                            modifier = Modifier
+                                .tabPopScale(selected = isSelected)
+                                .testTag("tools_utility_switch_${entry.name.lowercase()}")
                         )
                     }
                 }
 
-                when (currentTool) {
+                TabPopUpContent(
+                    targetState = currentTool,
+                    modifier = Modifier.weight(1f),
+                    label = "tools_utility_tab_pop_up"
+                ) { displayedTool ->
+                when (displayedTool) {
                     UtilityTool.CALENDAR -> {
                         Column(
                             modifier = Modifier
@@ -216,6 +215,7 @@ fun ToolsUtilitiesScreen(
                         AgeCalculatorView(modifier = Modifier.fillMaxSize())
                     }
                 }
+                }
             }
         } else {
             val todayBundle = remember { MultiCalendarEngine.resolveDay(MultiCalendarEngine.todayGregorian()) }
@@ -230,110 +230,99 @@ fun ToolsUtilitiesScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("tools_hub_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.profile_tools_group_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = stringResource(R.string.slide_bar_tools_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    ToolsWidgetPinChip(
-                        onClick = {
-                            val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
-                            if (!pinned) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.widget_pin_unsupported),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                FreshSubScreenHeader(
+                    title = stringResource(R.string.profile_tools_group_title),
+                    subtitle = stringResource(R.string.slide_bar_tools_subtitle),
+                    onBack = onBack,
+                    backTestTag = "tools_hub_back_button",
+                    trailingContent = {
+                        ToolsWidgetPinChip(
+                            onClick = {
+                                val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
+                                if (!pinned) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.widget_pin_unsupported),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
-                        },
-                        modifier = Modifier.padding(end = 10.dp)
-                    )
-                }
+                        )
+                    }
+                )
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .testTag("tools_utilities_group_card"),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tools_utilities_group_card")
-                    ) {
-                        Column {
-                            ToolsUtilityGroupRow(
-                                icon = Icons.Rounded.CalendarMonth,
-                                title = stringResource(R.string.profile_calendar_title),
-                                subtitle = todaySubtitle,
-                                badgeText = calendarFilter.shortLabel,
-                                testTag = "tools_group_calendar",
-                                onClick = { activeTool = UtilityTool.CALENDAR }
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            ToolsUtilityGroupRow(
-                                icon = Icons.Rounded.Calculate,
-                                title = stringResource(R.string.profile_normal_calculator_title),
-                                subtitle = stringResource(R.string.profile_normal_calculator_subtitle),
-                                badgeText = null,
-                                testTag = "tools_group_normal_calculator",
-                                onClick = { activeTool = UtilityTool.NORMAL_CALCULATOR }
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            ToolsUtilityGroupRow(
-                                icon = Icons.Rounded.AccountBalance,
-                                title = stringResource(R.string.profile_emi_calculator_title),
-                                subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
-                                badgeText = null,
-                                testTag = "tools_group_emi_calculator",
-                                onClick = { activeTool = UtilityTool.EMI_CALCULATOR }
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            ToolsUtilityGroupRow(
-                                icon = Icons.Rounded.ReceiptLong,
-                                title = stringResource(R.string.profile_gst_calculator_title),
-                                subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
-                                badgeText = "Excl / Incl",
-                                testTag = "tools_group_gst_calculator",
-                                onClick = { activeTool = UtilityTool.GST_CALCULATOR }
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            ToolsUtilityGroupRow(
-                                icon = Icons.Rounded.Cake,
-                                title = stringResource(R.string.profile_age_calculator_title),
-                                subtitle = stringResource(R.string.profile_age_calculator_subtitle),
-                                badgeText = "Y / M / D",
-                                testTag = "tools_group_age_calculator",
-                                onClick = { activeTool = UtilityTool.AGE_CALCULATOR }
-                            )
-                        }
+                    // Section 1: Calendar
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FreshSectionLabel(title = "Date & Calendar")
+                        FreshActionCard(
+                            tone = BentoTone.SKY_BLUE,
+                            icon = Icons.Rounded.CalendarMonth,
+                            title = stringResource(R.string.profile_calendar_title),
+                            subtitle = todaySubtitle,
+                            circularIconBadge = true,
+                            trailingBadgeText = calendarFilter.shortLabel,
+                            onClick = { activeTool = UtilityTool.CALENDAR },
+                            testTag = "tools_group_calendar"
+                        )
                     }
+
+                    // Section 2: Calculators
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FreshSectionLabel(title = "Smart Calculators")
+
+                        FreshActionCard(
+                            tone = BentoTone.LAVENDER,
+                            icon = Icons.Rounded.Calculate,
+                            title = stringResource(R.string.profile_normal_calculator_title),
+                            subtitle = stringResource(R.string.profile_normal_calculator_subtitle),
+                            circularIconBadge = false,
+                            onClick = { activeTool = UtilityTool.NORMAL_CALCULATOR },
+                            testTag = "tools_group_normal_calculator"
+                        )
+
+                        FreshActionCard(
+                            tone = BentoTone.ICE_CYAN,
+                            icon = Icons.Rounded.AccountBalance,
+                            title = stringResource(R.string.profile_emi_calculator_title),
+                            subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
+                            circularIconBadge = true,
+                            trailingBadgeText = "Loan",
+                            onClick = { activeTool = UtilityTool.EMI_CALCULATOR },
+                            testTag = "tools_group_emi_calculator"
+                        )
+
+                        FreshActionCard(
+                            tone = BentoTone.WARM_PEACH,
+                            icon = Icons.Rounded.ReceiptLong,
+                            title = stringResource(R.string.profile_gst_calculator_title),
+                            subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
+                            circularIconBadge = false,
+                            trailingBadgeText = "Excl / Incl",
+                            onClick = { activeTool = UtilityTool.GST_CALCULATOR },
+                            testTag = "tools_group_gst_calculator"
+                        )
+
+                        FreshActionCard(
+                            tone = BentoTone.MINT_TEAL,
+                            icon = Icons.Rounded.Cake,
+                            title = stringResource(R.string.profile_age_calculator_title),
+                            subtitle = stringResource(R.string.profile_age_calculator_subtitle),
+                            circularIconBadge = true,
+                            trailingBadgeText = "Y / M / D",
+                            onClick = { activeTool = UtilityTool.AGE_CALCULATOR },
+                            testTag = "tools_group_age_calculator"
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         }
@@ -348,8 +337,9 @@ private fun ToolsWidgetPinChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = modifier.testTag("tools_add_widget_button")
     ) {
         Row(
