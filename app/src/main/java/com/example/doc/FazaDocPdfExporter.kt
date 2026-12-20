@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -59,14 +60,30 @@ object FazaDocPdfExporter {
         document: FazaDocItem,
         options: DocShareOptions
     ): Pair<File, String>? {
+        val (files, mime) = exportDocumentFiles(context, document, options) ?: return null
+        val first = files.firstOrNull() ?: return null
+        return first to mime
+    }
+
+    /**
+     * Exports a FAZA Doc into one or more shareable Files + MIME type.
+     * When [DocShareOptions.format] is [DocExportFormat.IMAGE_JPG] and [DocShareOptions.createZip] is false,
+     * all pages are returned as individual `.jpg` files (`image/jpeg`) rather than forcing a `.zip` archive.
+     */
+    fun exportDocumentFiles(
+        context: Context,
+        document: FazaDocItem,
+        options: DocShareOptions
+    ): Pair<List<File>, String>? {
         if (document.pages.isEmpty()) return null
         val dir = exportDirectory(context)
         val baseName = sanitizeFileName(document.title)
-        val stamp = System.currentTimeMillis() % 100_000L
+        val stamp = System.currentTimeMillis()
+        val batchDir = File(dir, "exp_$stamp").apply { mkdirs() }
 
         return when {
             options.format == DocExportFormat.PDF -> {
-                val pdfFile = File(dir, "${baseName}_$stamp.pdf")
+                val pdfFile = File(batchDir, "$baseName.pdf")
                 val ok = buildA4Pdf(
                     document = document,
                     outputFile = pdfFile,
@@ -77,17 +94,17 @@ object FazaDocPdfExporter {
                 )
                 if (!ok) return null
                 if (options.createZip) {
-                    val zipFile = File(dir, "${baseName}_$stamp.zip")
+                    val zipFile = File(batchDir, "$baseName.zip")
                     if (zipFiles(listOf(pdfFile to "$baseName.pdf"), zipFile)) {
-                        zipFile to "application/zip"
+                        listOf(zipFile) to "application/zip"
                     } else null
                 } else {
-                    pdfFile to "application/pdf"
+                    listOf(pdfFile) to "application/pdf"
                 }
             }
 
             options.createLongImage -> {
-                val longFile = File(dir, "${baseName}_long_$stamp.jpg")
+                val longFile = File(batchDir, "${baseName}_long.jpg")
                 val created = FazaDocImageEngine.stitchLongImage(
                     pagePaths = document.pages.map { it.processedPath },
                     outputFile = longFile,
@@ -95,44 +112,41 @@ object FazaDocPdfExporter {
                     highCompression = options.highCompression
                 ) ?: return null
                 if (options.createZip) {
-                    val zipFile = File(dir, "${baseName}_$stamp.zip")
+                    val zipFile = File(batchDir, "$baseName.zip")
                     if (zipFiles(listOf(created to "${baseName}_long.jpg"), zipFile)) {
-                        zipFile to "application/zip"
+                        listOf(zipFile) to "application/zip"
                     } else null
                 } else {
-                    created to "image/jpeg"
+                    listOf(created) to "image/jpeg"
                 }
             }
 
-            options.createZip || document.pages.size > 1 -> {
+            else -> {
                 val pageFiles = document.pages.mapIndexedNotNull { idx, page ->
                     val bytes = FazaDocImageEngine.recompressImageBytes(
                         imagePath = page.processedPath,
                         qualityLevel = options.qualityLevel,
                         highCompression = options.highCompression
                     ) ?: return@mapIndexedNotNull null
-                    val f = File(dir, "${baseName}_p${idx + 1}_$stamp.jpg")
+                    val fileName = if (document.pages.size == 1) {
+                        "$baseName.jpg"
+                    } else {
+                        "${baseName}_page_${idx + 1}.jpg"
+                    }
+                    val f = File(batchDir, fileName)
                     f.writeBytes(bytes)
-                    f to "${baseName}_page_${idx + 1}.jpg"
+                    f
                 }
                 if (pageFiles.isEmpty()) return null
-                if (options.createZip || pageFiles.size > 1) {
-                    val zipFile = File(dir, "${baseName}_images_$stamp.zip")
-                    if (zipFiles(pageFiles, zipFile)) zipFile to "application/zip" else null
+                if (options.createZip) {
+                    val zipFile = File(batchDir, "${baseName}_images.zip")
+                    val zipEntries = pageFiles.map { it to it.name }
+                    if (zipFiles(zipEntries, zipFile)) {
+                        listOf(zipFile) to "application/zip"
+                    } else null
                 } else {
-                    pageFiles.first().first to "image/jpeg"
+                    pageFiles to "image/jpeg"
                 }
-            }
-
-            else -> {
-                val bytes = FazaDocImageEngine.recompressImageBytes(
-                    imagePath = document.pages.first().processedPath,
-                    qualityLevel = options.qualityLevel,
-                    highCompression = options.highCompression
-                ) ?: return null
-                val jpgFile = File(dir, "${baseName}_$stamp.jpg")
-                jpgFile.writeBytes(bytes)
-                jpgFile to "image/jpeg"
             }
         }
     }
@@ -514,19 +528,47 @@ object FazaDocPdfExporter {
     }
 
     fun launchShareIntent(context: Context, file: File, mimeType: String, title: String) {
+        launchShareIntent(context, listOf(file), mimeType, title)
+    }
+
+    fun launchShareIntent(context: Context, files: List<File>, mimeType: String, title: String) {
+        val uris = files.filter { it.exists() }.mapNotNull { file ->
+            runCatching { getFileProviderUri(context, file) }.getOrNull()
+        }
+        if (uris.isEmpty()) {
+            Toast.makeText(context, "No exported files found to share", Toast.LENGTH_SHORT).show()
+            return
+        }
         runCatching {
-            val uri = getFileProviderUri(context, file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, title)
-                clipData = ClipData.newUri(context.contentResolver, title, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val intent = if (uris.size == 1) {
+                val uri = uris.first()
+                Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    clipData = ClipData.newUri(context.contentResolver, title, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            } else {
+                val uriList = ArrayList(uris)
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = mimeType
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uriList)
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    val clip = ClipData.newUri(context.contentResolver, title, uriList.first())
+                    for (i in 1 until uriList.size) {
+                        clip.addItem(ClipData.Item(uriList[i]))
+                    }
+                    clipData = clip
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
             val chooser = Intent.createChooser(intent, "Share $title").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
+        }.onFailure {
+            Toast.makeText(context, "No compatible app found to share", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -545,6 +587,8 @@ object FazaDocPdfExporter {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
+        }.onFailure {
+            Toast.makeText(context, "No email app available on this device", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -559,6 +603,8 @@ object FazaDocPdfExporter {
             context.startActivity(Intent.createChooser(viewIntent, "Open PDF").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
+        }.onFailure {
+            Toast.makeText(context, "No PDF viewer app installed", Toast.LENGTH_SHORT).show()
         }
     }
 }

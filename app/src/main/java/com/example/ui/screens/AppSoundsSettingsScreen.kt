@@ -12,10 +12,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,14 +68,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.FazaUiSoundEngine
 import com.example.audio.UiSoundCue
 import com.example.data.model.AppSettings
+import com.example.ui.components.FazaSlider
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.expressiveGroupedItemShape
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 import kotlin.math.roundToInt
@@ -189,17 +194,22 @@ fun AppSoundsSettingsScreen(
         mutableIntStateOf((settings.soundEffectsVolume * 10f).roundToInt())
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val contentHorizontalPadding = if (metrics.isNarrowPhone) 12.dp else 16.dp
+        val heroHorizontalPadding = if (metrics.isNarrowPhone) 16.dp else 24.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
                 .verticalScroll(rememberScrollState())
+                .displayCutoutPadding()
                 .navigationBarsPadding()
                 .padding(bottom = 32.dp)
         ) {
@@ -246,14 +256,14 @@ fun AppSoundsSettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = heroHorizontalPadding)
                         .padding(top = 10.dp, bottom = 28.dp)
                 ) {
                     // Subtle Back Pill
                     Surface(
                         shape = CircleShape,
                         color = palette.pebbleFill.copy(alpha = 0.55f),
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -305,8 +315,11 @@ fun AppSoundsSettingsScreen(
                         text = stringResource(R.string.app_setting_sounds_title),
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Normal,
-                        fontSize = 38.sp,
+                        fontSize = if (metrics.isNarrowPhone || metrics.isCompactHeight) 32.sp else 38.sp,
+                        lineHeight = if (metrics.isNarrowPhone || metrics.isCompactHeight) 38.sp else 44.sp,
                         letterSpacing = (-0.5).sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         color = palette.titleText
                     )
 
@@ -316,6 +329,7 @@ fun AppSoundsSettingsScreen(
                         text = stringResource(R.string.app_setting_sounds_subtitle),
                         fontFamily = OutfitFontFamily,
                         fontSize = 15.sp,
+                        lineHeight = 20.sp,
                         color = palette.subtitleText
                     )
                 }
@@ -329,7 +343,7 @@ fun AppSoundsSettingsScreen(
                 fontSize = 14.sp,
                 color = palette.sectionLabel,
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = heroHorizontalPadding)
                     .padding(top = 6.dp, bottom = 12.dp)
             )
 
@@ -338,7 +352,7 @@ fun AppSoundsSettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = contentHorizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     // Card 1: Sound effects toggle
@@ -581,7 +595,10 @@ private fun SoundsExpressiveToggleCard(
                     fontFamily = OutfitFontFamily,
                     fontSize = 13.5.sp,
                     lineHeight = 18.sp,
-                    color = palette.subtitleText
+                    color = palette.subtitleText,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -628,123 +645,26 @@ private fun ExpressiveDottedVolumeSlider(
     modifier: Modifier = Modifier
 ) {
     val clamped = value.coerceIn(0f, 1f)
-    val animatedFraction by animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "sound_volume_fraction"
-    )
-    var latestDragValue by remember { mutableFloatStateOf(clamped) }
+    var latestDragValue by remember(clamped) { mutableFloatStateOf(clamped) }
 
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .semantics {
-                contentDescription = "Sound effects volume ${(clamped * 100f).roundToInt()} percent"
-            }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { offset ->
-                    val usableW = (size.width - 16.dp.toPx()).coerceAtLeast(1f)
-                    val newVal = ((offset.x - 8.dp.toPx()) / usableW).coerceIn(0f, 1f)
-                    val snapped = (newVal * 20f).roundToInt() / 20f
-                    latestDragValue = snapped
-                    onValueChange(snapped)
-                    onValueChangeFinished(snapped)
-                }
-            }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { start ->
-                        val usableW = (size.width - 16.dp.toPx()).coerceAtLeast(1f)
-                        val newVal = ((start.x - 8.dp.toPx()) / usableW).coerceIn(0f, 1f)
-                        latestDragValue = newVal
-                        onValueChange(newVal)
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        val usableW = (size.width - 16.dp.toPx()).coerceAtLeast(1f)
-                        val newVal = ((change.position.x - 8.dp.toPx()) / usableW).coerceIn(0f, 1f)
-                        latestDragValue = newVal
-                        onValueChange(newVal)
-                    },
-                    onDragEnd = {
-                        val snapped = (latestDragValue * 20f).roundToInt() / 20f
-                        onValueChange(snapped)
-                        onValueChangeFinished(snapped)
-                    },
-                    onDragCancel = {
-                        onValueChangeFinished(latestDragValue)
-                    }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cy = h / 2f
-
-            val trackHeight = 16.dp.toPx()
-            val handleWidth = 4.5.dp.toPx()
-            val handleHeight = 36.dp.toPx()
-            val handleGap = 7.dp.toPx()
-            val sideInset = handleWidth / 2f + 2.dp.toPx()
-            val usableW = (w - sideInset * 2f).coerceAtLeast(1f)
-            val handleX = sideInset + usableW * animatedFraction
-
-            val activeRight = (handleX - handleGap).coerceAtLeast(sideInset)
-            val inactiveLeft = (handleX + handleGap).coerceAtMost(w - sideInset)
-            val trackTop = cy - trackHeight / 2f
-            val activeRadius = trackHeight / 2f
-
-            // Active thick pill track (left of handle)
-            if (activeRight > sideInset + 4.dp.toPx()) {
-                drawRoundRect(
-                    color = palette.sliderActiveTrack,
-                    topLeft = Offset(sideInset, trackTop),
-                    size = Size(activeRight - sideInset, trackHeight),
-                    cornerRadius = CornerRadius(activeRadius, activeRadius)
-                )
-            }
-
-            // Inactive thick pill track (right of handle)
-            if (w - sideInset - inactiveLeft > 4.dp.toPx()) {
-                drawRoundRect(
-                    color = palette.sliderInactiveTrack,
-                    topLeft = Offset(inactiveLeft, trackTop),
-                    size = Size((w - sideInset) - inactiveLeft, trackHeight),
-                    cornerRadius = CornerRadius(activeRadius, activeRadius)
-                )
-            }
-
-            // Evenly spaced expressive tick dots along the track (21 steps: 0%..100%)
-            val dotCount = 21
-            val dotRadius = 2.1.dp.toPx()
-            val dotStart = sideInset + 10.dp.toPx()
-            val dotEnd = w - sideInset - 10.dp.toPx()
-            val dotSpan = (dotEnd - dotStart).coerceAtLeast(1f)
-            for (i in 0 until dotCount) {
-                val dotX = dotStart + (dotSpan * i / (dotCount - 1))
-                // Skip dots obscured by the handle gap
-                if (dotX in (handleX - handleGap - 3.dp.toPx())..(handleX + handleGap + 3.dp.toPx())) {
-                    continue
-                }
-                val isActive = dotX < handleX
-                drawCircle(
-                    color = if (isActive) palette.sliderActiveDot else palette.sliderInactiveDot,
-                    radius = dotRadius,
-                    center = Offset(dotX, cy)
-                )
-            }
-
-            // Expressive vertical pill handle
-            drawRoundRect(
-                color = palette.sliderHandle,
-                topLeft = Offset(handleX - handleWidth / 2f, cy - handleHeight / 2f),
-                size = Size(handleWidth, handleHeight),
-                cornerRadius = CornerRadius(handleWidth / 2f, handleWidth / 2f)
-            )
+    FazaSlider(
+        value = clamped,
+        onValueChange = { raw ->
+            val snapped = (raw * 20f).roundToInt() / 20f
+            latestDragValue = snapped
+            onValueChange(snapped)
+        },
+        onValueChangeFinished = {
+            onValueChangeFinished(latestDragValue)
+        },
+        enabled = enabled,
+        valueRange = 0f..1f,
+        steps = 19,
+        activeTrackColor = palette.sliderActiveTrack,
+        inactiveTrackColor = palette.sliderInactiveTrack,
+        thumbRingColor = palette.sliderActiveTrack,
+        modifier = modifier.semantics {
+            contentDescription = "Sound effects volume ${(clamped * 100f).roundToInt()} percent"
         }
-    }
+    )
 }

@@ -12,12 +12,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -45,6 +48,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,6 +72,7 @@ import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.FazaLogoBadge
 import com.example.ui.components.OrganicShapeBackdrop
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.util.AndroidCompatHelper
 
@@ -159,87 +164,93 @@ fun WelcomePermissionScreen(
 
 @Composable
 private fun WelcomeStepContent(onGetStarted: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(modifier = Modifier.height(16.dp))
-            FazaLogoBadge(size = 92.dp, withCardBackdrop = true)
-            Spacer(modifier = Modifier.height(22.dp))
-            Text(
-                text = stringResource(R.string.welcome_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.welcome_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(28.dp))
-
-            WelcomeFeatureCard(
-                tone = BentoTone.SKY_BLUE,
-                organicShape = BentoOrganicShape.SCALLOP_FLOWER,
-                icon = Icons.Rounded.PlayCircle,
-                title = "Cinema-Grade Media3 Engine",
-                subtitle = "Smooth hardware & software decoding with automatic format compatibility."
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            WelcomeFeatureCard(
-                tone = BentoTone.LAVENDER,
-                organicShape = BentoOrganicShape.CLOUD_CLOVER,
-                icon = Icons.Rounded.Tune,
-                title = "Customizable Permanent Overlays",
-                subtitle = "Position, angle, scale, and style Now Playing, Channel, Running Time, and Next Up."
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            WelcomeFeatureCard(
-                tone = BentoTone.MINT_TEAL,
-                organicShape = BentoOrganicShape.SOFT_HEXAGON,
-                icon = Icons.Rounded.Timer,
-                title = "Smart 10-Second Eye-Rest Break",
-                subtitle = "Optional midpoint pause countdown that resumes from the exact millisecond."
-            )
-        }
-
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val emblemSize = if (metrics.isCompactHeight) 68.dp else 92.dp
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding + 4.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Button(
-                onClick = onGetStarted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("welcome_get_started_button"),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(if (metrics.isCompactHeight) 6.dp else 16.dp))
+                FazaLogoBadge(size = emblemSize, withCardBackdrop = true)
+                Spacer(modifier = Modifier.height(if (metrics.isCompactHeight) 14.dp else 22.dp))
                 Text(
-                    text = "Get Started",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(R.string.welcome_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.welcome_subtitle),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+
+                WelcomeFeatureCard(
+                    tone = BentoTone.SKY_BLUE,
+                    organicShape = BentoOrganicShape.SCALLOP_FLOWER,
+                    icon = Icons.Rounded.PlayCircle,
+                    title = "Cinema-Grade Media3 Engine",
+                    subtitle = "Smooth hardware & software decoding with automatic format compatibility."
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                WelcomeFeatureCard(
+                    tone = BentoTone.LAVENDER,
+                    organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                    icon = Icons.Rounded.Tune,
+                    title = "Customizable Permanent Overlays",
+                    subtitle = "Position, angle, scale, and style Now Playing, Channel, Running Time, and Next Up."
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                WelcomeFeatureCard(
+                    tone = BentoTone.MINT_TEAL,
+                    organicShape = BentoOrganicShape.SOFT_HEXAGON,
+                    icon = Icons.Rounded.Timer,
+                    title = "Smart 10-Second Eye-Rest Break",
+                    subtitle = "Optional midpoint pause countdown that resumes from the exact millisecond."
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "By Gooin India Pvt. Ltd. • Made in India 🇮🇳",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(
+                    onClick = onGetStarted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .testTag("welcome_get_started_button"),
+                    shape = RoundedCornerShape(999.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Text(
+                        text = "Get Started",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "By Gooin India Pvt. Ltd. • Made in India 🇮🇳",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -294,7 +305,10 @@ private fun WelcomeFeatureCard(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.subtitle
+                        color = palette.subtitle,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -310,159 +324,168 @@ private fun PermissionStepContent(
     onOpenSystemSettings: () -> Unit,
     onContinueLater: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(modifier = Modifier.height(20.dp))
-            val emblemPalette = rememberBentoPalette(
-                if (permissionDenied) BentoTone.WARM_PEACH else BentoTone.SKY_BLUE
-            )
-            ExpressiveIconBadge(
-                icon = if (permissionDenied) Icons.Rounded.WarningAmber else Icons.Rounded.FolderOpen,
-                shape = BentoOrganicShape.SCALLOP_FLOWER,
-                containerColor = emblemPalette.container,
-                iconTint = emblemPalette.badgeIcon,
-                size = 92.dp,
-                iconSize = 42.dp,
-                contentDescription = "Video access permission"
-            )
-
-            Spacer(modifier = Modifier.height(22.dp))
-            Text(
-                text = if (permissionDenied) {
-                    stringResource(R.string.permission_denied_title)
-                } else {
-                    stringResource(R.string.permission_title)
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = if (permissionDenied) {
-                    stringResource(R.string.permission_denied_desc)
-                } else {
-                    stringResource(R.string.permission_desc)
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-            val privacyPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = privacyPalette.container,
-                border = BorderStroke(1.dp, privacyPalette.border)
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    PermissionBullet(
-                        text = "Automatically scans all authorized device video & photo folders via Android MediaStore",
-                        tint = privacyPalette.badgeIcon,
-                        textColor = privacyPalette.onContainer
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PermissionBullet(
-                        text = "Supports Storage Access Framework (SAF) to add any custom folder & subfolders",
-                        tint = privacyPalette.badgeIcon,
-                        textColor = privacyPalette.onContainer
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PermissionBullet(
-                        text = "100% private — your videos never leave your device",
-                        tint = privacyPalette.badgeIcon,
-                        textColor = privacyPalette.onContainer
-                    )
-                }
-            }
-        }
-
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val emblemSize = if (metrics.isCompactHeight) 68.dp else 92.dp
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding + 4.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Button(
-                onClick = onRequestPermission,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("grant_video_permission_button"),
-                shape = RoundedCornerShape(999.dp)
-            ) {
-                Icon(
-                    imageVector = if (permissionDenied) Icons.Rounded.Refresh else Icons.Rounded.FolderOpen,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(if (metrics.isCompactHeight) 8.dp else 20.dp))
+                val emblemPalette = rememberBentoPalette(
+                    if (permissionDenied) BentoTone.WARM_PEACH else BentoTone.SKY_BLUE
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                ExpressiveIconBadge(
+                    icon = if (permissionDenied) Icons.Rounded.WarningAmber else Icons.Rounded.FolderOpen,
+                    shape = BentoOrganicShape.SCALLOP_FLOWER,
+                    containerColor = emblemPalette.container,
+                    iconTint = emblemPalette.badgeIcon,
+                    size = emblemSize,
+                    iconSize = if (metrics.isCompactHeight) 32.dp else 42.dp,
+                    contentDescription = "Video access permission"
+                )
+
+                Spacer(modifier = Modifier.height(if (metrics.isCompactHeight) 14.dp else 22.dp))
                 Text(
-                    text = if (permissionDenied) "Grant Permission Again" else "Allow Access to All Videos",
-                    style = MaterialTheme.typography.titleMedium
+                    text = if (permissionDenied) {
+                        stringResource(R.string.permission_denied_title)
+                    } else {
+                        stringResource(R.string.permission_title)
+                    },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
                 )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onPickSafFolder,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("select_saf_folder_button"),
-                shape = RoundedCornerShape(999.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CreateNewFolder,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Select Specific Folder (SAF)",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            if (permissionDenied) {
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onOpenSystemSettings,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("open_app_settings_button"),
-                    shape = RoundedCornerShape(999.dp)
+                Text(
+                    text = if (permissionDenied) {
+                        stringResource(R.string.permission_denied_desc)
+                    } else {
+                        stringResource(R.string.permission_desc)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+                val privacyPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = privacyPalette.container,
+                    border = BorderStroke(1.dp, privacyPalette.border)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open Android App Settings")
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        PermissionBullet(
+                            text = "Automatically scans all authorized device video & photo folders via Android MediaStore",
+                            tint = privacyPalette.badgeIcon,
+                            textColor = privacyPalette.onContainer
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PermissionBullet(
+                            text = "Supports Storage Access Framework (SAF) to add any custom folder & subfolders",
+                            tint = privacyPalette.badgeIcon,
+                            textColor = privacyPalette.onContainer
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PermissionBullet(
+                            text = "100% private — your videos never leave your device",
+                            tint = privacyPalette.badgeIcon,
+                            textColor = privacyPalette.onContainer
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(
-                onClick = onContinueLater,
-                modifier = Modifier.testTag("skip_permission_button")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "Continue to Home",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Button(
+                    onClick = onRequestPermission,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("grant_video_permission_button"),
+                    shape = RoundedCornerShape(999.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = if (permissionDenied) Icons.Rounded.Refresh else Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (permissionDenied) "Grant Permission Again" else "Allow Access to All Videos",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onPickSafFolder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("select_saf_folder_button"),
+                    shape = RoundedCornerShape(999.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CreateNewFolder,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Select Specific Folder (SAF)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                if (permissionDenied) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onOpenSystemSettings,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("open_app_settings_button"),
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open Android App Settings")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = onContinueLater,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("skip_permission_button")
+                ) {
+                    Text(
+                        text = "Continue to Home",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

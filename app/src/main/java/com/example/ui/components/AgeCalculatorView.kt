@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -408,13 +411,22 @@ fun AgeCalculatorView(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val shouldStack = metrics.isNarrowPhone || metrics.isLargeFont
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 680.dp)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         // 1. Hero Exact Age & Next Birthday Ring Card
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -477,15 +489,18 @@ fun AgeCalculatorView(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.age_exact_age_label),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .padding(end = 8.dp)
                             )
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
@@ -493,7 +508,8 @@ fun AgeCalculatorView(
                                     tertiaryColor.copy(alpha = 0.22f)
                                 } else {
                                     primaryColor.copy(alpha = 0.15f)
-                                }
+                                },
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -519,19 +535,16 @@ fun AgeCalculatorView(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = if (result.isBirthdayToday) tertiaryColor else primaryColor,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        val ageHeadlineBlock: @Composable (Modifier) -> Unit = { blockMod ->
                             Column(
-                                modifier = Modifier.weight(1f),
+                                modifier = blockMod,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 AnimatedContent(
@@ -573,10 +586,9 @@ fun AgeCalculatorView(
                                     )
                                 }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            // Custom Canvas Birthday Year Progress Ring
+                        val birthdayRingBlock: @Composable () -> Unit = {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.size(92.dp)
@@ -615,81 +627,104 @@ fun AgeCalculatorView(
                             }
                         }
 
+                        if (shouldStack) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ageHeadlineBlock(Modifier.fillMaxWidth())
+                                birthdayRingBlock()
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                ageHeadlineBlock(Modifier.weight(1f))
+                                Spacer(modifier = Modifier.width(12.dp))
+                                birthdayRingBlock()
+                            }
+                        }
+
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                         // Next Birthday & Born Day Strip
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        AdaptiveSplitOrStack(
+                            shouldStack = shouldStack,
+                            spacing = 10.dp,
+                            first = { cardMod ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    modifier = cardMod
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.age_next_birthday),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = if (result.isBirthdayToday) {
-                                            stringResource(R.string.age_today_label)
-                                        } else {
-                                            "${result.nextBirthdayMonths}m ${result.nextBirthdayDays}d"
-                                        },
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = primaryColor
-                                    )
-                                    Text(
-                                        text = "${result.nextBirthdayDayOfWeek} • ${result.nextBirthdayDateLabel}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.age_next_birthday),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = if (result.isBirthdayToday) {
+                                                stringResource(R.string.age_today_label)
+                                            } else {
+                                                "${result.nextBirthdayMonths}m ${result.nextBirthdayDays}d"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryColor
+                                        )
+                                        Text(
+                                            text = "${result.nextBirthdayDayOfWeek} • ${result.nextBirthdayDateLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            },
+                            second = { cardMod ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    modifier = cardMod
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.age_born_on_label),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = result.bornDayOfWeek,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (result.isLeapBirthYear) {
+                                                "${dobDate.formatted()} • Leap Year"
+                                            } else {
+                                                dobDate.formatted()
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.age_born_on_label),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = result.bornDayOfWeek,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = if (result.isLeapBirthYear) {
-                                            "${dobDate.formatted()} • Leap Year"
-                                        } else {
-                                            dobDate.formatted()
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -708,25 +743,31 @@ fun AgeCalculatorView(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.age_dob_label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp)
                     )
                     Surface(
                         onClick = { activeDialog = ActiveDateDialog.DOB },
                         shape = RoundedCornerShape(999.dp),
                         color = primaryColor.copy(alpha = 0.14f),
-                        modifier = Modifier.testTag("age_pick_dob_button")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .align(Alignment.CenterVertically)
+                            .testTag("age_pick_dob_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -740,16 +781,20 @@ fun AgeCalculatorView(
                                 text = dobDate.formatted(),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = primaryColor
+                                color = primaryColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
                 // Quick Direct Type DD / MM / YYYY inputs for instant birth date entry
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = if (metrics.isNarrowPhone && metrics.isLargeFont) 2 else 3
                 ) {
                     OutlinedTextField(
                         value = dobDayText,
@@ -764,6 +809,7 @@ fun AgeCalculatorView(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .widthIn(min = 78.dp)
                             .testTag("age_dob_day_input")
                     )
                     OutlinedTextField(
@@ -779,6 +825,7 @@ fun AgeCalculatorView(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .widthIn(min = 78.dp)
                             .testTag("age_dob_month_input")
                     )
                     OutlinedTextField(
@@ -794,6 +841,7 @@ fun AgeCalculatorView(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1.35f)
+                            .widthIn(min = 104.dp)
                             .testTag("age_dob_year_input")
                     )
                 }
@@ -804,6 +852,7 @@ fun AgeCalculatorView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f))
                         .clickable { activeDialog = ActiveDateDialog.TARGET }
@@ -840,14 +889,17 @@ fun AgeCalculatorView(
                         )
                     }
                     if (targetDate != today) {
+                        Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             onClick = { targetDate = today },
                             shape = RoundedCornerShape(999.dp),
                             color = primaryColor.copy(alpha = 0.16f),
-                            modifier = Modifier.testTag("age_set_today_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("age_set_today_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -861,7 +913,9 @@ fun AgeCalculatorView(
                                     text = stringResource(R.string.age_today_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = primaryColor
+                                    color = primaryColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -1020,76 +1074,84 @@ fun AgeCalculatorView(
             }
 
             // 5. Copy Summary & Reset Actions
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = {
-                        val summaryText = buildString {
-                            appendLine("FAZA Player — Age Calculator Summary")
-                            appendLine("Date of Birth: ${dobDate.formatted()} (${result.bornDayOfWeek})")
-                            appendLine("As of Date: ${targetDate.formatted()}")
-                            appendLine("Exact Age: ${result.years} Years, ${result.months} Months, ${result.days} Days")
-                            appendLine("Zodiac Sign: ${result.zodiacSign}")
-                            appendLine(
-                                if (result.isBirthdayToday) {
-                                    "Next Birthday: Today! Happy Birthday!"
-                                } else {
-                                    "Next Birthday: ${result.nextBirthdayMonths}m ${result.nextBirthdayDays}d (${result.nextBirthdayDayOfWeek}, ${result.nextBirthdayDateLabel})"
-                                }
-                            )
-                            appendLine("Total Months: ${formatWholeNumber(result.totalMonths)}")
-                            appendLine("Total Weeks: ${formatWholeNumber(result.totalWeeks)}")
-                            appendLine("Total Days: ${formatWholeNumber(result.totalDays)}")
-                            append("Total Hours: ${formatWholeNumber(result.totalHours)}")
-                        }
-                        clipboardManager.setText(AnnotatedString(summaryText))
-                        copiedRecently = true
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("age_copy_summary_button")
-                ) {
-                    Icon(
-                        imageVector = if (copiedRecently) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                        contentDescription = stringResource(R.string.age_copy_summary),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (copiedRecently) {
-                            stringResource(R.string.gst_copied)
-                        } else {
-                            stringResource(R.string.age_copy_summary)
-                        }
-                    )
+            AdaptiveSplitOrStack(
+                shouldStack = shouldStack,
+                spacing = 10.dp,
+                first = { btnMod ->
+                    FilledTonalButton(
+                        onClick = {
+                            val summaryText = buildString {
+                                appendLine("FAZA Player — Age Calculator Summary")
+                                appendLine("Date of Birth: ${dobDate.formatted()} (${result.bornDayOfWeek})")
+                                appendLine("As of Date: ${targetDate.formatted()}")
+                                appendLine("Exact Age: ${result.years} Years, ${result.months} Months, ${result.days} Days")
+                                appendLine("Zodiac Sign: ${result.zodiacSign}")
+                                appendLine(
+                                    if (result.isBirthdayToday) {
+                                        "Next Birthday: Today! Happy Birthday!"
+                                    } else {
+                                        "Next Birthday: ${result.nextBirthdayMonths}m ${result.nextBirthdayDays}d (${result.nextBirthdayDayOfWeek}, ${result.nextBirthdayDateLabel})"
+                                    }
+                                )
+                                appendLine("Total Months: ${formatWholeNumber(result.totalMonths)}")
+                                appendLine("Total Weeks: ${formatWholeNumber(result.totalWeeks)}")
+                                appendLine("Total Days: ${formatWholeNumber(result.totalDays)}")
+                                append("Total Hours: ${formatWholeNumber(result.totalHours)}")
+                            }
+                            clipboardManager.setText(AnnotatedString(summaryText))
+                            copiedRecently = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("age_copy_summary_button")
+                    ) {
+                        Icon(
+                            imageVector = if (copiedRecently) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = stringResource(R.string.age_copy_summary),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (copiedRecently) {
+                                stringResource(R.string.gst_copied)
+                            } else {
+                                stringResource(R.string.age_copy_summary)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                second = { btnMod ->
+                    OutlinedButton(
+                        onClick = {
+                            syncDobInputs(defaultDob)
+                            targetDate = today
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("age_reset_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.gst_reset_defaults),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.gst_reset_defaults),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-
-                OutlinedButton(
-                    onClick = {
-                        syncDobInputs(defaultDob)
-                        targetDate = today
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("age_reset_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(R.string.gst_reset_defaults),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.gst_reset_defaults))
-                }
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        }
     }
 }
 

@@ -9,13 +9,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,12 +73,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoOrganicShape
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.vault.VaultLockState
@@ -180,6 +188,8 @@ fun PrivateVaultLockScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding()
     ) {
         // Minimal Top Header
         Row(
@@ -190,7 +200,9 @@ fun PrivateVaultLockScreen(
         ) {
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.testTag("vault_lock_back_button")
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("vault_lock_back_button")
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -198,11 +210,12 @@ fun PrivateVaultLockScreen(
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
-            Text(
+            AutoFitText(
                 text = "Private Vault",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                minVisualSizeDp = 10.dp,
                 modifier = Modifier.weight(1f)
             )
             Surface(
@@ -221,12 +234,13 @@ fun PrivateVaultLockScreen(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(
+                    AutoFitText(
                         text = "AES-256",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = JetBrainsMonoFamily,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minVisualSizeDp = 7.5.dp
                     )
                 }
             }
@@ -235,20 +249,33 @@ fun PrivateVaultLockScreen(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center
         ) {
-            Column(
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val keySize = if (metrics.isCompactHeight || metrics.isNarrowPhone) 56.dp else 68.dp
+            val rowGap = if (metrics.isCompactHeight) 10.dp else 14.dp
+            val colGap = if (metrics.isCompactHeight || metrics.isNarrowPhone) 16.dp else 22.dp
+            val containerMaxWidth = if (metrics.isTabletOrFoldable) 420.dp else 360.dp
+
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 360.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.Center
             ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = containerMaxWidth)
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = if (metrics.isNarrowPhone) 16.dp else 24.dp,
+                            vertical = if (metrics.isCompactHeight) 12.dp else 20.dp
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 // Expressive Sage Green Shield Emblem
                 val shieldPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
                 ExpressiveIconBadge(
@@ -394,14 +421,15 @@ fun PrivateVaultLockScreen(
                 )
                 val bottomDigit = shuffledDigits[9]
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(rowGap),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     rows.forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(colGap)) {
                             row.forEach { digit ->
                                 PinDigitKey(
                                     label = digit.toString(),
+                                    keySize = keySize,
                                     enabled = !keypadDisabled,
                                     onClick = { handleDigit(digit) }
                                 )
@@ -409,11 +437,11 @@ fun PrivateVaultLockScreen(
                         }
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(colGap),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(68.dp),
+                            modifier = Modifier.size(keySize),
                             contentAlignment = Alignment.Center
                         ) {
                             when {
@@ -426,7 +454,7 @@ fun PrivateVaultLockScreen(
                                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                                         ),
                                         modifier = Modifier
-                                            .size(68.dp)
+                                            .size(keySize)
                                             .clip(CircleShape)
                                             .clickable(enabled = !keypadDisabled) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -451,12 +479,15 @@ fun PrivateVaultLockScreen(
                                     TextButton(
                                         onClick = { showRecoveryDialog = true },
                                         enabled = !isAuthBusy,
-                                        modifier = Modifier.testTag("vault_forgot_pin_button")
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("vault_forgot_pin_button")
                                     ) {
-                                        Text(
+                                        AutoFitText(
                                             text = "Reset",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            minVisualSizeDp = 8.dp
                                         )
                                     }
                                 }
@@ -464,6 +495,7 @@ fun PrivateVaultLockScreen(
                         }
                         PinDigitKey(
                             label = bottomDigit.toString(),
+                            keySize = keySize,
                             enabled = !keypadDisabled,
                             onClick = { handleDigit(bottomDigit) }
                         )
@@ -472,7 +504,7 @@ fun PrivateVaultLockScreen(
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
-                                .size(68.dp)
+                                .size(keySize)
                                 .clip(CircleShape)
                                 .clickable(enabled = !keypadDisabled) { handleBackspace() }
                                 .testTag("vault_pin_backspace")
@@ -537,6 +569,7 @@ fun PrivateVaultLockScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -560,6 +593,7 @@ fun PrivateVaultLockScreen(
 @Composable
 private fun PinDigitKey(
     label: String,
+    keySize: Dp = 68.dp,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -571,7 +605,7 @@ private fun PinDigitKey(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
         ),
         modifier = Modifier
-            .size(68.dp)
+            .size(keySize)
             .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .testTag("vault_pin_key_$label")
@@ -612,6 +646,7 @@ fun RecoveryCodeModal(
         },
         text = {
             Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -630,18 +665,21 @@ fun RecoveryCodeModal(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        AutoFitText(
                             text = recoveryCode,
                             style = MaterialTheme.typography.titleLarge,
                             fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.5.sp,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.testTag("vault_recovery_code_value")
+                            minVisualSizeDp = 9.5.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("vault_recovery_code_value")
                         )
                         IconButton(
                             onClick = {
@@ -649,7 +687,9 @@ fun RecoveryCodeModal(
                                 cm.setPrimaryClip(ClipData.newPlainText("Vault Recovery Code", recoveryCode))
                                 Toast.makeText(context, "Recovery code copied", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.testTag("vault_copy_recovery_code")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("vault_copy_recovery_code")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ContentCopy,
@@ -664,7 +704,9 @@ fun RecoveryCodeModal(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("vault_recovery_code_saved_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vault_recovery_code_saved_button")
             ) {
                 Text("I've Saved It")
             }
@@ -703,7 +745,12 @@ private fun PinRecoveryResetDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 when (mode) {
                     0 -> {
                         Text(
@@ -899,7 +946,12 @@ fun ChangePinDialog(
         },
         title = { Text("Change Vault PIN") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = currentPin,
                     onValueChange = { currentPin = it.filter(Char::isDigit).take(4); errorMsg = null },
@@ -937,7 +989,10 @@ fun ChangePinDialog(
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Cancel")
             }
         },
@@ -954,7 +1009,9 @@ fun ChangePinDialog(
                         }
                     }
                 },
-                modifier = Modifier.testTag("vault_save_new_pin_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vault_save_new_pin_button")
             ) {
                 Text("Update PIN")
             }

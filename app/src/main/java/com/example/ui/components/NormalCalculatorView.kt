@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -212,28 +214,36 @@ fun NormalCalculatorView(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Display Panel
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val keyMinHeight = if (metrics.isCompactHeight) 50.dp else 64.dp
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("normal_calc_display_card")
+                .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 10.dp else 14.dp)
         ) {
-            Column(
+            // Display Panel
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.End
+                    .testTag("normal_calc_display_card")
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = if (metrics.isCompactHeight) 14.dp else 22.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
                 Text(
                     text = expression.ifEmpty { "0" },
                     style = MaterialTheme.typography.titleLarge,
@@ -289,7 +299,7 @@ fun NormalCalculatorView(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
@@ -332,7 +342,7 @@ fun NormalCalculatorView(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = keyMinHeight)
                                 .testTag("calc_key_${key.tag}")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -358,6 +368,7 @@ fun NormalCalculatorView(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 

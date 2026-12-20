@@ -13,19 +13,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Close
@@ -48,8 +54,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -242,44 +247,49 @@ fun MusicMiniPlayerBar(
                                             .background(LiveStatusGreen)
                                     )
                                 }
-                                Text(
+                                AutoFitText(
                                     text = track.title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    minVisualSizeDp = 9.dp,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
-                            Text(
+                            AutoFitText(
                                 text = "${track.artist} • ${formatDuration(playbackState.positionMs)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                minVisualSizeDp = 7.5.dp,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
 
                         Spacer(modifier = Modifier.width(4.dp))
 
-                        FilledIconButton(
-                            onClick = onTogglePlayPause,
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            modifier = Modifier
-                                .size(38.dp)
-                                .testTag("mini_player_play_pause")
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (playbackState.isPlaying) "Pause Music" else "Play Music",
-                                modifier = Modifier.size(21.dp)
-                            )
+                            FilledIconButton(
+                                onClick = onTogglePlayPause,
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("mini_player_play_pause")
+                            ) {
+                                Icon(
+                                    imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (playbackState.isPlaying) "Pause Music" else "Play Music",
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
                         }
 
                         IconButton(
@@ -355,7 +365,9 @@ fun MusicNowPlayingSheet(
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
                 .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 26.dp)
                 .testTag("music_now_playing_sheet"),
@@ -507,7 +519,7 @@ fun MusicNowPlayingSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Seek bar with current time and total duration
-            Slider(
+            FazaSlider(
                 value = effectivePosMs.toFloat().coerceIn(0f, durationMs.toFloat()),
                 onValueChange = {
                     isDraggingSlider = true
@@ -518,11 +530,8 @@ fun MusicNowPlayingSheet(
                     onSeekTo(sliderValueMs.toLong())
                 },
                 valueRange = 0f..durationMs.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("music_seek_slider")
@@ -640,7 +649,7 @@ fun MusicNowPlayingSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MusicCrossfadeSheet(
     crossfadeSeconds: Int,
@@ -666,7 +675,9 @@ fun MusicCrossfadeSheet(
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
                 .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 28.dp)
                 .testTag("music_crossfade_sheet"),
@@ -689,7 +700,10 @@ fun MusicCrossfadeSheet(
                     Text(
                         text = stringResource(R.string.music_crossfade_subtitle),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -740,7 +754,7 @@ fun MusicCrossfadeSheet(
                                 MaterialTheme.colorScheme.surfaceVariant
                             }
                         ) {
-                            Text(
+                            AutoFitText(
                                 text = if (isEnabled) "${crossfadeSeconds}s" else stringResource(R.string.music_crossfade_off),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontFamily = JetBrainsMonoFamily,
@@ -750,8 +764,7 @@ fun MusicCrossfadeSheet(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                maxLines = 1,
-                                softWrap = false,
+                                minVisualSizeDp = 8.dp,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 4.dp)
                                     .testTag("music_crossfade_value_label")
@@ -761,7 +774,7 @@ fun MusicCrossfadeSheet(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Slider(
+                    FazaSlider(
                         value = crossfadeSeconds.toFloat(),
                         onValueChange = { raw ->
                             val rounded = raw.roundToInt().coerceIn(0, 12)
@@ -771,11 +784,8 @@ fun MusicCrossfadeSheet(
                         },
                         valueRange = 0f..12f,
                         steps = 11,
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                        ),
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("music_crossfade_slider")
@@ -806,10 +816,11 @@ fun MusicCrossfadeSheet(
                 }
             }
 
-            // Quick Preset Chips
-            Row(
+            // Quick Preset Chips (wraps cleanly under large font scales)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 presets.forEach { presetSec ->
                     val selected = crossfadeSeconds == presetSec
@@ -827,24 +838,27 @@ fun MusicCrossfadeSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
+                            .widthIn(min = 56.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("music_crossfade_preset_$presetSec")
                     ) {
                         Box(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            AutoFitText(
                                 text = if (presetSec == 0) "Off" else "${presetSec}s",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                minVisualSizeDp = 8.dp,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
-                                }
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

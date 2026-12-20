@@ -7,13 +7,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,8 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -93,12 +100,14 @@ import com.example.R
 import com.example.data.model.GitHubReleaseEntry
 import com.example.data.model.UpdateInfo
 import com.example.data.repository.UpdateRepository
+import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.BentoTone
 import com.example.ui.components.FazaLogoBadge
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.openEmailIntent
 import com.example.ui.components.openExternalUrl
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.util.AndroidCompatHelper
 import com.example.util.ApkDownloadState
@@ -176,30 +185,36 @@ fun AboutUpdateScreen(
     val cardBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        FreshSubScreenHeader(
-            title = "About & Update",
-            subtitle = "Releases, support & legal info",
-            onBack = onBack,
-            backTestTag = "about_back_button",
-            badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.6" },
-            modifier = Modifier.widthIn(max = 580.dp)
-        )
-
-        LazyColumn(
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 580.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            FreshSubScreenHeader(
+                title = "About & Update",
+                subtitle = "Releases, support & legal info",
+                onBack = onBack,
+                backTestTag = "about_back_button",
+                badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.7" },
+                modifier = Modifier.widthIn(max = 580.dp)
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 580.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             // 1. App Identity & Build Info Fresh Hero Card
             item(key = "about_hero") {
                 val heroPalette = rememberBentoPalette(BentoTone.SKY_BLUE)
@@ -245,7 +260,6 @@ fun AboutUpdateScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = heroPalette.pillText,
                                     maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                 )
@@ -287,77 +301,75 @@ fun AboutUpdateScreen(
                 }
             }
 
-            // 2. Primary Actions (Equal 2-column Pill Row)
+            // 2. Primary Actions (Equal 2-column Pill Row, stacks on narrow screens / large fonts)
             item(key = "update_actions") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = onOpenCheckUpdate,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("about_check_update_button"),
-                        shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Check Update",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Surface(
-                        onClick = onOpenWhatsNew,
-                        shape = RoundedCornerShape(999.dp),
-                        color = cardColor,
-                        border = BorderStroke(1.dp, cardBorderColor),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("about_whats_new_button")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                AdaptiveSplitOrStack(
+                    shouldStack = metrics.isNarrowPhone || metrics.isLargeFont,
+                    spacing = 12.dp,
+                    first = { itemModifier ->
+                        Button(
+                            onClick = onOpenCheckUpdate,
+                            modifier = itemModifier
+                                .heightIn(min = 48.dp)
+                                .testTag("about_check_update_button"),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                imageVector = Icons.Rounded.SystemUpdate,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "What's New",
+                                text = "Check Update",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    },
+                    second = { itemModifier ->
+                        Surface(
+                            onClick = onOpenWhatsNew,
+                            shape = RoundedCornerShape(999.dp),
+                            color = cardColor,
+                            border = BorderStroke(1.dp, cardBorderColor),
+                            modifier = itemModifier
+                                .heightIn(min = 48.dp)
+                                .testTag("about_whats_new_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "What's New",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
-                }
+                )
             }
 
             // 3. Guide & Support (Grouped List Card)
@@ -433,7 +445,10 @@ fun AboutUpdateScreen(
                                     Text(
                                         text = stringResource(R.string.upi_support_card_subtitle),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        softWrap = true,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = FazaContactLinks.UPI_ID,
@@ -454,7 +469,7 @@ fun AboutUpdateScreen(
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(48.dp)
                                         .testTag("about_upi_copy_quick_button")
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -462,7 +477,7 @@ fun AboutUpdateScreen(
                                             imageVector = if (upiCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                                             contentDescription = stringResource(R.string.upi_copy_action),
                                             tint = if (upiCopied) LiveStatusGreen else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -578,6 +593,7 @@ fun AboutUpdateScreen(
                 MadeInIndiaCard()
             }
         }
+        }
     }
 }
 
@@ -636,7 +652,10 @@ private fun AboutGroupedActionRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
@@ -678,6 +697,7 @@ private fun MadeInIndiaCard() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeveloperMetaRow(
     label: String,
@@ -685,17 +705,17 @@ private fun DeveloperMetaRow(
     useMonoValue: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.padding(end = 12.dp)
         )
-        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.labelLarge,
@@ -770,29 +790,35 @@ fun BuyMeACoffeeScreen(onBack: () -> Unit) {
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         FreshSubScreenHeader(
             title = stringResource(R.string.buy_me_coffee_title),
             subtitle = "Support FAZA Player development",
             onBack = onBack,
-            backTestTag = "coffee_back_button"
+            backTestTag = "coffee_back_button",
+            modifier = Modifier.widthIn(max = 580.dp)
         )
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 540.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 border = BorderStroke(1.dp, CoffeeGold.copy(alpha = 0.45f)),
                 shadowElevation = 1.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(26.dp),
+                    modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
@@ -828,9 +854,10 @@ fun BuyMeACoffeeScreen(onBack: () -> Unit) {
                         onClick = { openExternalUrl(context, FazaContactLinks.BUY_ME_A_COFFEE) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("buy_me_a_coffee_external_button"),
                         shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CoffeeGold,
                             contentColor = CoffeeBrown
@@ -841,14 +868,18 @@ fun BuyMeACoffeeScreen(onBack: () -> Unit) {
                         Text(
                             text = stringResource(R.string.buy_me_coffee_cta),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "Opens buymeacoffee.com/FGa6Tc98UN externally",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -874,55 +905,65 @@ fun CheckUpdateScreen(
         if (updateInfo == null) onCheckUpdates()
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .testTag("github_update_screen")
     ) {
-        FreshSubScreenHeader(
-            title = stringResource(R.string.github_update_screen_title),
-            subtitle = updateInfo?.repositoryName ?: UpdateRepository.GITHUB_REPO_SLUG,
-            onBack = onBack,
-            backTestTag = "update_back_button",
-            trailingContent = {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                    ),
-                    shadowElevation = 1.dp
-                ) {
-                    IconButton(
-                        onClick = {
-                            openExternalUrl(
-                                context,
-                                updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
-                            )
-                        },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .testTag("update_open_github_repo_button")
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            FreshSubScreenHeader(
+                title = stringResource(R.string.github_update_screen_title),
+                subtitle = updateInfo?.repositoryName ?: UpdateRepository.GITHUB_REPO_SLUG,
+                onBack = onBack,
+                backTestTag = "update_back_button",
+                modifier = Modifier.widthIn(max = 580.dp),
+                trailingContent = {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        ),
+                        shadowElevation = 1.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = stringResource(R.string.github_update_browse_releases),
-                            modifier = Modifier.size(20.dp)
-                        )
+                        IconButton(
+                            onClick = {
+                                openExternalUrl(
+                                    context,
+                                    updateInfo?.releaseUrl ?: UpdateRepository.OFFICIAL_GITHUB_LATEST_RELEASE
+                                )
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("update_open_github_repo_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = stringResource(R.string.github_update_browse_releases),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
-            }
-        )
+            )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 580.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item(key = "version_status_card") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -1015,11 +1056,11 @@ fun CheckUpdateScreen(
                         )
                         if (!updateInfo?.apkAssetName.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            val sizeSuffix = UpdateRepository.formatFileSize(updateInfo?.apkSizeBytes ?: 0L)
+                            val sizeSuffix = UpdateRepository.formatFileSize(updateInfo.apkSizeBytes)
                             val assetLabel = if (sizeSuffix.isNotBlank()) {
-                                "${updateInfo?.apkAssetName} ($sizeSuffix)"
+                                "${updateInfo.apkAssetName} ($sizeSuffix)"
                             } else {
-                                updateInfo?.apkAssetName.orEmpty()
+                                updateInfo.apkAssetName.orEmpty()
                             }
                             DeveloperMetaRow("APK Package", assetLabel)
                         }
@@ -1061,9 +1102,10 @@ fun CheckUpdateScreen(
                                 enabled = !isDownloading,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("update_now_official_button"),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
@@ -1076,7 +1118,10 @@ fun CheckUpdateScreen(
                                         isDownloading -> stringResource(R.string.github_update_downloading)
                                         updateInfo.apkDownloadUrl != null -> stringResource(R.string.github_update_download_apk)
                                         else -> stringResource(R.string.github_update_open_release)
-                                    }
+                                    },
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (updateInfo.apkDownloadUrl != null) {
@@ -1085,9 +1130,10 @@ fun CheckUpdateScreen(
                                     onClick = { openExternalUrl(context, updateInfo.releaseUrl) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("view_release_github_button"),
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = RoundedCornerShape(16.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -1095,7 +1141,12 @@ fun CheckUpdateScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.github_update_open_release))
+                                    Text(
+                                        text = stringResource(R.string.github_update_open_release),
+                                        maxLines = 2,
+                                        textAlign = TextAlign.Center,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -1118,9 +1169,10 @@ fun CheckUpdateScreen(
                                 enabled = !isChecking,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("check_for_updates_button"),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
@@ -1129,7 +1181,10 @@ fun CheckUpdateScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    if (isChecking) "Checking..." else stringResource(R.string.github_update_check_now)
+                                    text = if (isChecking) "Checking..." else stringResource(R.string.github_update_check_now),
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
@@ -1142,9 +1197,10 @@ fun CheckUpdateScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("browse_github_releases_button"),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -1152,7 +1208,12 @@ fun CheckUpdateScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.github_update_browse_releases))
+                                Text(
+                                    text = stringResource(R.string.github_update_browse_releases),
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -1254,7 +1315,7 @@ fun CheckUpdateScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
-                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -1268,16 +1329,21 @@ fun CheckUpdateScreen(
                             Text(
                                 text = highlight.description,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             }
         }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GitHubReleaseRowCard(
     release: GitHubReleaseEntry,
@@ -1298,10 +1364,10 @@ private fun GitHubReleaseRowCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -1355,11 +1421,11 @@ private fun GitHubReleaseRowCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = release.releaseDate,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
             }
             Text(
@@ -1385,7 +1451,8 @@ private fun GitHubReleaseRowCard(
                     OutlinedButton(
                         onClick = onDownloadApk,
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
@@ -1456,7 +1523,10 @@ fun UpdateAvailablePopupDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "A new FAZA Player release is ready on GitHub (${updateInfo.repositoryName}).",
                     style = MaterialTheme.typography.bodyMedium
@@ -1667,7 +1737,8 @@ private fun DirectDownloadProgressCard(
                             text = byteSummary,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
+                            softWrap = true,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
@@ -1716,7 +1787,7 @@ private fun DirectDownloadProgressCard(
                             onClick = onOpenDownloads,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("open_downloads_after_update_button"),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -1726,7 +1797,12 @@ private fun DirectDownloadProgressCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.github_update_open_downloads))
+                            Text(
+                                text = stringResource(R.string.github_update_open_downloads),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -1753,11 +1829,16 @@ private fun DirectDownloadProgressCard(
                             onClick = onRetry,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("retry_direct_download_button"),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(stringResource(R.string.github_update_retry_download))
+                            Text(
+                                text = stringResource(R.string.github_update_retry_download),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -1792,7 +1873,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
         },
         text = {
             LazyColumn(
-                modifier = Modifier.height(340.dp),
+                modifier = Modifier.heightIn(max = 340.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(UpdateRepository.currentVersionHighlights) { item ->
@@ -1829,7 +1910,10 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                             Text(
                                 text = item.description,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1839,7 +1923,9 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("whats_new_got_it_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("whats_new_got_it_button")
             ) {
                 Text("Awesome!")
             }

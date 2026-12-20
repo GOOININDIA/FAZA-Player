@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="faza_doc_files"
+        path="faza_doc/" />
+    <cache-path
+        name="faza_doc_exports"
+        path="faza_doc_exports/" />
+    <files-path
+        name="faza_photos"
+        path="faza_photos/" />
+    <cache-path
+        name="status_share"
+        path="status_share/" />
+    <cache-path
+        name="photo_resize_share"
+        path="photo_resize_share/" />
+    <cache-path
+        name="faza_editor_share"
+        path="faza_editor_share/" />
+</paths>

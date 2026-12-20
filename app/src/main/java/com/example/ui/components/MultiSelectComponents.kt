@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,7 +93,8 @@ fun FreshSelectionTopBar(
         modifier = modifier
             .fillMaxWidth()
             .then(if (includeStatusBarsPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .displayCutoutPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         shape = RoundedCornerShape(22.dp),
         color = cs.surfaceContainerLowest,
         border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
@@ -125,34 +128,37 @@ fun FreshSelectionTopBar(
             Spacer(modifier = Modifier.width(6.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AutoFitText(
                     text = stringResource(R.string.multi_select_count, selectedCount),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = cs.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minVisualSizeDp = 9.5.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (totalCount > 0) {
-                    Text(
+                    AutoFitText(
                         text = stringResource(R.string.multi_select_of_total, totalCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 8.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             Surface(
                 onClick = onToggleSelectAll,
                 shape = RoundedCornerShape(14.dp),
                 color = if (allSelected) cs.surfaceContainerHigh else cs.primaryContainer.copy(alpha = 0.85f),
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .widthIn(max = 152.dp)
                     .testTag("${testTagPrefix}_selection_select_all")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -162,12 +168,13 @@ fun FreshSelectionTopBar(
                         tint = if (allSelected) cs.onSurfaceVariant else cs.onPrimaryContainer,
                         modifier = Modifier.size(18.dp)
                     )
-                    Text(
+                    AutoFitText(
                         text = stringResource(
                             if (allSelected) R.string.multi_select_deselect_all else R.string.multi_select_select_all
                         ),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (allSelected) cs.onSurfaceVariant else cs.onPrimaryContainer
+                        color = if (allSelected) cs.onSurfaceVariant else cs.onPrimaryContainer,
+                        minVisualSizeDp = 8.dp
                     )
                 }
             }
@@ -238,14 +245,14 @@ fun FreshSelectionActionBar(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 56.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable(
                                     enabled = action.enabled,
                                     role = Role.Button,
                                     onClick = action.onClick
                                 )
-                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .padding(horizontal = 3.dp, vertical = 6.dp)
                                 .testTag("${testTagPrefix}_action_${action.id}"),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -265,15 +272,16 @@ fun FreshSelectionActionBar(
                                 )
                             }
                             Spacer(modifier = Modifier.height(3.dp))
-                            Text(
+                            AutoFitText(
                                 text = action.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp
                                 ),
                                 color = activeTint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                textAlign = TextAlign.Center,
+                                minVisualSizeDp = 7.5.dp,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

@@ -64,6 +64,9 @@ class AppUpdateDownloader(private val context: Context) {
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
+                .setAllowedNetworkTypes(
+                    DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
+                )
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
 
@@ -178,8 +181,14 @@ class AppUpdateDownloader(private val context: Context) {
             DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Not enough storage space to download the update."
             DownloadManager.ERROR_HTTP_DATA_ERROR,
             DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Network interrupted while downloading from GitHub."
+            DownloadManager.ERROR_CANNOT_RESUME -> "Download interrupted and could not resume. Please retry."
+            DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Download storage is unavailable right now."
+            DownloadManager.ERROR_FILE_ERROR -> "Could not save the downloaded APK file."
             DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "APK already exists in Downloads."
-            else -> "Download could not be completed. Please try again."
+            403, 429 -> "GitHub temporarily limited this download (HTTP $reason). Try again shortly."
+            404 -> "Update file was not found on GitHub (HTTP 404)."
+            in 400..599 -> "Server error while downloading update (HTTP $reason)."
+            else -> "Download could not be completed. Check your internet connection and try again."
         }
     }
 

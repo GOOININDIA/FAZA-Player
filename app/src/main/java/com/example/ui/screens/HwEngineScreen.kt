@@ -18,14 +18,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -69,6 +73,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,11 +81,14 @@ import com.example.data.model.CustomAudioCodecProfile
 import com.example.data.model.CustomVideoCodecProfile
 import com.example.data.model.DecoderMode
 import com.example.data.model.HwSettings
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoTone
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshCardSurface
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
@@ -169,18 +177,23 @@ fun HwEngineScreen(
         DecoderMode.SOFTWARE -> "CPU-based decoding for maximum codec & format compatibility"
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth, maxHeight)
+        val stackControls = metrics.isNarrowPhone || metrics.isLargeFont
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
+                .imePadding()
         ) {
             FreshSubScreenHeader(
                 title = "HW Engine",
@@ -194,8 +207,8 @@ fun HwEngineScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Active Engine Overview Hero Card (Ice Cyan FreshActionCard)
                 item(key = "hw_engine_hero") {
@@ -242,55 +255,113 @@ fun HwEngineScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    DecoderModeTile(
-                                        label = "Auto",
-                                        icon = Icons.Rounded.AutoAwesome,
-                                        selected = hwSettings.decoderMode == DecoderMode.AUTO,
-                                        onClick = {
-                                            onUpdateHwSettings(
-                                                hwSettings.copy(
-                                                    decoderMode = DecoderMode.AUTO,
-                                                    hardwareAcceleration = true
-                                                )
+                                if (stackControls) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            DecoderModeTile(
+                                                label = "Auto",
+                                                icon = Icons.Rounded.AutoAwesome,
+                                                selected = hwSettings.decoderMode == DecoderMode.AUTO,
+                                                onClick = {
+                                                    onUpdateHwSettings(
+                                                        hwSettings.copy(
+                                                            decoderMode = DecoderMode.AUTO,
+                                                            hardwareAcceleration = true
+                                                        )
+                                                    )
+                                                },
+                                                testTag = "decoder_mode_auto",
+                                                modifier = Modifier.weight(1f)
                                             )
-                                        },
-                                        testTag = "decoder_mode_auto",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    DecoderModeTile(
-                                        label = "HW+",
-                                        icon = Icons.Rounded.Bolt,
-                                        selected = hwSettings.decoderMode == DecoderMode.HARDWARE,
-                                        onClick = {
-                                            onUpdateHwSettings(
-                                                hwSettings.copy(
-                                                    decoderMode = DecoderMode.HARDWARE,
-                                                    hardwareAcceleration = true
-                                                )
+                                            DecoderModeTile(
+                                                label = "HW+",
+                                                icon = Icons.Rounded.Bolt,
+                                                selected = hwSettings.decoderMode == DecoderMode.HARDWARE,
+                                                onClick = {
+                                                    onUpdateHwSettings(
+                                                        hwSettings.copy(
+                                                            decoderMode = DecoderMode.HARDWARE,
+                                                            hardwareAcceleration = true
+                                                        )
+                                                    )
+                                                },
+                                                testTag = "decoder_mode_hardware",
+                                                modifier = Modifier.weight(1f)
                                             )
-                                        },
-                                        testTag = "decoder_mode_hardware",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    DecoderModeTile(
-                                        label = "SW",
-                                        icon = Icons.Rounded.Memory,
-                                        selected = hwSettings.decoderMode == DecoderMode.SOFTWARE,
-                                        onClick = {
-                                            onUpdateHwSettings(
-                                                hwSettings.copy(
-                                                    decoderMode = DecoderMode.SOFTWARE,
-                                                    hardwareAcceleration = false
+                                        }
+                                        DecoderModeTile(
+                                            label = "SW",
+                                            icon = Icons.Rounded.Memory,
+                                            selected = hwSettings.decoderMode == DecoderMode.SOFTWARE,
+                                            onClick = {
+                                                onUpdateHwSettings(
+                                                    hwSettings.copy(
+                                                        decoderMode = DecoderMode.SOFTWARE,
+                                                        hardwareAcceleration = false
+                                                    )
                                                 )
-                                            )
-                                        },
-                                        testTag = "decoder_mode_software",
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                            },
+                                            testTag = "decoder_mode_software",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        DecoderModeTile(
+                                            label = "Auto",
+                                            icon = Icons.Rounded.AutoAwesome,
+                                            selected = hwSettings.decoderMode == DecoderMode.AUTO,
+                                            onClick = {
+                                                onUpdateHwSettings(
+                                                    hwSettings.copy(
+                                                        decoderMode = DecoderMode.AUTO,
+                                                        hardwareAcceleration = true
+                                                    )
+                                                )
+                                            },
+                                            testTag = "decoder_mode_auto",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        DecoderModeTile(
+                                            label = "HW+",
+                                            icon = Icons.Rounded.Bolt,
+                                            selected = hwSettings.decoderMode == DecoderMode.HARDWARE,
+                                            onClick = {
+                                                onUpdateHwSettings(
+                                                    hwSettings.copy(
+                                                        decoderMode = DecoderMode.HARDWARE,
+                                                        hardwareAcceleration = true
+                                                    )
+                                                )
+                                            },
+                                            testTag = "decoder_mode_hardware",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        DecoderModeTile(
+                                            label = "SW",
+                                            icon = Icons.Rounded.Memory,
+                                            selected = hwSettings.decoderMode == DecoderMode.SOFTWARE,
+                                            onClick = {
+                                                onUpdateHwSettings(
+                                                    hwSettings.copy(
+                                                        decoderMode = DecoderMode.SOFTWARE,
+                                                        hardwareAcceleration = false
+                                                    )
+                                                )
+                                            },
+                                            testTag = "decoder_mode_software",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -388,7 +459,7 @@ fun HwEngineScreen(
 
                                         // Video / Audio Segmented Switcher
                                         Surface(
-                                            shape = RoundedCornerShape(999.dp),
+                                            shape = RoundedCornerShape(if (stackControls) 20.dp else 999.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                                             border = BorderStroke(
                                                 1.dp,
@@ -396,29 +467,33 @@ fun HwEngineScreen(
                                             ),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Row(
+                                            AdaptiveSplitOrStack(
+                                                shouldStack = stackControls,
+                                                spacing = 6.dp,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(4.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                CustomCodecTargetTab(
-                                                    label = "Video Codec",
-                                                    icon = Icons.Rounded.Videocam,
-                                                    selected = customCodecTab == CustomCodecTarget.VIDEO,
-                                                    onClick = { customCodecTab = CustomCodecTarget.VIDEO },
-                                                    testTag = "hw_custom_codec_tab_video",
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                CustomCodecTargetTab(
-                                                    label = "Audio Codec",
-                                                    icon = Icons.Rounded.Audiotrack,
-                                                    selected = customCodecTab == CustomCodecTarget.AUDIO,
-                                                    onClick = { customCodecTab = CustomCodecTarget.AUDIO },
-                                                    testTag = "hw_custom_codec_tab_audio",
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
+                                                first = {
+                                                    CustomCodecTargetTab(
+                                                        label = "Video Codec",
+                                                        icon = Icons.Rounded.Videocam,
+                                                        selected = customCodecTab == CustomCodecTarget.VIDEO,
+                                                        onClick = { customCodecTab = CustomCodecTarget.VIDEO },
+                                                        testTag = "hw_custom_codec_tab_video",
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                },
+                                                second = {
+                                                    CustomCodecTargetTab(
+                                                        label = "Audio Codec",
+                                                        icon = Icons.Rounded.Audiotrack,
+                                                        selected = customCodecTab == CustomCodecTarget.AUDIO,
+                                                        onClick = { customCodecTab = CustomCodecTarget.AUDIO },
+                                                        testTag = "hw_custom_codec_tab_audio",
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                }
+                                            )
                                         }
 
                                         if (customCodecTab == CustomCodecTarget.VIDEO) {
@@ -593,10 +668,11 @@ private fun CustomCodecTargetTab(
 
     Row(
         modifier = modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(bgColor)
             .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -608,13 +684,12 @@ private fun CustomCodecTargetTab(
             modifier = Modifier.size(17.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
-        Text(
+        AutoFitText(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
-            maxLines = 1,
-            softWrap = false
+            minVisualSizeDp = 8.dp
         )
     }
 }
@@ -667,7 +742,10 @@ private fun CodecProfileOptionRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (selected) {
@@ -699,7 +777,7 @@ private fun CustomDecoderOverridePicker(
             value = value,
             onValueChange = onValueChange,
             label = { Text(label) },
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { AutoFitText(text = placeholder, minVisualSizeDp = 8.dp, modifier = Modifier.fillMaxWidth()) },
             singleLine = true,
             trailingIcon = if (value.isNotEmpty()) {
                 {
@@ -753,22 +831,22 @@ private fun CustomDecoderOverridePicker(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
+                                AutoFitText(
                                     text = decoder.name,
                                     fontFamily = SplineSansMonoFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    minVisualSizeDp = 7.5.dp,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                                 if (decoder.formatsLabel.isNotBlank()) {
-                                    Text(
+                                    AutoFitText(
                                         text = decoder.formatsLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        minVisualSizeDp = 7.5.dp,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }
@@ -837,6 +915,7 @@ private fun DecoderModeTile(
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         ),
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .tabPopScale(selected = selected)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
@@ -845,7 +924,7 @@ private fun DecoderModeTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 8.dp),
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -855,14 +934,15 @@ private fun DecoderModeTile(
                 tint = contentColor,
                 modifier = Modifier.size(22.dp)
             )
-            Text(
+            AutoFitText(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false
+                textAlign = TextAlign.Center,
+                minVisualSizeDp = 8.dp,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -928,7 +1008,10 @@ private fun HwEngineToggleRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

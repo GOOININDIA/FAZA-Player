@@ -6,17 +6,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,8 +30,7 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,6 +65,7 @@ import com.example.music.DEFAULT_MUSIC_EQ_BANDS
 import com.example.music.MusicEqBandSpec
 import com.example.music.MusicEqPreset
 import com.example.music.MusicPlayerSettings
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 import kotlin.math.abs
@@ -156,6 +160,7 @@ internal fun MusicEqualizerSettingsContent(
                         }
                     ),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clickable {
                             if (preset == MusicEqPreset.CUSTOM) {
                                 onUpdateMusicSettings(
@@ -177,20 +182,24 @@ internal fun MusicEqualizerSettingsContent(
                         }
                         .testTag("settings_eq_preset_${preset.name.lowercase()}")
                 ) {
-                    Text(
-                        text = preset.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = preset.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -230,31 +239,43 @@ internal fun MusicEqualizerSettingsContent(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DEFAULT_MUSIC_EQ_BANDS.forEach { spec ->
-                        val bandDb = activeBands.getOrElse(spec.index) { 0f }
-                        EqualizerBandFaderColumn(
-                            spec = spec,
-                            gainDb = bandDb,
-                            enabled = eqActive,
-                            onGainChange = { newDb ->
-                                val updatedBands = activeBands.toMutableList().apply {
-                                    this[spec.index] = newDb.coerceIn(EQ_MIN_DB, EQ_MAX_DB)
-                                }
-                                onUpdateMusicSettings(
-                                    musicSettings.copy(
-                                        equalizerEnabled = true,
-                                        equalizerPreset = MusicEqPreset.CUSTOM,
-                                        customEqBandsDb = updatedBands
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val eqMetrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+                    val trackHeight = if (eqMetrics.isCompactHeight) 128.dp else 162.dp
+                    val useHorizontalScroll = maxWidth < 310.dp || eqMetrics.isLargeFont
+                    Row(
+                        modifier = if (useHorizontalScroll) {
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
+                        horizontalArrangement = if (useHorizontalScroll) Arrangement.spacedBy(8.dp) else Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DEFAULT_MUSIC_EQ_BANDS.forEach { spec ->
+                            val bandDb = activeBands.getOrElse(spec.index) { 0f }
+                            EqualizerBandFaderColumn(
+                                spec = spec,
+                                gainDb = bandDb,
+                                enabled = eqActive,
+                                trackHeight = trackHeight,
+                                onGainChange = { newDb ->
+                                    val updatedBands = activeBands.toMutableList().apply {
+                                        this[spec.index] = newDb.coerceIn(EQ_MIN_DB, EQ_MAX_DB)
+                                    }
+                                    onUpdateMusicSettings(
+                                        musicSettings.copy(
+                                            equalizerEnabled = true,
+                                            equalizerPreset = MusicEqPreset.CUSTOM,
+                                            customEqBandsDb = updatedBands
+                                        )
                                     )
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                                },
+                                modifier = if (useHorizontalScroll) Modifier.width(64.dp) else Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -317,12 +338,12 @@ internal fun MusicEqualizerSettingsContent(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
             }
-            Slider(
+            FazaSlider(
                 value = musicSettings.bassBoostPercent.toFloat(),
                 onValueChange = { raw ->
                     val pct = ((raw / 5f).roundToInt() * 5).coerceIn(0, 100)
@@ -332,11 +353,8 @@ internal fun MusicEqualizerSettingsContent(
                 },
                 valueRange = 0f..100f,
                 steps = 19,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                ),
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_eq_bass_boost_slider")
@@ -496,6 +514,7 @@ private fun EqualizerBandFaderColumn(
     spec: MusicEqBandSpec,
     gainDb: Float,
     enabled: Boolean,
+    trackHeight: androidx.compose.ui.unit.Dp = 162.dp,
     onGainChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -539,11 +558,11 @@ private fun EqualizerBandFaderColumn(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Vertical Fader Track (48dp touch width x 162dp height)
+        // Vertical Fader Track (48dp touch width x adaptive height)
         Box(
             modifier = Modifier
                 .width(48.dp)
-                .height(162.dp)
+                .height(trackHeight)
                 .clip(RoundedCornerShape(14.dp))
                 .onSizeChanged { trackHeightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .pointerInput(spec.index) {
@@ -566,7 +585,7 @@ private fun EqualizerBandFaderColumn(
                     .padding(vertical = 12.dp)
             ) {
                 val centerX = size.width / 2f
-                val trackW = 6.dp.toPx()
+                val trackW = 7.dp.toPx()
                 val trackLeft = centerX - trackW / 2f
                 val midY = size.height / 2f
 
@@ -603,21 +622,18 @@ private fun EqualizerBandFaderColumn(
                     )
                 }
 
-                // Thumb outer halo + pill knob
+                // Crisp light thumb with colored ring (unified FAZA slider style)
                 val knobColor = if (enabled) primaryColor else Color.Gray
-                drawCircle(
-                    color = knobColor.copy(alpha = 0.24f),
-                    radius = 13.dp.toPx(),
-                    center = Offset(centerX, thumbY)
-                )
+                val outerRadiusPx = 10.dp.toPx()
+                val innerRadiusPx = (outerRadiusPx - 2.8.dp.toPx()).coerceAtLeast(2.dp.toPx())
                 drawCircle(
                     color = knobColor,
-                    radius = 8.5.dp.toPx(),
+                    radius = outerRadiusPx,
                     center = Offset(centerX, thumbY)
                 )
                 drawCircle(
-                    color = onPrimaryColor,
-                    radius = 3.dp.toPx(),
+                    color = Color(0xFFF4F2F6),
+                    radius = innerRadiusPx,
                     center = Offset(centerX, thumbY)
                 )
             }

@@ -9,8 +9,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,14 +22,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -34,6 +43,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -70,11 +80,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,21 +96,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -109,13 +130,16 @@ import com.example.doc.DocFilterPreset
 import com.example.doc.DocPointF
 import com.example.doc.FazaDocImageEngine
 import com.example.doc.FazaDocItem
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Interactive 4-Corner + Edge Border Cropper Screen (Screenshot 5).
@@ -146,7 +170,7 @@ fun FazaDocCropAdjustScreen(
 
     LaunchedEffect(rawImagePath, rotation) {
         previewBitmap = withContext(Dispatchers.IO) {
-            val bmp = FazaDocImageEngine.decodeSampledBitmap(rawImagePath, maxEdgePx = 1280)
+            val bmp = FazaDocImageEngine.decodeSampledBitmap(rawImagePath, maxEdgePx = 1800)
             bmp?.let { FazaDocImageEngine.rotateBitmap(it, rotation) }
         }
     }
@@ -155,21 +179,31 @@ fun FazaDocCropAdjustScreen(
         onUpdatePending(quad, filter, rotation, docName)
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(FazaDocStudioColors.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Interactive Image + Draggable Cobalt Perspective Border Handles
-        BoxWithConstraints(
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val isCompactH = metrics.isCompactHeight
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .widthIn(max = 840.dp)
         ) {
+            // Interactive Image + Draggable Cobalt Perspective Border Handles
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = metrics.horizontalPadding, vertical = if (isCompactH) 8.dp else 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
             val bmp = previewBitmap
             if (bmp == null) {
                 CircularProgressIndicator(color = FazaDocStudioColors.CobaltBright)
@@ -190,93 +224,126 @@ fun FazaDocCropAdjustScreen(
                 val density = LocalDensity.current
                 val dispWDp = with(density) { dispW.toDp() }
                 val dispHDp = with(density) { dispH.toDp() }
+                val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
+                val hitRadiusPx = with(density) { 42.dp.toPx().coerceAtLeast(96f) }
 
                 // Drag handle index: 0=TL, 1=TR, 2=BR, 3=BL, 4=Top, 5=Right, 6=Bottom, 7=Left
                 var activeHandle by remember { mutableIntStateOf(-1) }
+                var activePointerPos by remember { mutableStateOf(Offset.Zero) }
+
+                LaunchedEffect(bmp) {
+                    activeHandle = -1
+                }
+
+                val imgLeft = (maxW - dispW) / 2f
+                val imgTop = (maxH - dispH) / 2f
 
                 Box(
                     modifier = Modifier
-                        .size(dispWDp, dispHDp)
-                        .pointerInput(dispW, dispH) {
-                            detectDragGestures(
-                                onDragStart = { start ->
-                                    val pts = listOf(
-                                        Offset(quad.topLeft.x * dispW, quad.topLeft.y * dispH),
-                                        Offset(quad.topRight.x * dispW, quad.topRight.y * dispH),
-                                        Offset(quad.bottomRight.x * dispW, quad.bottomRight.y * dispH),
-                                        Offset(quad.bottomLeft.x * dispW, quad.bottomLeft.y * dispH),
-                                        Offset(((quad.topLeft.x + quad.topRight.x) / 2f) * dispW, ((quad.topLeft.y + quad.topRight.y) / 2f) * dispH),
-                                        Offset(((quad.topRight.x + quad.bottomRight.x) / 2f) * dispW, ((quad.topRight.y + quad.bottomRight.y) / 2f) * dispH),
-                                        Offset(((quad.bottomLeft.x + quad.bottomRight.x) / 2f) * dispW, ((quad.bottomLeft.y + quad.bottomRight.y) / 2f) * dispH),
-                                        Offset(((quad.topLeft.x + quad.bottomLeft.x) / 2f) * dispW, ((quad.topLeft.y + quad.bottomLeft.y) / 2f) * dispH)
-                                    )
-                                    var bestIdx = -1
-                                    var bestDist = Float.MAX_VALUE
-                                    pts.forEachIndexed { idx, p ->
-                                        val d = hypot(p.x - start.x, p.y - start.y)
-                                        if (d < bestDist && d < 96f) {
-                                            bestDist = d
-                                            bestIdx = idx
-                                        }
-                                    }
-                                    activeHandle = bestIdx
-                                },
-                                onDragEnd = { activeHandle = -1 },
-                                onDragCancel = { activeHandle = -1 },
-                                onDrag = { change, dragAmount ->
-                                    if (activeHandle < 0) return@detectDragGestures
-                                    change.consume()
-                                    val dx = dragAmount.x / dispW
-                                    val dy = dragAmount.y / dispH
-                                    quad = when (activeHandle) {
-                                        0 -> quad.copy(
-                                            topLeft = DocPointF(
-                                                (quad.topLeft.x + dx).coerceIn(0f, quad.topRight.x - 0.12f),
-                                                (quad.topLeft.y + dy).coerceIn(0f, quad.bottomLeft.y - 0.12f)
-                                            )
-                                        )
-                                        1 -> quad.copy(
-                                            topRight = DocPointF(
-                                                (quad.topRight.x + dx).coerceIn(quad.topLeft.x + 0.12f, 1f),
-                                                (quad.topRight.y + dy).coerceIn(0f, quad.bottomRight.y - 0.12f)
-                                            )
-                                        )
-                                        2 -> quad.copy(
-                                            bottomRight = DocPointF(
-                                                (quad.bottomRight.x + dx).coerceIn(quad.bottomLeft.x + 0.12f, 1f),
-                                                (quad.bottomRight.y + dy).coerceIn(quad.topRight.y + 0.12f, 1f)
-                                            )
-                                        )
-                                        3 -> quad.copy(
-                                            bottomLeft = DocPointF(
-                                                (quad.bottomLeft.x + dx).coerceIn(0f, quad.bottomRight.x - 0.12f),
-                                                (quad.bottomLeft.y + dy).coerceIn(quad.topLeft.y + 0.12f, 1f)
-                                            )
-                                        )
-                                        4 -> quad.copy(
-                                            topLeft = quad.topLeft.copy(y = (quad.topLeft.y + dy).coerceIn(0f, quad.bottomLeft.y - 0.12f)),
-                                            topRight = quad.topRight.copy(y = (quad.topRight.y + dy).coerceIn(0f, quad.bottomRight.y - 0.12f))
-                                        )
-                                        5 -> quad.copy(
-                                            topRight = quad.topRight.copy(x = (quad.topRight.x + dx).coerceIn(quad.topLeft.x + 0.12f, 1f)),
-                                            bottomRight = quad.bottomRight.copy(x = (quad.bottomRight.x + dx).coerceIn(quad.bottomLeft.x + 0.12f, 1f))
-                                        )
-                                        6 -> quad.copy(
-                                            bottomLeft = quad.bottomLeft.copy(y = (quad.bottomLeft.y + dy).coerceIn(quad.topLeft.y + 0.12f, 1f)),
-                                            bottomRight = quad.bottomRight.copy(y = (quad.bottomRight.y + dy).coerceIn(quad.topRight.y + 0.12f, 1f))
-                                        )
-                                        7 -> quad.copy(
-                                            topLeft = quad.topLeft.copy(x = (quad.topLeft.x + dx).coerceIn(0f, quad.topRight.x - 0.12f)),
-                                            bottomLeft = quad.bottomLeft.copy(x = (quad.bottomLeft.x + dx).coerceIn(0f, quad.bottomRight.x - 0.12f))
-                                        )
-                                        else -> quad
+                        .fillMaxSize()
+                        .pointerInput(dispW, dispH, imgLeft, imgTop, hitRadiusPx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val downInImg = Offset(down.position.x - imgLeft, down.position.y - imgTop)
+                                val pts = listOf(
+                                    Offset(quad.topLeft.x * dispW, quad.topLeft.y * dispH),
+                                    Offset(quad.topRight.x * dispW, quad.topRight.y * dispH),
+                                    Offset(quad.bottomRight.x * dispW, quad.bottomRight.y * dispH),
+                                    Offset(quad.bottomLeft.x * dispW, quad.bottomLeft.y * dispH),
+                                    Offset(((quad.topLeft.x + quad.topRight.x) / 2f) * dispW, ((quad.topLeft.y + quad.topRight.y) / 2f) * dispH),
+                                    Offset(((quad.topRight.x + quad.bottomRight.x) / 2f) * dispW, ((quad.topRight.y + quad.bottomRight.y) / 2f) * dispH),
+                                    Offset(((quad.bottomLeft.x + quad.bottomRight.x) / 2f) * dispW, ((quad.bottomLeft.y + quad.bottomRight.y) / 2f) * dispH),
+                                    Offset(((quad.topLeft.x + quad.bottomLeft.x) / 2f) * dispW, ((quad.topLeft.y + quad.bottomLeft.y) / 2f) * dispH)
+                                )
+                                var bestIdx = -1
+                                var bestDist = Float.MAX_VALUE
+                                pts.forEachIndexed { idx, p ->
+                                    val d = hypot(p.x - downInImg.x, p.y - downInImg.y)
+                                    if (d < bestDist && d < hitRadiusPx) {
+                                        bestDist = d
+                                        bestIdx = idx
                                     }
                                 }
-                            )
-                        }
+                                if (bestIdx < 0) return@awaitEachGesture
+
+                                down.consume()
+                                activeHandle = bestIdx
+                                activePointerPos = downInImg
+                                var prevPos = downInImg
+
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                            ?: event.changes.firstOrNull()
+                                        if (change == null || !change.pressed) {
+                                            break
+                                        }
+                                        val curPos = Offset(change.position.x - imgLeft, change.position.y - imgTop)
+                                        activePointerPos = curPos
+                                        val dragAmount = curPos - prevPos
+                                        prevPos = curPos
+                                        if (dragAmount != Offset.Zero) {
+                                            change.consume()
+                                            val dx = dragAmount.x / dispW
+                                            val dy = dragAmount.y / dispH
+                                            quad = when (activeHandle) {
+                                                0 -> quad.copy(
+                                                    topLeft = DocPointF(
+                                                        (quad.topLeft.x + dx).coerceIn(0f, quad.topRight.x - 0.12f),
+                                                        (quad.topLeft.y + dy).coerceIn(0f, quad.bottomLeft.y - 0.12f)
+                                                    )
+                                                )
+                                                1 -> quad.copy(
+                                                    topRight = DocPointF(
+                                                        (quad.topRight.x + dx).coerceIn(quad.topLeft.x + 0.12f, 1f),
+                                                        (quad.topRight.y + dy).coerceIn(0f, quad.bottomRight.y - 0.12f)
+                                                    )
+                                                )
+                                                2 -> quad.copy(
+                                                    bottomRight = DocPointF(
+                                                        (quad.bottomRight.x + dx).coerceIn(quad.bottomLeft.x + 0.12f, 1f),
+                                                        (quad.bottomRight.y + dy).coerceIn(quad.topRight.y + 0.12f, 1f)
+                                                    )
+                                                )
+                                                3 -> quad.copy(
+                                                    bottomLeft = DocPointF(
+                                                        (quad.bottomLeft.x + dx).coerceIn(0f, quad.bottomRight.x - 0.12f),
+                                                        (quad.bottomLeft.y + dy).coerceIn(quad.topLeft.y + 0.12f, 1f)
+                                                    )
+                                                )
+                                                4 -> quad.copy(
+                                                    topLeft = quad.topLeft.copy(y = (quad.topLeft.y + dy).coerceIn(0f, quad.bottomLeft.y - 0.12f)),
+                                                    topRight = quad.topRight.copy(y = (quad.topRight.y + dy).coerceIn(0f, quad.bottomRight.y - 0.12f))
+                                                )
+                                                5 -> quad.copy(
+                                                    topRight = quad.topRight.copy(x = (quad.topRight.x + dx).coerceIn(quad.topLeft.x + 0.12f, 1f)),
+                                                    bottomRight = quad.bottomRight.copy(x = (quad.bottomRight.x + dx).coerceIn(quad.bottomLeft.x + 0.12f, 1f))
+                                                )
+                                                6 -> quad.copy(
+                                                    bottomLeft = quad.bottomLeft.copy(y = (quad.bottomLeft.y + dy).coerceIn(quad.topLeft.y + 0.12f, 1f)),
+                                                    bottomRight = quad.bottomRight.copy(y = (quad.bottomRight.y + dy).coerceIn(quad.topRight.y + 0.12f, 1f))
+                                                )
+                                                7 -> quad.copy(
+                                                    topLeft = quad.topLeft.copy(x = (quad.topLeft.x + dx).coerceIn(0f, quad.topRight.x - 0.12f)),
+                                                    bottomLeft = quad.bottomLeft.copy(x = (quad.bottomLeft.x + dx).coerceIn(0f, quad.bottomRight.x - 0.12f))
+                                                )
+                                                else -> quad
+                                            }
+                                        }
+                                    }
+                                } finally {
+                                    activeHandle = -1
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                Box(
+                    modifier = Modifier.size(dispWDp, dispHDp)
                 ) {
                     Image(
-                        bitmap = bmp.asImageBitmap(),
+                        bitmap = imageBitmap,
                         contentDescription = "Document to crop",
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier.fillMaxSize()
@@ -352,6 +419,86 @@ fun FazaDocCropAdjustScreen(
                         }
                     }
                 }
+                }
+
+                // Real-time circular magnifying lens positioned clear of the user's finger
+                if (activeHandle >= 0) {
+                    val tl = Offset(quad.topLeft.x * dispW, quad.topLeft.y * dispH)
+                    val tr = Offset(quad.topRight.x * dispW, quad.topRight.y * dispH)
+                    val br = Offset(quad.bottomRight.x * dispW, quad.bottomRight.y * dispH)
+                    val bl = Offset(quad.bottomLeft.x * dispW, quad.bottomLeft.y * dispH)
+                    val focusPoint = when (activeHandle) {
+                        0 -> tl
+                        1 -> tr
+                        2 -> br
+                        3 -> bl
+                        4 -> {
+                            val t = ((activePointerPos.x - tl.x) / (tr.x - tl.x).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            Offset(tl.x + (tr.x - tl.x) * t, tl.y + (tr.y - tl.y) * t)
+                        }
+                        5 -> {
+                            val t = ((activePointerPos.y - tr.y) / (br.y - tr.y).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            Offset(tr.x + (br.x - tr.x) * t, tr.y + (br.y - tr.y) * t)
+                        }
+                        6 -> {
+                            val t = ((activePointerPos.x - bl.x) / (br.x - bl.x).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            Offset(bl.x + (br.x - bl.x) * t, bl.y + (br.y - bl.y) * t)
+                        }
+                        7 -> {
+                            val t = ((activePointerPos.y - tl.y) / (bl.y - tl.y).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            Offset(tl.x + (bl.x - tl.x) * t, tl.y + (bl.y - tl.y) * t)
+                        }
+                        else -> activePointerPos
+                    }
+
+                    val lensDiameter = if (isCompactH) 96.dp else 118.dp
+                    val lensPx = with(density) { lensDiameter.toPx() }
+                    val lensHalf = lensPx / 2f
+                    val edgeMargin = with(density) { 8.dp.toPx() }
+                    val fingerClearance = with(density) { 54.dp.toPx() } + lensHalf
+
+                    val fingerAreaX = (imgLeft + activePointerPos.x).coerceIn(0f, maxW)
+                    val fingerAreaY = (imgTop + activePointerPos.y).coerceIn(0f, maxH)
+
+                    val minX = edgeMargin + lensHalf
+                    val maxCenterX = (maxW - edgeMargin - lensHalf).coerceAtLeast(minX)
+                    val minY = edgeMargin + lensHalf
+                    val maxCenterY = (maxH - edgeMargin - lensHalf).coerceAtLeast(minY)
+
+                    val aboveY = fingerAreaY - fingerClearance
+                    val (lensCenterX, lensCenterY) = if (aboveY >= minY) {
+                        fingerAreaX.coerceIn(minX, maxCenterX) to aboveY
+                    } else {
+                        val sideX = if (fingerAreaX < maxW * 0.5f) {
+                            fingerAreaX + fingerClearance
+                        } else {
+                            fingerAreaX - fingerClearance
+                        }
+                        if (sideX in minX..maxCenterX) {
+                            sideX to fingerAreaY.coerceIn(minY, maxCenterY)
+                        } else {
+                            fingerAreaX.coerceIn(minX, maxCenterX) to
+                                (fingerAreaY + fingerClearance).coerceIn(minY, maxCenterY)
+                        }
+                    }
+
+                    CropMagnifierLens(
+                        imageBitmap = imageBitmap,
+                        dispW = dispW,
+                        dispH = dispH,
+                        focusPoint = focusPoint,
+                        quad = quad,
+                        lensDiameter = lensDiameter,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset {
+                                IntOffset(
+                                    x = (lensCenterX - lensHalf).roundToInt(),
+                                    y = (lensCenterY - lensHalf).roundToInt()
+                                )
+                            }
+                    )
+                }
             }
         }
 
@@ -360,13 +507,16 @@ fun FazaDocCropAdjustScreen(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = FazaDocStudioColors.DockSurface,
             border = BorderStroke(1.dp, FazaDocStudioColors.Border),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = if (isCompactH) 210.dp else Dp.Unspecified)
         ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding, vertical = if (isCompactH) 10.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactH) 10.dp else 14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -403,10 +553,12 @@ fun FazaDocCropAdjustScreen(
                         shape = RoundedCornerShape(999.dp),
                         color = FazaDocStudioColors.PillSurface,
                         border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong),
-                        modifier = Modifier.testTag("faza_doc_crop_filter_dropdown")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("faza_doc_crop_filter_dropdown")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -415,7 +567,9 @@ fun FazaDocCropAdjustScreen(
                                 fontFamily = OutfitFontFamily,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -449,7 +603,9 @@ fun FazaDocCropAdjustScreen(
 
             // Rotate | Crop free | Doc Name
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -480,9 +636,10 @@ fun FazaDocCropAdjustScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onToggleShowCropAfterCapture(!showCropAfterCapture) }
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = 6.dp, horizontal = 4.dp)
                     .testTag("faza_doc_toggle_show_crop")
             ) {
                 Icon(
@@ -515,14 +672,16 @@ fun FazaDocCropAdjustScreen(
                     border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("faza_doc_crop_retake")
                 ) {
                     Text(
                         text = "Retake",
                         fontFamily = OutfitFontFamily,
                         color = Color.White,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Button(
@@ -534,16 +693,19 @@ fun FazaDocCropAdjustScreen(
                     ),
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("faza_doc_crop_continue")
                 ) {
                     Text(
                         text = "Continue",
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+        }
         }
         }
     }
@@ -578,6 +740,119 @@ fun FazaDocCropAdjustScreen(
 }
 
 @Composable
+private fun CropMagnifierLens(
+    imageBitmap: ImageBitmap,
+    dispW: Float,
+    dispH: Float,
+    focusPoint: Offset,
+    quad: DocCropQuad,
+    lensDiameter: Dp,
+    modifier: Modifier = Modifier,
+    zoomFactor: Float = 2.75f
+) {
+    Box(
+        modifier = modifier
+            .size(lensDiameter)
+            .shadow(elevation = 12.dp, shape = CircleShape, clip = false)
+            .clip(CircleShape)
+            .background(FazaDocStudioColors.Background)
+            .border(2.dp, Color.White.copy(alpha = 0.92f), CircleShape)
+            .testTag("faza_doc_crop_magnifier")
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val lensCenter = Offset(size.width / 2f, size.height / 2f)
+            val clipCircle = Path().apply {
+                addOval(androidx.compose.ui.geometry.Rect(Offset.Zero, size))
+            }
+
+            clipPath(clipCircle) {
+                drawRect(color = FazaDocStudioColors.Background)
+
+                withTransform({
+                    translate(
+                        left = lensCenter.x - focusPoint.x * zoomFactor,
+                        top = lensCenter.y - focusPoint.y * zoomFactor
+                    )
+                    scale(
+                        scaleX = zoomFactor,
+                        scaleY = zoomFactor,
+                        pivot = Offset.Zero
+                    )
+                }) {
+                    drawImage(
+                        image = imageBitmap,
+                        dstOffset = IntOffset.Zero,
+                        dstSize = IntSize(
+                            dispW.roundToInt().coerceAtLeast(1),
+                            dispH.roundToInt().coerceAtLeast(1)
+                        ),
+                        filterQuality = FilterQuality.High
+                    )
+
+                    val tl = Offset(quad.topLeft.x * dispW, quad.topLeft.y * dispH)
+                    val tr = Offset(quad.topRight.x * dispW, quad.topRight.y * dispH)
+                    val br = Offset(quad.bottomRight.x * dispW, quad.bottomRight.y * dispH)
+                    val bl = Offset(quad.bottomLeft.x * dispW, quad.bottomLeft.y * dispH)
+                    val borderPath = Path().apply {
+                        moveTo(tl.x, tl.y)
+                        lineTo(tr.x, tr.y)
+                        lineTo(br.x, br.y)
+                        lineTo(bl.x, bl.y)
+                        close()
+                    }
+                    drawPath(
+                        path = borderPath,
+                        color = FazaDocStudioColors.CobaltBright,
+                        style = Stroke(width = 1.6.dp.toPx() / zoomFactor)
+                    )
+                }
+
+                // Subtle inner cobalt hairline rim
+                drawCircle(
+                    color = FazaDocStudioColors.CobaltGlow.copy(alpha = 0.55f),
+                    radius = size.minDimension / 2f - 2.dp.toPx(),
+                    center = lensCenter,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+
+                // Precision alignment crosshair with open center gap
+                val armLength = 10.dp.toPx()
+                val gap = 4.dp.toPx()
+                val haloStroke = 2.2.dp.toPx()
+                val lineStroke = 1.1.dp.toPx()
+
+                val segments = listOf(
+                    Offset(lensCenter.x - gap - armLength, lensCenter.y) to Offset(lensCenter.x - gap, lensCenter.y),
+                    Offset(lensCenter.x + gap, lensCenter.y) to Offset(lensCenter.x + gap + armLength, lensCenter.y),
+                    Offset(lensCenter.x, lensCenter.y - gap - armLength) to Offset(lensCenter.x, lensCenter.y - gap),
+                    Offset(lensCenter.x, lensCenter.y + gap) to Offset(lensCenter.x, lensCenter.y + gap + armLength)
+                )
+                segments.forEach { (start, end) ->
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        start = start,
+                        end = end,
+                        strokeWidth = haloStroke
+                    )
+                    drawLine(
+                        color = Color.White,
+                        start = start,
+                        end = end,
+                        strokeWidth = lineStroke
+                    )
+                }
+                drawCircle(
+                    color = FazaDocStudioColors.CobaltBright,
+                    radius = gap,
+                    center = lensCenter,
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CropActionItem(
     icon: ImageVector,
     label: String,
@@ -587,9 +862,10 @@ private fun CropActionItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag(testTag)
     ) {
         Icon(
@@ -602,7 +878,9 @@ private fun CropActionItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -617,8 +895,8 @@ fun FazaDocPageEditorScreen(
     onRenameDoc: (String) -> Unit,
     onApplySinglePage: (DocFilterPreset, Float, Float, Float, Int) -> Unit,
     onApplyAllPages: (DocFilterPreset, Float, Float, Float) -> Unit,
-    onOpenCrop: () -> Unit,
-    onOpenRearrange: () -> Unit,
+    onOpenCrop: (DocFilterPreset, Float, Float, Float, Int) -> Unit,
+    onOpenRearrange: (DocFilterPreset, Float, Float, Float, Int) -> Unit,
     onDone: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -627,11 +905,11 @@ fun FazaDocPageEditorScreen(
     val safeIndex = pageIndex.coerceIn(0, (document.pages.size - 1).coerceAtLeast(0))
     val page = document.pages.getOrNull(safeIndex) ?: return
 
-    var selectedFilter by remember(page.id) { mutableStateOf(page.filter) }
-    var enhancement by remember(page.id) { mutableFloatStateOf(page.enhancement) }
-    var darkness by remember(page.id) { mutableFloatStateOf(page.darkness) }
-    var shadowRemoval by remember(page.id) { mutableFloatStateOf(page.shadowRemoval) }
-    var rotation by remember(page.id) { mutableIntStateOf(page.rotationDegrees) }
+    var selectedFilter by remember(page.id, page.updatedAtMillis) { mutableStateOf(page.filter) }
+    var enhancement by remember(page.id, page.updatedAtMillis) { mutableFloatStateOf(page.enhancement) }
+    var darkness by remember(page.id, page.updatedAtMillis) { mutableFloatStateOf(page.darkness) }
+    var shadowRemoval by remember(page.id, page.updatedAtMillis) { mutableFloatStateOf(page.shadowRemoval) }
+    var rotation by remember(page.id, page.updatedAtMillis) { mutableIntStateOf(page.rotationDegrees) }
     var showSlidersPanel by remember { mutableStateOf(false) }
     var showOriginalCompare by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -687,12 +965,22 @@ fun FazaDocPageEditorScreen(
 
     val palette = rememberFazaDocPalette()
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+    val isCompactH = metrics.isCompactHeight
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 840.dp)
     ) {
         // Modern Adaptive Top Bar
         Surface(
@@ -798,7 +1086,7 @@ fun FazaDocPageEditorScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(14.dp)
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("faza_doc_editor_compare")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -816,9 +1104,15 @@ fun FazaDocPageEditorScreen(
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = if (isCompactH) 210.dp else Dp.Unspecified)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (showSlidersPanel) {
                     // Screenshot 7: AUTO | Reset | Close + Enhancement, Darkness, Shadow Removal Sliders
                     Column(
@@ -841,10 +1135,12 @@ fun FazaDocPageEditorScreen(
                                 },
                                 shape = RoundedCornerShape(999.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.testTag("faza_doc_sliders_auto")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("faza_doc_sliders_auto")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
@@ -869,13 +1165,13 @@ fun FazaDocPageEditorScreen(
                                     darkness = 0.5f
                                     shadowRemoval = 0f
                                 },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = "Reset sliders")
                             }
                             IconButton(
                                 onClick = { showSlidersPanel = false },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Close sliders")
                             }
@@ -1097,6 +1393,7 @@ fun FazaDocPageEditorScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1106,7 +1403,7 @@ fun FazaDocPageEditorScreen(
                         icon = Icons.Rounded.Crop,
                         label = "Crop",
                         selected = false,
-                        onClick = onOpenCrop,
+                        onClick = { onOpenCrop(selectedFilter, enhancement, darkness, shadowRemoval, rotation) },
                         testTag = "faza_doc_editor_crop"
                     )
                     EditorBottomNavItem(
@@ -1127,7 +1424,7 @@ fun FazaDocPageEditorScreen(
                         icon = Icons.Rounded.OpenWith,
                         label = "Rearrange",
                         selected = false,
-                        onClick = onOpenRearrange,
+                        onClick = { onOpenRearrange(selectedFilter, enhancement, darkness, shadowRemoval, rotation) },
                         testTag = "faza_doc_editor_rearrange"
                     )
 
@@ -1140,7 +1437,7 @@ fun FazaDocPageEditorScreen(
                         shape = RoundedCornerShape(999.dp),
                         color = palette.accent,
                         modifier = Modifier
-                            .size(width = 62.dp, height = 44.dp)
+                            .size(width = 62.dp, height = 48.dp)
                             .testTag("faza_doc_editor_save")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1154,6 +1451,7 @@ fun FazaDocPageEditorScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -1191,36 +1489,76 @@ private fun DocSliderRow(
     onValueChange: (Float) -> Unit,
     testTag: String
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.width(114.dp)
-        )
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = FazaDocStudioColors.CobaltBright,
-            modifier = Modifier.width(44.dp)
-        )
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0f..1f,
-            colors = SliderDefaults.colors(
-                thumbColor = FazaDocStudioColors.Cobalt,
-                activeTrackColor = FazaDocStudioColors.Cobalt
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .testTag(testTag)
-        )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        if (metrics.isLargeFont || metrics.isNarrowPhone) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = valueText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FazaDocStudioColors.CobaltBright
+                    )
+                }
+                FazaSlider(
+                    value = value,
+                    onValueChange = onValueChange,
+                    valueRange = 0f..1f,
+                    activeTrackColor = FazaDocStudioColors.Cobalt,
+                    thumbRingColor = FazaDocStudioColors.Cobalt,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(testTag)
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(min = 96.dp, max = 120.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FazaDocStudioColors.CobaltBright,
+                    modifier = Modifier.widthIn(min = 40.dp)
+                )
+                FazaSlider(
+                    value = value,
+                    onValueChange = onValueChange,
+                    valueRange = 0f..1f,
+                    activeTrackColor = FazaDocStudioColors.Cobalt,
+                    thumbRingColor = FazaDocStudioColors.Cobalt,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(testTag)
+                )
+            }
+        }
     }
 }
 
@@ -1236,10 +1574,11 @@ private fun EditorBottomNavItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .tabPopScale(selected = selected)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag(testTag)
     ) {
         Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
@@ -1248,7 +1587,9 @@ private fun EditorBottomNavItem(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = tint
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1276,18 +1617,26 @@ fun FazaDocPageViewerScreen(
     var a4PreviewFrame by remember { mutableStateOf(false) }
     var readingMode by remember { mutableStateOf(false) }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(if (readingMode) Color(0xFFF6F1E6) else palette.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 880.dp)
     ) {
         // Top Viewer Overlay Controls (PDF Preview toggle | Page indicator | Reading Mode toggle)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1303,7 +1652,10 @@ fun FazaDocPageViewerScreen(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = palette.surface.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, palette.hairlineStrong)
+                border = BorderStroke(1.dp, palette.hairlineStrong),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 8.dp)
             ) {
                 Text(
                     text = "${document.title}  ·  ${pagerState.currentPage + 1}/${document.pageCount}",
@@ -1337,15 +1689,54 @@ fun FazaDocPageViewerScreen(
             val page = document.pages.getOrNull(pageIdx)
             var scale by remember(pageIdx) { mutableFloatStateOf(1f) }
             var offset by remember(pageIdx) { mutableStateOf(Offset.Zero) }
+            var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onSizeChanged { containerSize = it }
                     .pointerInput(pageIdx) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 4f)
-                            scale = newScale
-                            offset = if (newScale > 1.01f) offset + pan else Offset.Zero
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.05f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 2.2f
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(pageIdx, containerSize) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val canceled = event.changes.any { it.isConsumed }
+                                if (!canceled) {
+                                    val pressedCount = event.changes.count { it.pressed }
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    val isPinching = pressedCount > 1 || abs(zoomChange - 1f) > 0.005f
+                                    if (isPinching || scale > 1.02f) {
+                                        val newScale = (scale * zoomChange).coerceIn(1f, 4f)
+                                        val maxX = ((containerSize.width * (newScale - 1f)) / 2f).coerceAtLeast(0f)
+                                        val maxY = ((containerSize.height * (newScale - 1f)) / 2f).coerceAtLeast(0f)
+                                        scale = newScale
+                                        offset = if (newScale > 1.02f) {
+                                            Offset(
+                                                x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
+                                                y = (offset.y + panChange.y).coerceIn(-maxY, maxY)
+                                            )
+                                        } else {
+                                            Offset.Zero
+                                        }
+                                        event.changes.forEach { change ->
+                                            if (change.positionChanged()) change.consume()
+                                        }
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
                         }
                     },
                 contentAlignment = Alignment.Center
@@ -1365,7 +1756,7 @@ fun FazaDocPageViewerScreen(
 
                     Box(modifier = frameMod, contentAlignment = Alignment.Center) {
                         AsyncImage(
-                            model = File(page.processedPath),
+                            model = rememberDocFileImageRequest(page.processedPath, page.updatedAtMillis),
                             contentDescription = "Document page ${pageIdx + 1}",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
@@ -1454,6 +1845,7 @@ fun FazaDocPageViewerScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1466,9 +1858,10 @@ private fun ViewerBottomAction(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag(testTag)
     ) {
         Icon(
@@ -1483,7 +1876,7 @@ private fun ViewerBottomAction(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            softWrap = false
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

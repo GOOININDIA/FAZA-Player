@@ -24,7 +24,8 @@ import com.example.calendar.CalendarFilterType
 import com.example.data.local.FazaDatabase
 import com.example.data.local.PlaybackHistoryEntity
 import com.example.data.local.SettingsDataStore
-import com.example.data.local.VideoBookmarkEntity
+import com.example.data.local.currentLocalDateKey
+import com.example.data.local.millisUntilNextMidnight
 import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.BreakSettings
@@ -39,7 +40,6 @@ import com.example.data.model.VideoFolder
 import com.example.data.model.VideoItem
 import com.example.data.repository.MediaLibraryRepository
 import com.example.data.repository.UpdateRepository
-import com.example.data.repository.VideoBookmarkRepository
 import com.example.photos.PhotoAlbum
 import com.example.photos.PhotoLibraryRepository
 import com.example.util.AndroidCompatHelper
@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -75,7 +76,6 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsDataStore(appContext)
     private val database = FazaDatabase.getInstance(appContext)
     private val historyDao = database.playbackHistoryDao()
-    private val bookmarkRepo = VideoBookmarkRepository(database.videoBookmarkDao())
     private val mediaRepo = MediaLibraryRepository(appContext)
     private val photoRepo = PhotoLibraryRepository(appContext)
     private val updateRepo = UpdateRepository()
@@ -95,13 +95,6 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
-    val allBookmarks: StateFlow<List<VideoBookmarkEntity>> = bookmarkRepo.observeAllBookmarks()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
-
     val watchedCount: StateFlow<Int> = historyDao.observeWatchedCount()
         .stateIn(
             scope = viewModelScope,
@@ -109,12 +102,18 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = 0
         )
 
-    val totalWatchedMs: StateFlow<Long> = historyDao.observeTotalWatchedMs()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = 0L
-        )
+    private val _todayDateKey = MutableStateFlow(currentLocalDateKey())
+
+    val totalWatchedMs: StateFlow<Long> = combine(
+        settingsStore.dailyPlayTimeFlow,
+        _todayDateKey
+    ) { daily, today ->
+        if (daily.dateKey == today) daily.durationMs else 0L
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 0L
+    )
 
     private val _folders = MutableStateFlow<List<VideoFolder>>(emptyList())
     val folders: StateFlow<List<VideoFolder>> = _folders.asStateFlow()
@@ -141,6 +140,9 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _activeSession = MutableStateFlow<PlaybackSession?>(null)
     val activeSession: StateFlow<PlaybackSession?> = _activeSession.asStateFlow()
+
+    private val connectivityManager =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
     private val _isOnline = MutableStateFlow(checkCurrentConnectivity())
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
@@ -202,14 +204,14 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val connectivityManager =
-        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            val online = connectivityManager?.getNetworkCapabilities(network)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                ?: true
             val wasOffline = !_isOnline.value
-            _isOnline.value = true
-            if (wasOffline) {
+            _isOnline.value = online
+            if (online && wasOffline) {
                 checkForUpdatesIfStale(forceIfNeverChecked = true)
             }
         }
@@ -231,6 +233,7 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     init {
         registerConnectivityCallback()
         registerPhotoMediaObserver()
+        startMidnightResetWatcher()
         viewModelScope.launch {
             val initialSettings = settingsStore.settingsFlow.first()
             _hasVideoPermission.value = checkVideoPermission()
@@ -262,23 +265,25 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun registerConnectivityCallback() {
+        val cm = connectivityManager ?: return
         runCatching {
             // registerDefaultNetworkCallback is available natively on Android 7.0 (API 24) through Android 17 (API 37+)
-            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            cm.registerDefaultNetworkCallback(networkCallback)
         }.onFailure {
             runCatching {
                 val req = NetworkRequest.Builder()
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .build()
-                connectivityManager.registerNetworkCallback(req, networkCallback)
+                cm.registerNetworkCallback(req, networkCallback)
             }
         }
     }
 
     private fun checkCurrentConnectivity(): Boolean {
+        val cm = connectivityManager ?: return false
         return runCatching {
-            val active = connectivityManager.activeNetwork ?: return false
-            val caps = connectivityManager.getNetworkCapabilities(active) ?: return false
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         }.getOrDefault(false)
     }
@@ -702,87 +707,36 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { historyDao.clearAll() }
     }
 
-    // Video timestamp bookmarks
-    fun addVideoBookmark(
-        video: VideoItem,
-        positionMs: Long,
-        durationMs: Long,
-        label: String = ""
-    ) {
+    private fun startMidnightResetWatcher() {
         viewModelScope.launch {
-            val safeDuration = if (durationMs > 0L) durationMs else video.durationMs
-            val safePos = positionMs.coerceAtLeast(0L).let { pos ->
-                if (safeDuration > 0L) pos.coerceAtMost(safeDuration) else pos
-            }
-            bookmarkRepo.addBookmark(
-                VideoBookmarkEntity(
-                    uriString = video.uriString,
-                    videoTitle = video.title,
-                    displayName = video.displayName,
-                    folderName = video.folderName,
-                    positionMs = safePos,
-                    durationMs = safeDuration,
-                    label = label.trim(),
-                    createdAtMs = System.currentTimeMillis()
-                )
-            )
-        }
-    }
-
-    fun renameVideoBookmark(bookmarkId: Long, newLabel: String) {
-        viewModelScope.launch {
-            bookmarkRepo.renameBookmark(bookmarkId, newLabel.trim())
-        }
-    }
-
-    fun deleteVideoBookmark(bookmarkId: Long) {
-        viewModelScope.launch {
-            bookmarkRepo.deleteBookmark(bookmarkId)
-        }
-    }
-
-    fun clearBookmarksForVideo(uriString: String) {
-        viewModelScope.launch {
-            bookmarkRepo.deleteAllForVideo(uriString)
-        }
-    }
-
-    fun playBookmark(bookmark: VideoBookmarkEntity) {
-        val targetPos = bookmark.positionMs.coerceAtLeast(0L)
-        val allVideos = _folders.value.flatMap { it.videos }
-        val matchingVideo = allVideos.firstOrNull { it.uriString == bookmark.uriString }
-        if (matchingVideo != null) {
-            markVideoOpened(matchingVideo)
-            val folder = _folders.value.firstOrNull { it.id == matchingVideo.folderId }
-            if (folder != null) {
-                val idx = folder.videos.indexOfFirst { it.uriString == bookmark.uriString }.coerceAtLeast(0)
-                _activeSession.value = PlaybackSession(
-                    playlist = folder.videos,
-                    startIndex = idx,
-                    resumePositionMs = targetPos
-                )
-                return
+            syncDailyPlayTimeDate()
+            while (isActive) {
+                val waitMs = millisUntilNextMidnight() + 150L
+                delay(waitMs)
+                syncDailyPlayTimeDate()
             }
         }
+    }
 
-        val standalone = VideoItem(
-            id = "bookmark_${bookmark.id}_${bookmark.uriString.hashCode()}",
-            uriString = bookmark.uriString,
-            title = bookmark.videoTitle,
-            displayName = bookmark.displayName,
-            folderId = "bookmarks",
-            folderName = bookmark.folderName,
-            durationMs = bookmark.durationMs,
-            sizeBytes = 0L,
-            dateAddedSeconds = bookmark.createdAtMs / 1000L,
-            lastPositionMs = targetPos
-        )
-        markVideoOpened(standalone)
-        _activeSession.value = PlaybackSession(
-            playlist = listOf(standalone),
-            startIndex = 0,
-            resumePositionMs = targetPos
-        )
+    fun syncDailyPlayTimeDate() {
+        val today = currentLocalDateKey()
+        if (_todayDateKey.value != today) {
+            _todayDateKey.value = today
+        }
+        viewModelScope.launch {
+            settingsStore.resetDailyPlayTimeIfNewDay()
+        }
+    }
+
+    fun addDailyPlayTime(deltaMs: Long) {
+        if (deltaMs <= 0L) return
+        val today = currentLocalDateKey()
+        if (_todayDateKey.value != today) {
+            _todayDateKey.value = today
+        }
+        viewModelScope.launch {
+            settingsStore.addDailyPlayTime(deltaMs)
+        }
     }
 
     // Settings updates
@@ -994,7 +948,9 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun checkForUpdatesIfStale(forceIfNeverChecked: Boolean = false) {
         if (!settings.value.autoCheckUpdates) return
-        if (!_isOnline.value || _isCheckingUpdate.value) return
+        val onlineNow = checkCurrentConnectivity()
+        _isOnline.value = onlineNow
+        if (!onlineNow || _isCheckingUpdate.value) return
         val now = System.currentTimeMillis()
         val staleWindowMs = 10L * 60L * 1000L // 10 minutes
         val neverSucceeded = lastSuccessfulUpdateCheckMs == 0L
@@ -1004,6 +960,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdates(showPopupIfAvailable: Boolean = false) {
+        val onlineNow = checkCurrentConnectivity()
+        _isOnline.value = onlineNow
         if (!isCheckingUpdateAtomic.compareAndSet(false, true)) return
         viewModelScope.launch {
             _isCheckingUpdate.value = true
@@ -1060,7 +1018,15 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         downloadPollJob?.cancel()
         downloadPollJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
-                val state = updateDownloader.queryDownloadState(downloadId, fileName, versionName)
+                val state = runCatching {
+                    updateDownloader.queryDownloadState(downloadId, fileName, versionName)
+                }.getOrElse { err ->
+                    ApkDownloadState.Failed(
+                        fileName = fileName,
+                        versionName = versionName,
+                        errorMessage = err.message ?: "Unable to monitor download progress."
+                    )
+                }
                 _apkDownloadState.value = state
                 when (state) {
                     is ApkDownloadState.Downloading -> delay(350L)
@@ -1107,6 +1073,6 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         downloadPollJob?.cancel()
         photoObserverDebounceJob?.cancel()
         runCatching { appContext.contentResolver.unregisterContentObserver(photoMediaObserver) }
-        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
     }
 }

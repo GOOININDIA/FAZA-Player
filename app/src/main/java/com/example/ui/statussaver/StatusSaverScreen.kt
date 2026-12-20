@@ -25,11 +25,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +73,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -97,7 +103,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -118,13 +126,16 @@ import com.example.statussaver.StatusMediaFilter
 import com.example.statussaver.StatusMediaItem
 import com.example.statussaver.StatusMediaType
 import com.example.statussaver.StatusSaverViewModel
+import com.example.statussaver.StatusSourcePermissionState
 import com.example.statussaver.StatusSourceTab
 import com.example.statussaver.WhatsAppSource
 import com.example.statussaver.formatStatusDuration
+import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FazaLoadingScanScreen
 import com.example.ui.components.FazaScanContext
 import com.example.ui.components.formatFileSize
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
@@ -196,6 +207,7 @@ fun WhatsAppStatusRingIcon(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatusSaverScreen(
     viewModel: StatusSaverViewModel,
@@ -270,13 +282,19 @@ fun StatusSaverScreen(
         viewModel.clearStatusMessage()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackDenseControls = metrics.isNarrowPhone || metrics.isLargeFont
+        val statusGridColumns = metrics.adaptiveGridColumns(minCellWidth = 156.dp, minCols = 2, maxCols = 5)
+
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.navigationBarsPadding()
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .displayCutoutPadding()
                 )
             }
         ) { innerPadding ->
@@ -285,14 +303,20 @@ fun StatusSaverScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .statusBarsPadding()
+                    .displayCutoutPadding()
                     .navigationBarsPadding()
             ) {
+                val activeSource = uiState.selectedSource
+                val activePermissionState = uiState.activeSourcePermissionState
+
                 // Header
                 StatusSaverHeader(
-                    totalImages = uiState.totalImageCount,
-                    totalVideos = uiState.totalVideoCount,
+                    activeSource = activeSource,
+                    totalImages = uiState.imageCountForSource,
+                    totalVideos = uiState.videoCountForSource,
                     isScanning = uiState.isScanning,
-                    connectedCount = uiState.connectedSources.size,
+                    isActiveConnected = uiState.hasAccessForSelectedSource,
+                    horizontalPadding = metrics.horizontalPadding,
                     onBack = onBack,
                     onRefresh = { viewModel.refreshStatuses(silent = false) },
                     onOpenFolders = { showFolderManagerSheet = !showFolderManagerSheet }
@@ -301,25 +325,35 @@ fun StatusSaverScreen(
                 // Live Automatic Status Scanner Status Bar
                 AutoScannerStatusBar(
                     autoScanEnabled = uiState.autoScanEnabled,
-                    isWatching = uiState.isAutoScanWatching && uiState.hasAnyAccess,
+                    isWatching = uiState.isAutoScanWatching && uiState.hasAccessForSelectedSource,
                     isScanning = uiState.isScanning,
                     lastScannedAtMs = uiState.lastScannedAtMs,
                     onToggleAutoScan = viewModel::setAutoScanEnabled,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
+                )
+
+                // Status Source Selector (WhatsApp / WhatsApp Business)
+                StatusSourceSelectorCard(
+                    selectedSource = activeSource,
+                    whatsAppCount = uiState.whatsAppCount,
+                    businessCount = uiState.whatsAppBusinessCount,
+                    permissionStateFor = uiState::permissionStateFor,
+                    onSelectSource = viewModel::selectStatusSource,
+                    onManageFolders = { showFolderManagerSheet = !showFolderManagerSheet },
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 6.dp)
                 )
 
                 // Revoked Permission Recovery Banner (shown gracefully if Android revoked a folder grant)
                 AnimatedVisibility(
-                    visible = uiState.revokedSources.isNotEmpty(),
+                    visible = activeSource in uiState.revokedSources,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    val revokedList = uiState.revokedSources.toList()
-                    val primaryRevoked = revokedList.firstOrNull() ?: WhatsAppSource.WHATSAPP
                     RevokedAccessBanner(
-                        revokedSources = revokedList,
-                        onReconnect = { launchFolderPicker(primaryRevoked) },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        revokedSources = listOf(activeSource),
+                        stackReconnect = stackDenseControls,
+                        onReconnect = { launchFolderPicker(activeSource) },
+                        modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
                     )
                 }
 
@@ -331,26 +365,19 @@ fun StatusSaverScreen(
                 ) {
                     FolderAccessPanel(
                         connectedSources = uiState.connectedSources,
+                        connectedFolderPaths = uiState.connectedFolderPaths,
                         directAccessAvailable = uiState.directAccessAvailable,
+                        permissionStateFor = uiState::permissionStateFor,
+                        stackRowControls = stackDenseControls,
                         onConnectSource = launchFolderPicker,
                         onDisconnectSource = viewModel::disconnectFolder,
                         onRequestMediaPermission = {
                             mediaPermissionLauncher.launch(AndroidCompatHelper.requiredInitialMediaPermissions())
                         },
                         onClose = { showFolderManagerSheet = false },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 6.dp)
                     )
                 }
-
-                // Primary Source Tabs: All Statuses | WhatsApp | WhatsApp Business
-                StatusSourceTabBar(
-                    selectedTab = uiState.selectedSourceTab,
-                    allCount = uiState.allStatusCount,
-                    whatsAppCount = uiState.whatsAppCount,
-                    businessCount = uiState.whatsAppBusinessCount,
-                    onSelectTab = viewModel::selectSourceTab,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
 
                 // Secondary Compact Media Filter Chips (All Media / Photos / Videos) + Folders chip
                 StatusMediaFilterRow(
@@ -360,7 +387,7 @@ fun StatusSaverScreen(
                     videoCount = uiState.videoCountForSource,
                     onSelectFilter = viewModel::selectMediaFilter,
                     onOpenFolders = { showFolderManagerSheet = !showFolderManagerSheet },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
                 )
 
                 // Main Content Area
@@ -371,7 +398,7 @@ fun StatusSaverScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = metrics.horizontalPadding),
                             contentAlignment = Alignment.Center
                         ) {
                             FazaLoadingScanScreen(
@@ -382,48 +409,44 @@ fun StatusSaverScreen(
                         }
                     }
 
-                    !uiState.hasAnyAccess -> {
+                    !uiState.hasAccessForSelectedSource -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
                             contentAlignment = Alignment.TopCenter
                         ) {
                             StatusAccessOnboardingCard(
-                                onConnectWhatsApp = { launchFolderPicker(WhatsAppSource.WHATSAPP) },
-                                onConnectBusiness = { launchFolderPicker(WhatsAppSource.WHATSAPP_BUSINESS) },
-                                onPickCustomFolder = { launchFolderPicker(WhatsAppSource.CUSTOM) },
+                                selectedSource = activeSource,
+                                permissionState = activePermissionState,
+                                stackSecondaryActions = stackDenseControls,
+                                onConnectSelectedSource = { launchFolderPicker(activeSource) },
+                                onPickManualFolder = { launchFolderPicker(activeSource) },
                                 onGrantMediaAccess = {
                                     mediaPermissionLauncher.launch(AndroidCompatHelper.requiredInitialMediaPermissions())
                                 },
-                                modifier = Modifier.widthIn(max = 560.dp)
+                                modifier = Modifier.widthIn(max = 580.dp)
                             )
                         }
                     }
 
                     activeItems.isEmpty() -> {
-                        val missingSourceForTab = when (uiState.selectedSourceTab) {
-                            StatusSourceTab.WHATSAPP ->
-                                WhatsAppSource.WHATSAPP.takeIf { it !in uiState.connectedSources }
-                            StatusSourceTab.WHATSAPP_BUSINESS ->
-                                WhatsAppSource.WHATSAPP_BUSINESS.takeIf { it !in uiState.connectedSources }
-                            StatusSourceTab.ALL -> null
-                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .padding(horizontal = 24.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = metrics.horizontalPadding, vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             StatusEmptyTabState(
-                                sourceTab = uiState.selectedSourceTab,
+                                selectedSource = activeSource,
                                 mediaFilter = uiState.selectedMediaFilter,
-                                missingSource = missingSourceForTab,
+                                folderPath = uiState.connectedFolderPaths[activeSource] ?: activeSource.displayFolderPath,
+                                stackButtons = stackDenseControls,
                                 onRefresh = { viewModel.refreshStatuses(silent = false) },
-                                onConnectMissingSource = { src -> launchFolderPicker(src) },
                                 onConnectFolder = { showFolderManagerSheet = true }
                             )
                         }
@@ -431,14 +454,14 @@ fun StatusSaverScreen(
 
                     else -> {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 158.dp),
+                            columns = GridCells.Fixed(statusGridColumns),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .testTag("status_saver_grid"),
                             contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = metrics.horizontalPadding,
+                                end = metrics.horizontalPadding,
                                 top = 8.dp,
                                 bottom = 24.dp
                             ),
@@ -612,7 +635,8 @@ private fun AutoScannerStatusBar(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -637,6 +661,7 @@ private fun AutoScannerStatusBar(
 @Composable
 private fun RevokedAccessBanner(
     revokedSources: List<WhatsAppSource>,
+    stackReconnect: Boolean,
     onReconnect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -649,52 +674,96 @@ private fun RevokedAccessBanner(
             .fillMaxWidth()
             .testTag("status_revoked_banner")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.WarningAmber,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(20.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.status_saver_revoked_title),
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.status_saver_revoked_desc, label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        val reconnectButton: @Composable (Modifier) -> Unit = { btnMod ->
             Button(
                 onClick = onReconnect,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = WhatsAppGreen,
                     contentColor = Color.Black
                 ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .heightIn(min = 36.dp)
+                modifier = btnMod
+                    .heightIn(min = 48.dp)
                     .testTag("status_reconnect_button")
             ) {
                 Text(
                     text = stringResource(R.string.status_saver_reconnect),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        if (stackReconnect) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.status_saver_revoked_title),
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.status_saver_revoked_desc, label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                reconnectButton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.status_saver_revoked_title),
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.status_saver_revoked_desc, label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                reconnectButton(Modifier)
             }
         }
     }
@@ -702,10 +771,12 @@ private fun RevokedAccessBanner(
 
 @Composable
 private fun StatusSaverHeader(
+    activeSource: WhatsAppSource,
     totalImages: Int,
     totalVideos: Int,
     isScanning: Boolean,
-    connectedCount: Int,
+    isActiveConnected: Boolean,
+    horizontalPadding: Dp,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenFolders: () -> Unit
@@ -713,7 +784,7 @@ private fun StatusSaverHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = horizontalPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
@@ -724,7 +795,7 @@ private fun StatusSaverHeader(
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("status_saver_back_button")
             ) {
                 Icon(
@@ -762,15 +833,16 @@ private fun StatusSaverHeader(
             )
             Text(
                 text = if (totalImages + totalVideos > 0) {
-                    "$totalImages photos • $totalVideos videos"
-                } else if (connectedCount > 0) {
-                    stringResource(R.string.status_saver_ready_subtitle)
+                    "${activeSource.shortBadge} • $totalImages photos • $totalVideos videos"
+                } else if (isActiveConnected) {
+                    "${activeSource.displayName} • ${stringResource(R.string.status_saver_ready_subtitle)}"
                 } else {
-                    stringResource(R.string.status_saver_default_subtitle)
+                    "${activeSource.displayName} • ${stringResource(R.string.status_saver_perm_needed)}"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -783,7 +855,7 @@ private fun StatusSaverHeader(
             IconButton(
                 onClick = onRefresh,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("status_saver_refresh_button")
             ) {
                 if (isScanning) {
@@ -813,7 +885,7 @@ private fun StatusSaverHeader(
             IconButton(
                 onClick = onOpenFolders,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("status_saver_folders_button")
             ) {
                 Icon(
@@ -828,92 +900,215 @@ private fun StatusSaverHeader(
 }
 
 /**
- * Primary Source Tabs: All Statuses | WhatsApp | WhatsApp Business
+ * Status Source radio selector setting card: lets users switch anytime between
+ * WhatsApp and WhatsApp Business with clear permission indicators and live counts.
  */
 @Composable
-private fun StatusSourceTabBar(
-    selectedTab: StatusSourceTab,
-    allCount: Int,
+private fun StatusSourceSelectorCard(
+    selectedSource: WhatsAppSource,
     whatsAppCount: Int,
     businessCount: Int,
-    onSelectTab: (StatusSourceTab) -> Unit,
+    permissionStateFor: (WhatsAppSource) -> StatusSourcePermissionState,
+    onSelectSource: (WhatsAppSource) -> Unit,
+    onManageFolders: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = modifier.fillMaxWidth()
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("status_source_selector_card")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StatusSourceTab.entries.forEach { tab ->
-                val selected = selectedTab == tab
-                val count = when (tab) {
-                    StatusSourceTab.ALL -> allCount
-                    StatusSourceTab.WHATSAPP -> whatsAppCount
-                    StatusSourceTab.WHATSAPP_BUSINESS -> businessCount
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.status_saver_source_label),
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.status_saver_source_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Surface(
-                    onClick = { onSelectTab(tab) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                    border = if (selected) {
-                        BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.55f))
-                    } else {
-                        null
-                    },
-                    shadowElevation = if (selected) 2.dp else 0.dp,
+                    onClick = onManageFolders,
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .testTag("status_source_tab_${tab.name.lowercase()}")
+                        .heightIn(min = 48.dp)
+                        .testTag("status_source_manage_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        if (selected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(WhatsAppGreen)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = WhatsAppGreen,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Text(
-                            text = tab.label,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = stringResource(R.string.status_saver_manage_action),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             softWrap = false
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) WhatsAppGreen.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(WhatsAppSource.WHATSAPP, WhatsAppSource.WHATSAPP_BUSINESS).forEach { source ->
+                    val selected = selectedSource == source
+                    val permState = permissionStateFor(source)
+                    val count = if (source == WhatsAppSource.WHATSAPP) whatsAppCount else businessCount
+                    Surface(
+                        onClick = { onSelectSource(source) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) {
+                            WhatsAppGreen.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) WhatsAppGreen.copy(alpha = 0.65f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.RadioButton }
+                            .testTag("status_source_radio_${source.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = "$count",
-                                fontFamily = SplineSansMonoFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            RadioButton(
+                                selected = selected,
+                                onClick = { onSelectSource(source) },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = WhatsAppGreen,
+                                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                modifier = Modifier.size(48.dp)
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = source.displayName,
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    PermissionStatusChip(state = permState)
+                                }
+                                Text(
+                                    text = source.displayFolderPath,
+                                    fontFamily = SplineSansMonoFamily,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) {
+                                    WhatsAppGreen.copy(alpha = 0.2f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                            ) {
+                                Text(
+                                    text = "$count",
+                                    fontFamily = SplineSansMonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionStatusChip(state: StatusSourcePermissionState) {
+    val (labelRes, tint) = when (state) {
+        StatusSourcePermissionState.GRANTED -> R.string.status_saver_perm_connected to WhatsAppGreen
+        StatusSourcePermissionState.REVOKED -> R.string.status_saver_perm_revoked to MaterialTheme.colorScheme.error
+        StatusSourcePermissionState.FOLDER_MISSING -> R.string.status_saver_perm_missing to Color(0xFFF59E0B)
+        StatusSourcePermissionState.APP_NOT_INSTALLED -> R.string.status_saver_perm_not_installed to MaterialTheme.colorScheme.onSurfaceVariant
+        StatusSourcePermissionState.NOT_GRANTED -> R.string.status_saver_perm_needed to Color(0xFFF59E0B)
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = tint.copy(alpha = 0.14f),
+        border = BorderStroke(0.75.dp, tint.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(tint)
+            )
+            Text(
+                text = stringResource(labelRes),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = tint,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -956,11 +1151,11 @@ private fun StatusMediaFilterRow(
                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 ),
                 modifier = Modifier
-                    .heightIn(min = 36.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("status_media_filter_${filter.name.lowercase()}")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -978,7 +1173,7 @@ private fun StatusMediaFilterRow(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        softWrap = false
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -993,11 +1188,11 @@ private fun StatusMediaFilterRow(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             ),
             modifier = Modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = 48.dp)
                 .testTag("status_connect_folders_chip")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -1270,11 +1465,11 @@ private fun StatusMediaGridCard(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("status_save_button_${item.id}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1303,7 +1498,7 @@ private fun StatusMediaGridCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1315,7 +1510,7 @@ private fun StatusMediaGridCard(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .testTag("status_share_button_${item.id}")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1334,18 +1529,41 @@ private fun StatusMediaGridCard(
 
 @Composable
 private fun StatusAccessOnboardingCard(
-    onConnectWhatsApp: () -> Unit,
-    onConnectBusiness: () -> Unit,
-    onPickCustomFolder: () -> Unit,
+    selectedSource: WhatsAppSource,
+    permissionState: StatusSourcePermissionState,
+    stackSecondaryActions: Boolean,
+    onConnectSelectedSource: () -> Unit,
+    onPickManualFolder: () -> Unit,
     onGrantMediaAccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isMissingFolder = permissionState == StatusSourcePermissionState.FOLDER_MISSING
+    val isNotInstalled = permissionState == StatusSourcePermissionState.APP_NOT_INSTALLED
+    val titleText = when (permissionState) {
+        StatusSourcePermissionState.FOLDER_MISSING ->
+            stringResource(R.string.status_saver_source_folder_missing_title, selectedSource.displayName)
+        StatusSourcePermissionState.APP_NOT_INSTALLED ->
+            stringResource(R.string.status_saver_source_not_installed_title, selectedSource.displayName)
+        else ->
+            stringResource(R.string.status_saver_source_connect_title, selectedSource.displayName)
+    }
+    val descText = when (permissionState) {
+        StatusSourcePermissionState.FOLDER_MISSING ->
+            stringResource(R.string.status_saver_source_folder_missing_desc, selectedSource.displayName)
+        StatusSourcePermissionState.APP_NOT_INSTALLED ->
+            stringResource(R.string.status_saver_source_not_installed_desc, selectedSource.displayName)
+        else ->
+            stringResource(R.string.status_saver_source_connect_desc, selectedSource.displayName)
+    }
+
     Surface(
         shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("status_access_onboarding_card")
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -1357,32 +1575,58 @@ private fun StatusAccessOnboardingCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = WhatsAppGreen.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.4f)),
+                    color = if (isMissingFolder || isNotInstalled) {
+                        Color(0xFFF59E0B).copy(alpha = 0.14f)
+                    } else {
+                        WhatsAppGreen.copy(alpha = 0.16f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isMissingFolder || isNotInstalled) {
+                            Color(0xFFF59E0B).copy(alpha = 0.45f)
+                        } else {
+                            WhatsAppGreen.copy(alpha = 0.4f)
+                        }
+                    ),
                     modifier = Modifier.size(54.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        WhatsAppStatusRingIcon(size = 30.dp, ringColor = WhatsAppGreen)
+                        if (isMissingFolder || isNotInstalled) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        } else {
+                            WhatsAppStatusRingIcon(size = 30.dp, ringColor = WhatsAppGreen)
+                        }
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = stringResource(R.string.status_saver_connect_title),
+                        text = titleText,
                         fontFamily = OutfitFontFamily,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    PermissionStatusChip(state = permissionState)
                     Text(
-                        text = stringResource(R.string.status_saver_connect_desc),
+                        text = descText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // Helpful Scoped Storage step guide for Android 11–17
+            // Default .Statuses folder path helper
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1394,10 +1638,17 @@ private fun StatusAccessOnboardingCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.status_saver_steps_header),
+                        text = stringResource(R.string.status_saver_folder_path_label),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = selectedSource.displayFolderPath,
+                        fontFamily = SplineSansMonoFamily,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = WhatsAppGreen
                     )
                     Text(
                         text = stringResource(R.string.status_saver_steps_body),
@@ -1408,7 +1659,7 @@ private fun StatusAccessOnboardingCard(
             }
 
             Button(
-                onClick = onConnectWhatsApp,
+                onClick = onConnectSelectedSource,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = WhatsAppGreen,
                     contentColor = Color.Black
@@ -1417,7 +1668,7 @@ private fun StatusAccessOnboardingCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 50.dp)
-                    .testTag("status_connect_whatsapp_button")
+                    .testTag("status_connect_selected_source_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
@@ -1426,74 +1677,69 @@ private fun StatusAccessOnboardingCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.status_saver_connect_whatsapp),
+                    text = stringResource(R.string.status_saver_grant_source_action, selectedSource.displayName),
                     fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            OutlinedButton(
-                onClick = onConnectBusiness,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, WhatsAppTeal.copy(alpha = 0.65f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("status_connect_business_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FolderOpen,
-                    contentDescription = null,
-                    tint = WhatsAppGreen,
-                    modifier = Modifier.size(18.dp)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                AdaptiveSplitOrStack(
+                    shouldStack = stackSecondaryActions,
+                    spacing = 8.dp,
+                    first = { btnMod ->
+                        OutlinedButton(
+                            onClick = onPickManualFolder,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = btnMod
+                                .heightIn(min = 48.dp)
+                                .testTag("status_pick_manual_folder_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.status_saver_select_folder_manually),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    second = { btnMod ->
+                        OutlinedButton(
+                            onClick = onGrantMediaAccess,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = btnMod
+                                .heightIn(min = 48.dp)
+                                .testTag("status_grant_legacy_storage_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.status_saver_grant_storage),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.status_saver_connect_business),
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            } else {
                 OutlinedButton(
-                    onClick = onPickCustomFolder,
+                    onClick = onPickManualFolder,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 46.dp)
-                        .testTag("status_pick_custom_folder_button")
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("status_pick_manual_folder_button")
                 ) {
                     Text(
-                        text = stringResource(R.string.status_saver_pick_custom),
+                        text = stringResource(R.string.status_saver_select_folder_manually),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                    OutlinedButton(
-                        onClick = onGrantMediaAccess,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 46.dp)
-                            .testTag("status_grant_legacy_storage_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.status_saver_grant_storage),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 
@@ -1508,7 +1754,7 @@ private fun StatusAccessOnboardingCard(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = stringResource(R.string.status_saver_privacy_note),
+                    text = "${stringResource(R.string.status_saver_privacy_note)} ${stringResource(R.string.status_saver_saved_preserved_note)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1517,10 +1763,14 @@ private fun StatusAccessOnboardingCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FolderAccessPanel(
     connectedSources: Set<WhatsAppSource>,
+    connectedFolderPaths: Map<WhatsAppSource, String>,
     directAccessAvailable: Boolean,
+    permissionStateFor: (WhatsAppSource) -> StatusSourcePermissionState,
+    stackRowControls: Boolean,
     onConnectSource: (WhatsAppSource) -> Unit,
     onDisconnectSource: (WhatsAppSource) -> Unit,
     onRequestMediaPermission: () -> Unit,
@@ -1535,7 +1785,9 @@ private fun FolderAccessPanel(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -1552,7 +1804,7 @@ private fun FolderAccessPanel(
                 )
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -1563,61 +1815,107 @@ private fun FolderAccessPanel(
                 }
             }
 
-            WhatsAppSource.entries.forEach { source ->
+            listOf(WhatsAppSource.WHATSAPP, WhatsAppSource.WHATSAPP_BUSINESS).forEach { source ->
                 val isConnected = source in connectedSources
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isConnected) Icons.Rounded.CheckCircle else Icons.Rounded.FolderOpen,
-                        contentDescription = null,
-                        tint = if (isConnected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = source.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (isConnected) {
-                                if (directAccessAvailable) "Auto-scanning automatically" else "Connected • Auto-scanning"
-                            } else {
-                                "Tap Connect once to enable auto-scan"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (isConnected) {
-                        OutlinedButton(
-                            onClick = { onDisconnectSource(source) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                val permState = permissionStateFor(source)
+                val pathLabel = connectedFolderPaths[source] ?: source.displayFolderPath
+                val actionsRow: @Composable () -> Unit = {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isConnected) {
+                            OutlinedButton(
+                                onClick = { onDisconnectSource(source) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Remove", fontSize = 12.sp)
+                            }
+                        }
+                        Button(
+                            onClick = { onConnectSource(source) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isConnected) MaterialTheme.colorScheme.surfaceContainerHigh else WhatsAppGreen,
+                                contentColor = if (isConnected) MaterialTheme.colorScheme.onSurface else Color.Black
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 34.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Remove", fontSize = 11.sp)
+                            Text(
+                                text = if (isConnected) "Change" else "Connect",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
-                    Button(
-                        onClick = { onConnectSource(source) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isConnected) MaterialTheme.colorScheme.surfaceContainerHigh else WhatsAppGreen,
-                            contentColor = if (isConnected) MaterialTheme.colorScheme.onSurface else Color.Black
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 34.dp)
-                    ) {
+                }
+
+                val infoBlock: @Composable (Modifier) -> Unit = { mod ->
+                    Column(modifier = mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = source.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            PermissionStatusChip(state = permState)
+                        }
                         Text(
-                            text = if (isConnected) "Change" else "Connect",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            text = pathLabel,
+                            fontFamily = SplineSansMonoFamily,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            softWrap = true,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+
+                if (stackRowControls) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isConnected) Icons.Rounded.CheckCircle else Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                                tint = if (isConnected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            infoBlock(Modifier.weight(1f))
+                        }
+                        actionsRow()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isConnected) Icons.Rounded.CheckCircle else Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = if (isConnected) WhatsAppGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        infoBlock(Modifier.weight(1f))
+                        actionsRow()
                     }
                 }
             }
@@ -1626,7 +1924,9 @@ private fun FolderAccessPanel(
                 OutlinedButton(
                     onClick = onRequestMediaPermission,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
                     Text(stringResource(R.string.status_saver_grant_storage), fontSize = 12.sp)
                 }
@@ -1637,17 +1937,19 @@ private fun FolderAccessPanel(
 
 @Composable
 private fun StatusEmptyTabState(
-    sourceTab: StatusSourceTab,
+    selectedSource: WhatsAppSource,
     mediaFilter: StatusMediaFilter,
-    missingSource: WhatsAppSource?,
+    folderPath: String,
+    stackButtons: Boolean,
     onRefresh: () -> Unit,
-    onConnectMissingSource: (WhatsAppSource) -> Unit,
     onConnectFolder: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.widthIn(max = 340.dp)
+        modifier = Modifier
+            .widthIn(max = 380.dp)
+            .testTag("status_empty_state")
     ) {
         Surface(
             shape = CircleShape,
@@ -1671,60 +1973,73 @@ private fun StatusEmptyTabState(
             text = when (mediaFilter) {
                 StatusMediaFilter.IMAGES -> stringResource(R.string.status_saver_empty_images_title)
                 StatusMediaFilter.VIDEOS -> stringResource(R.string.status_saver_empty_videos_title)
-                StatusMediaFilter.ALL -> stringResource(R.string.status_saver_empty_all_title)
+                StatusMediaFilter.ALL -> stringResource(R.string.status_saver_empty_source_title, selectedSource.displayName)
             },
             fontFamily = OutfitFontFamily,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = if (sourceTab == StatusSourceTab.ALL) {
-                stringResource(R.string.status_saver_empty_hint)
-            } else {
-                stringResource(R.string.status_saver_empty_filtered_hint, sourceTab.label)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (missingSource != null) {
-                Button(
-                    onClick = { onConnectMissingSource(missingSource) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WhatsAppGreen,
-                        contentColor = Color.Black
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.testTag("status_empty_connect_source_button")
-                ) {
-                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Connect ${missingSource.shortBadge}", fontWeight = FontWeight.Bold)
-                }
-            } else {
+        Text(
+            text = stringResource(R.string.status_saver_empty_filtered_hint, selectedSource.displayName),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            softWrap = true,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = folderPath,
+            fontFamily = SplineSansMonoFamily,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            softWrap = true,
+            overflow = TextOverflow.Ellipsis
+        )
+        AdaptiveSplitOrStack(
+            shouldStack = stackButtons,
+            spacing = 10.dp,
+            first = { btnMod ->
                 Button(
                     onClick = onRefresh,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = WhatsAppGreen,
                         contentColor = Color.Black
                     ),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = btnMod
+                        .heightIn(min = 48.dp)
+                        .testTag("status_empty_refresh_button")
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scan Now", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Scan Now",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            second = { btnMod ->
+                OutlinedButton(
+                    onClick = onConnectFolder,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = btnMod.heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Folders",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            OutlinedButton(
-                onClick = onConnectFolder,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Folders")
-            }
-        }
+        )
     }
 }

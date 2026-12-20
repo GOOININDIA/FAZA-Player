@@ -46,6 +46,7 @@ import kotlin.math.sin
  * Provides background audio playback, notification controls, lock-screen media controls,
  * and a dual-deck equal-power crossfade engine for seamless track-to-track transitions.
  */
+@OptIn(UnstableApi::class)
 class MusicPlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null

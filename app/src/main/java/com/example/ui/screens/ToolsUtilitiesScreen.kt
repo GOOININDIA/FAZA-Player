@@ -7,20 +7,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.calendar.CalendarFilterType
@@ -68,6 +73,7 @@ import com.example.ui.components.GstCalculatorView
 import com.example.ui.components.NormalCalculatorView
 import com.example.ui.components.ProfileCalendarCard
 import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.widget.ToolsUtilitiesWidgetProvider
 
@@ -116,18 +122,22 @@ fun ToolsUtilitiesScreen(
 
     BackHandler(onBack = handleBack)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
         val currentTool = activeTool
         if (currentTool != null) {
             val isEmiTool = currentTool == UtilityTool.EMI_CALCULATOR
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .widthIn(max = 760.dp)
                     .statusBarsPadding()
+                    .displayCutoutPadding()
                     .let { base ->
                         if (isEmiTool) base else base.navigationBarsPadding()
                     }
@@ -157,7 +167,7 @@ fun ToolsUtilitiesScreen(
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                        .padding(horizontal = metrics.horizontalPadding, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -166,7 +176,13 @@ fun ToolsUtilitiesScreen(
                         FilterChip(
                             selected = isSelected,
                             onClick = { activeTool = entry },
-                            label = { Text(entry.shortLabel, maxLines = 1, softWrap = false) },
+                            label = {
+                                Text(
+                                    text = entry.shortLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             modifier = Modifier
                                 .tabPopScale(selected = isSelected)
                                 .testTag("tools_utility_switch_${entry.name.lowercase()}")
@@ -185,14 +201,14 @@ fun ToolsUtilitiesScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp)
                         ) {
                             ProfileCalendarCard(
                                 selectedFilter = calendarFilter,
                                 isOnline = isOnline,
                                 onSelectFilter = onSelectCalendarFilter
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
@@ -227,8 +243,10 @@ fun ToolsUtilitiesScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .widthIn(max = 760.dp)
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .displayCutoutPadding()
             ) {
                 FreshSubScreenHeader(
                     title = stringResource(R.string.profile_tools_group_title),
@@ -255,12 +273,12 @@ fun ToolsUtilitiesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = metrics.horizontalPadding, vertical = 6.dp)
                         .testTag("tools_utilities_group_card"),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Section 1: Calendar
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FreshSectionLabel(title = "Date & Calendar")
                         FreshActionCard(
                             tone = BentoTone.SKY_BLUE,
@@ -275,7 +293,7 @@ fun ToolsUtilitiesScreen(
                     }
 
                     // Section 2: Calculators
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FreshSectionLabel(title = "Smart Calculators")
 
                         FreshActionCard(
@@ -340,10 +358,12 @@ private fun ToolsWidgetPinChip(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        modifier = modifier.testTag("tools_add_widget_button")
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag("tools_add_widget_button")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -351,7 +371,7 @@ private fun ToolsWidgetPinChip(
                 imageVector = Icons.Rounded.Widgets,
                 contentDescription = stringResource(R.string.widget_tools_label),
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = stringResource(R.string.widget_add_button),
@@ -359,7 +379,7 @@ private fun ToolsWidgetPinChip(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -430,7 +450,10 @@ private fun ToolsUtilityGroupRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Spacer(modifier = Modifier.width(6.dp))

@@ -1,6 +1,7 @@
 package com.example.calendar
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -10,8 +11,12 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
 /**
  * Fetches live online calendar data & public/regional holidays from keyless HTTPS endpoints:
@@ -27,7 +32,14 @@ class OnlineCalendarRepository(private val context: Context) {
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(18, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
+
+    private sealed interface FetchOutcome {
+        data class Ok(val body: String) : FetchOutcome
+        data class Error(val message: String) : FetchOutcome
+    }
 
     private fun cacheFile(year: Int, month: Int): File {
         val dir = File(context.filesDir, "calendar_online_cache")
@@ -98,31 +110,46 @@ class OnlineCalendarRepository(private val context: Context) {
                 val hijriMap = mutableMapOf<String, HijriDate>()
                 val succeededSources = mutableListOf<String>()
 
+                var lastError: String? = null
                 coroutineScope {
                     val alAdhanJob = async { fetchAlAdhanMonth(year, month) }
                     val indiaWbJob = async { fetchIndiaHolidays(year, monthPrefix) }
                     val nagerGlobalJob = async { fetchNagerHolidays(year, monthPrefix) }
 
-                    alAdhanJob.await()?.let { (hijriEntries, islamicEvents) ->
-                        hijriMap.putAll(hijriEntries)
-                        mergedEvents.addAll(islamicEvents)
-                        succeededSources.add("AlAdhan Hijri")
+                    alAdhanJob.await().let { (data, err) ->
+                        if (data != null) {
+                            hijriMap.putAll(data.first)
+                            mergedEvents.addAll(data.second)
+                            succeededSources.add("AlAdhan Hijri")
+                        } else if (err != null) {
+                            lastError = lastError ?: err
+                        }
                     }
 
-                    indiaWbJob.await()?.let { indiaEvents ->
-                        mergedEvents.addAll(indiaEvents)
-                        succeededSources.add("India & Bangla Holidays")
+                    indiaWbJob.await().let { (data, err) ->
+                        if (data != null) {
+                            mergedEvents.addAll(data)
+                            succeededSources.add("India & Bangla Holidays")
+                        } else if (err != null) {
+                            lastError = lastError ?: err
+                        }
                     }
 
-                    nagerGlobalJob.await()?.let { globalEvents ->
-                        mergedEvents.addAll(globalEvents)
-                        succeededSources.add("Global Calendar")
+                    nagerGlobalJob.await().let { (data, err) ->
+                        if (data != null) {
+                            mergedEvents.addAll(data)
+                            succeededSources.add("Global Calendar")
+                        } else if (err != null) {
+                            lastError = lastError ?: err
+                        }
                     }
                 }
 
                 if (succeededSources.isEmpty()) {
                     return@withContext Result.failure(
-                        IllegalStateException("Could not reach online calendar servers. Check your internet connection.")
+                        IllegalStateException(
+                            lastError ?: "Could not reach online calendar servers. Check your internet connection."
+                        )
                     )
                 }
 
@@ -146,32 +173,58 @@ class OnlineCalendarRepository(private val context: Context) {
                 )
                 saveCachedSnapshot(snapshot)
                 Result.success(snapshot)
+            } catch (c: CancellationException) {
+                throw c
             } catch (t: Throwable) {
                 Result.failure(t)
             }
         }
 
-    private fun executeGet(url: String): String? {
-        return runCatching {
+    private fun executeGet(url: String): FetchOutcome {
+        return try {
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
                 .header("User-Agent", "FAZA-Player-Android")
                 .build()
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body?.string() else null
+                val body = response.body?.string().orEmpty()
+                when {
+                    response.isSuccessful && body.isNotBlank() -> FetchOutcome.Ok(body)
+                    response.code == 429 -> FetchOutcome.Error("Calendar server rate limit reached. Please retry shortly.")
+                    response.code in 500..599 -> FetchOutcome.Error("Calendar server temporarily unavailable (HTTP ${response.code}).")
+                    !response.isSuccessful -> FetchOutcome.Error("Calendar request failed (HTTP ${response.code}).")
+                    else -> FetchOutcome.Error("Empty response from calendar server.")
+                }
             }
-        }.getOrNull()
+        } catch (_: SocketTimeoutException) {
+            FetchOutcome.Error("Calendar sync timed out. Check your connection and try again.")
+        } catch (_: UnknownHostException) {
+            FetchOutcome.Error("No internet connection or calendar servers unreachable.")
+        } catch (_: SSLException) {
+            FetchOutcome.Error("Secure connection (SSL) failed while syncing calendar.")
+        } catch (_: IOException) {
+            FetchOutcome.Error("Network error while syncing online calendar.")
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            FetchOutcome.Error("Could not reach online calendar servers.")
+        }
     }
 
     private fun fetchAlAdhanMonth(
         year: Int,
         month: Int
-    ): Pair<Map<String, HijriDate>, List<OnlineCalendarEvent>>? {
-        val body = executeGet("https://api.aladhan.com/v1/gToHCalendar/$month/$year") ?: return null
-        return runCatching {
+    ): Pair<Pair<Map<String, HijriDate>, List<OnlineCalendarEvent>>?, String?> {
+        val outcome = executeGet("https://api.aladhan.com/v1/gToHCalendar/$month/$year")
+        val body = when (outcome) {
+            is FetchOutcome.Ok -> outcome.body
+            is FetchOutcome.Error -> return null to outcome.message
+        }
+        val parsed = runCatching {
             val root = JSONObject(body)
-            val data = root.optJSONArray("data") ?: return null
+            if (root.optInt("code", 200) != 200) return@runCatching null
+            val data = root.optJSONArray("data") ?: return@runCatching null
             val hijriMap = mutableMapOf<String, HijriDate>()
             val events = mutableListOf<OnlineCalendarEvent>()
 
@@ -220,19 +273,24 @@ class OnlineCalendarRepository(private val context: Context) {
             }
             hijriMap to events
         }.getOrNull()
+        return parsed to if (parsed == null) "Could not parse AlAdhan calendar response." else null
     }
 
     private fun fetchIndiaHolidays(
         year: Int,
         monthPrefix: String
-    ): List<OnlineCalendarEvent>? {
-        val body = executeGet(
+    ): Pair<List<OnlineCalendarEvent>?, String?> {
+        val outcome = executeGet(
             "https://calendar-api-web.vercel.app/v1/holidays?country=IN&year=$year&region=WB"
-        ) ?: return null
+        )
+        val body = when (outcome) {
+            is FetchOutcome.Ok -> outcome.body
+            is FetchOutcome.Error -> return null to outcome.message
+        }
 
-        return runCatching {
+        val parsed = runCatching {
             val root = JSONObject(body)
-            val holidays = root.optJSONArray("holidays") ?: return null
+            val holidays = root.optJSONArray("holidays") ?: return@runCatching null
             val result = mutableListOf<OnlineCalendarEvent>()
             for (i in 0 until holidays.length()) {
                 val item = holidays.optJSONObject(i) ?: continue
@@ -265,14 +323,19 @@ class OnlineCalendarRepository(private val context: Context) {
             }
             result
         }.getOrNull()
+        return parsed to if (parsed == null) "Could not parse India holiday response." else null
     }
 
     private fun fetchNagerHolidays(
         year: Int,
         monthPrefix: String
-    ): List<OnlineCalendarEvent>? {
-        val body = executeGet("https://date.nager.at/api/v3/PublicHolidays/$year/US") ?: return null
-        return runCatching {
+    ): Pair<List<OnlineCalendarEvent>?, String?> {
+        val outcome = executeGet("https://date.nager.at/api/v3/PublicHolidays/$year/US")
+        val body = when (outcome) {
+            is FetchOutcome.Ok -> outcome.body
+            is FetchOutcome.Error -> return null to outcome.message
+        }
+        val parsed = runCatching {
             val arr = JSONArray(body)
             val result = mutableListOf<OnlineCalendarEvent>()
             for (i in 0 until arr.length()) {
@@ -291,6 +354,7 @@ class OnlineCalendarRepository(private val context: Context) {
             }
             result
         }.getOrNull()
+        return parsed to if (parsed == null) "Could not parse global holiday response." else null
     }
 
     private fun saveCachedSnapshot(snapshot: OnlineCalendarSyncSnapshot) {

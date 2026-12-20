@@ -14,14 +14,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -73,11 +78,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.MaterialYouEmojiTone
 import com.example.data.model.UserProfile
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoOrganicShape
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveAmbientHeaderBackdrop
@@ -89,8 +97,8 @@ import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.MaterialYouProfileEmojiArtwork
 import com.example.ui.components.StaggeredEntrance
-import com.example.ui.components.TopRightSlideBarButton
 import com.example.ui.components.formatDuration
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.components.rememberMaterialYouEmojiColors
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -98,7 +106,7 @@ import com.example.ui.theme.LiveStatusGreen
 import com.example.ui.theme.OutfitFontFamily
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MeScreen(
     profile: UserProfile,
@@ -110,7 +118,6 @@ fun MeScreen(
     onRemoveProfilePhoto: () -> Unit,
     onSelectProfileEmoji: (String) -> Unit,
     onSelectProfileEmojiTone: (MaterialYouEmojiTone) -> Unit,
-    onOpenSlideBar: (() -> Unit)? = null,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
     var showEditNameDialog by remember { mutableStateOf(false) }
@@ -144,10 +151,13 @@ fun MeScreen(
 
     val heroPalette = rememberBentoPalette(BentoTone.SKY_BLUE)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val shouldStackStats = metrics.isNarrowPhone || metrics.isLargeFont
+
         ExpressiveAmbientHeaderBackdrop(
             tone = BentoTone.SKY_BLUE,
             modifier = Modifier.align(Alignment.TopCenter)
@@ -155,43 +165,33 @@ fun MeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 580.dp)
-                .statusBarsPadding(),
+                .widthIn(max = 640.dp)
+                .statusBarsPadding()
+                .displayCutoutPadding(),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 24.dp,
+                start = metrics.horizontalPadding,
+                end = metrics.horizontalPadding,
+                top = 12.dp,
                 bottom = bottomContentPadding.calculateBottomPadding()
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "me_header") {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "My Profile",
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Local stats & personal customization",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (onOpenSlideBar != null) {
-                        TopRightSlideBarButton(
-                            onClick = onOpenSlideBar,
-                            testTag = "profile_slide_bar_button"
-                        )
-                    }
+                    Text(
+                        text = "My Profile",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Local stats & personal customization",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -238,29 +238,6 @@ fun MeScreen(
                                     borderWidth = 3.dp,
                                     contentDescription = stringResource(R.string.profile_faza_crazy_avatar_desc)
                                 )
-
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 2.dp, bottom = 2.dp)
-                                        .size(34.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    border = BorderStroke(
-                                        width = 2.dp,
-                                        color = heroPalette.container
-                                    ),
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EmojiEmotions,
-                                            contentDescription = stringResource(R.string.profile_faza_crazy_edit_desc),
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                }
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
@@ -306,7 +283,7 @@ fun MeScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // Action Pills: Material You Emoji + Choose / Change / Remove Photo
+                            // Action Pills: Material You Emoji (Choose Photo stays inside sheet) / Change & Remove Photo
                             AnimatedContent(
                                 targetState = hasCustomPhoto,
                                 transitionSpec = {
@@ -316,9 +293,9 @@ fun MeScreen(
                                 label = "profile_photo_actions_transition"
                             ) { customPhotoActive ->
                                 if (!customPhotoActive) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         ProfilePhotoActionPill(
                                             label = stringResource(R.string.profile_edit_emoji),
@@ -329,20 +306,11 @@ fun MeScreen(
                                             onClick = { showPhotoOptionsSheet = true },
                                             testTag = "profile_edit_emoji_button"
                                         )
-                                        ProfilePhotoActionPill(
-                                            label = stringResource(R.string.profile_choose_photo),
-                                            icon = Icons.Rounded.AddPhotoAlternate,
-                                            containerColor = heroPalette.badgeBg,
-                                            contentColor = heroPalette.onContainer,
-                                            borderColor = heroPalette.border,
-                                            onClick = launchPhotoPicker,
-                                            testTag = "profile_choose_photo_button"
-                                        )
                                     }
                                 } else {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         ProfilePhotoActionPill(
                                             label = stringResource(R.string.profile_change_photo),
@@ -401,69 +369,69 @@ fun MeScreen(
             // Library Overview Bento Stats Grid
             item(key = "local_stats") {
                 StaggeredEntrance(index = 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FreshSectionLabel(title = "Library Overview")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Tall Left Card: Total Play Time (Lavender)
-                        ExpressiveBentoCard(
-                            tone = BentoTone.LAVENDER,
-                            organicShape = BentoOrganicShape.SCALLOP_FLOWER,
-                            icon = Icons.Rounded.Schedule,
-                            title = "Play Time",
-                            subtitle = "Total local playback",
-                            watermarkSize = 140.dp,
-                            watermarkOffsetX = 24.dp,
-                            watermarkOffsetY = 26.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(276.dp)
-                        ) { palette ->
-                            Text(
-                                text = formatDuration(totalWatchedMs),
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.onContainer
-                            )
-                        }
-
-                        // Stacked Right Cards: Watched + Folders
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+                    AdaptiveSplitOrStack(
+                        shouldStack = shouldStackStats,
+                        spacing = 12.dp,
+                        first = { cardMod ->
+                            // Left Card: Total Play Time (Lavender)
                             ExpressiveBentoCard(
-                                tone = BentoTone.MINT_TEAL,
-                                organicShape = BentoOrganicShape.CLOUD_CLOVER,
-                                icon = Icons.Rounded.PlayCircle,
-                                title = "$watchedCount",
-                                subtitle = if (watchedCount == 1) "Video watched" else "Videos watched",
-                                watermarkSize = 112.dp,
-                                watermarkOffsetX = 20.dp,
-                                watermarkOffsetY = 20.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(132.dp)
-                            )
+                                tone = BentoTone.LAVENDER,
+                                organicShape = BentoOrganicShape.SCALLOP_FLOWER,
+                                icon = Icons.Rounded.Schedule,
+                                title = stringResource(R.string.profile_play_time_title),
+                                subtitle = stringResource(R.string.profile_play_time_subtitle),
+                                watermarkSize = 140.dp,
+                                watermarkOffsetX = 24.dp,
+                                watermarkOffsetY = 26.dp,
+                                modifier = cardMod.heightIn(min = if (shouldStackStats) 136.dp else 276.dp)
+                            ) { palette ->
+                                Text(
+                                    text = formatDuration(totalWatchedMs),
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.onContainer
+                                )
+                            }
+                        },
+                        second = { stackMod ->
+                            // Stacked Right Cards: Watched + Folders
+                            Column(
+                                modifier = stackMod,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ExpressiveBentoCard(
+                                    tone = BentoTone.MINT_TEAL,
+                                    organicShape = BentoOrganicShape.CLOUD_CLOVER,
+                                    icon = Icons.Rounded.PlayCircle,
+                                    title = "$watchedCount",
+                                    subtitle = if (watchedCount == 1) "Video watched" else "Videos watched",
+                                    watermarkSize = 112.dp,
+                                    watermarkOffsetX = 20.dp,
+                                    watermarkOffsetY = 20.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 132.dp)
+                                )
 
-                            ExpressiveBentoCard(
-                                tone = BentoTone.WARM_PEACH,
-                                organicShape = BentoOrganicShape.SOFT_HEXAGON,
-                                icon = Icons.Rounded.Folder,
-                                title = "$folderCount",
-                                subtitle = if (folderCount == 1) "Video folder" else "Video folders",
-                                watermarkSize = 112.dp,
-                                watermarkOffsetX = 20.dp,
-                                watermarkOffsetY = 20.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(132.dp)
-                            )
+                                ExpressiveBentoCard(
+                                    tone = BentoTone.WARM_PEACH,
+                                    organicShape = BentoOrganicShape.SOFT_HEXAGON,
+                                    icon = Icons.Rounded.Folder,
+                                    title = "$folderCount",
+                                    subtitle = if (folderCount == 1) "Video folder" else "Video folders",
+                                    watermarkSize = 112.dp,
+                                    watermarkOffsetX = 20.dp,
+                                    watermarkOffsetY = 20.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 132.dp)
+                                )
+                            }
                         }
-                    }
+                    )
                 }
                 }
             }
@@ -471,13 +439,13 @@ fun MeScreen(
             // Fresh & Clean Privacy Assurance Card
             item(key = "me_privacy_card") {
                 StaggeredEntrance(index = 2) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FreshSectionLabel(title = "Privacy & Security")
                         FreshActionCard(
                             tone = BentoTone.SAGE_GREEN,
                             icon = Icons.Rounded.Shield,
                             title = "Private by Design",
-                            subtitle = "Your name, avatar, watch history & bookmarks never leave this device.",
+                            subtitle = "Your name, avatar & watch history never leave this device.",
                             circularIconBadge = true,
                             showChevron = false
                         )
@@ -634,7 +602,7 @@ fun MeScreen(
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(60.dp)
+                                            .heightIn(min = 60.dp)
                                             .testTag("emoji_option_${rowIdx * 4 + colIdx}")
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -712,16 +680,23 @@ fun MeScreen(
             onDismissRequest = { showEditNameDialog = false },
             title = { Text("Edit Profile Name") },
             text = {
-                OutlinedTextField(
-                    value = draftName,
-                    onValueChange = { if (it.length <= 36) draftName = it },
-                    label = { Text("Your Name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("profile_name_text_field")
-                )
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    OutlinedTextField(
+                        value = draftName,
+                        onValueChange = { if (it.length <= 36) draftName = it },
+                        label = { Text("Your Name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_name_text_field")
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -729,13 +704,18 @@ fun MeScreen(
                         onSaveProfileName(draftName)
                         showEditNameDialog = false
                     },
-                    modifier = Modifier.testTag("save_profile_name_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("save_profile_name_button")
                 ) {
                     Text("Save")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEditNameDialog = false }) {
+                TextButton(
+                    onClick = { showEditNameDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -773,13 +753,12 @@ private fun ProfilePhotoActionPill(
                 tint = contentColor,
                 modifier = Modifier.size(17.dp)
             )
-            Text(
+            AutoFitText(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false
+                minVisualSizeDp = 8.dp
             )
         }
     }
@@ -843,7 +822,10 @@ private fun PhotoSheetOptionRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

@@ -4,8 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -46,12 +49,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.AccentEmeraldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PrivateVaultPrivacyPolicySheet(
     onDismiss: () -> Unit
@@ -65,10 +69,16 @@ fun PrivateVaultPrivacyPolicySheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("vault_privacy_policy_sheet")
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .displayCutoutPadding(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        Column(
+            modifier = Modifier
                 .widthIn(max = 600.dp)
+                .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
         ) {
@@ -121,26 +131,24 @@ fun PrivateVaultPrivacyPolicySheet(
             }
 
             // Quick Security Guarantee Badges
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 VaultPolicyBadge(
                     icon = Icons.Rounded.Shield,
-                    label = stringResource(R.string.vault_privacy_badge_aes),
-                    modifier = Modifier.weight(1f)
+                    label = stringResource(R.string.vault_privacy_badge_aes)
                 )
                 VaultPolicyBadge(
                     icon = Icons.Rounded.CloudOff,
-                    label = stringResource(R.string.vault_privacy_badge_offline),
-                    modifier = Modifier.weight(1f)
+                    label = stringResource(R.string.vault_privacy_badge_offline)
                 )
                 VaultPolicyBadge(
                     icon = Icons.Rounded.Lock,
-                    label = stringResource(R.string.vault_privacy_badge_autolock),
-                    modifier = Modifier.weight(1f)
+                    label = stringResource(R.string.vault_privacy_badge_autolock)
                 )
             }
 
@@ -243,6 +251,7 @@ fun PrivateVaultPrivacyPolicySheet(
 
             Spacer(modifier = Modifier.height(14.dp))
         }
+        }
     }
 }
 
@@ -259,7 +268,7 @@ private fun VaultPolicyBadge(
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -276,7 +285,8 @@ private fun VaultPolicyBadge(
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

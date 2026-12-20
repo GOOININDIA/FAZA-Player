@@ -19,21 +19,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -98,6 +104,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.rememberAdaptiveMetrics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -108,6 +117,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoOrganicShape
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveEmptyStateCard
@@ -476,11 +486,25 @@ fun PrivateVaultScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(bottom = innerPadding.calculateBottomPadding())
+                .displayCutoutPadding()
+                .imePadding()
+                .padding(bottom = innerPadding.calculateBottomPadding()),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val gridColumnCount = metrics.adaptiveGridColumns(
+            minCellWidth = 152.dp,
+            minCols = if (metrics.isNarrowPhone && metrics.isExtraLargeFont) 1 else 2,
+            maxCols = 4
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 880.dp)
         ) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -509,6 +533,20 @@ fun PrivateVaultScreen(
                 onBack = { exitVault() },
                 backTestTag = "vault_back_button",
                 trailingContent = {
+                    Row(
+                        modifier = Modifier
+                            .then(
+                                if (metrics.availableWidth < 460.dp) {
+                                    Modifier
+                                        .widthIn(max = (metrics.availableWidth * 0.45f).coerceAtLeast(156.dp))
+                                        .horizontalScroll(rememberScrollState())
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                     if (filteredItems.isNotEmpty()) {
                         Surface(
                             shape = CircleShape,
@@ -522,7 +560,7 @@ fun PrivateVaultScreen(
                                     selectedItemIds = emptySet()
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(48.dp)
                                     .testTag("vault_select_mode_button")
                             ) {
                                 Icon(
@@ -546,7 +584,7 @@ fun PrivateVaultScreen(
                                 if (!showSearchBar) viewModel.setSearchQuery("")
                             },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .testTag("vault_search_toggle")
                         ) {
                             Icon(
@@ -567,7 +605,7 @@ fun PrivateVaultScreen(
                         IconButton(
                             onClick = viewModel::toggleViewMode,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .testTag("vault_view_mode_toggle")
                         ) {
                             Icon(
@@ -591,7 +629,7 @@ fun PrivateVaultScreen(
                         IconButton(
                             onClick = { viewModel.lockVault() },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .testTag("vault_lock_now_button")
                         ) {
                             Icon(
@@ -613,7 +651,7 @@ fun PrivateVaultScreen(
                             IconButton(
                                 onClick = { showSettingsMenu = true },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(48.dp)
                                     .testTag("vault_more_menu_button")
                             ) {
                                 Icon(
@@ -752,6 +790,7 @@ fun PrivateVaultScreen(
                         )
                         }
                     }
+                    }
                 }
             )
             }
@@ -776,7 +815,8 @@ fun PrivateVaultScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = metrics.horizontalPadding)
+                        .padding(vertical = 10.dp)
                         .testTag("vault_search_input")
                 )
             }
@@ -786,7 +826,7 @@ fun PrivateVaultScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+                        .padding(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 10.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LazyRow(
@@ -820,10 +860,12 @@ fun PrivateVaultScreen(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier = Modifier.testTag("vault_sort_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("vault_sort_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -833,10 +875,11 @@ fun PrivateVaultScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Text(
+                                AutoFitText(
                                     text = "Sort",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    minVisualSizeDp = 7.5.dp
                                 )
                             }
                         }
@@ -889,7 +932,8 @@ fun PrivateVaultScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(32.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(metrics.horizontalPadding * 1.5f),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -905,12 +949,14 @@ fun PrivateVaultScreen(
                                 Text(
                                     text = "No matching private files",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
                                 )
                                 Text(
                                     text = "Try a different search term or category filter.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -924,10 +970,10 @@ fun PrivateVaultScreen(
                         ) { (_, activeViewMode) ->
                             if (activeViewMode == VaultViewMode.GRID) {
                                 LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 156.dp),
+                                    columns = GridCells.Fixed(gridColumnCount),
                                     contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
+                                        start = metrics.horizontalPadding,
+                                        end = metrics.horizontalPadding,
                                         top = 8.dp,
                                         bottom = 96.dp
                                     ),
@@ -971,8 +1017,8 @@ fun PrivateVaultScreen(
                             } else {
                                 LazyColumn(
                                     contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
+                                        start = metrics.horizontalPadding,
+                                        end = metrics.horizontalPadding,
                                         top = 8.dp,
                                         bottom = 96.dp
                                     ),
@@ -1030,10 +1076,14 @@ fun PrivateVaultScreen(
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier = Modifier.padding(28.dp)
+                            modifier = Modifier
+                                .padding(metrics.horizontalPadding)
+                                .widthIn(max = 420.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 24.dp, vertical = 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
@@ -1042,7 +1092,8 @@ fun PrivateVaultScreen(
                                     text = progress.title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
                                 )
                                 Text(
                                     text = "File ${progress.currentIndex} of ${progress.totalCount} • Verifying AES-256 integrity",
@@ -1081,6 +1132,7 @@ fun PrivateVaultScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
         }
+        }
     }
 
     // Recovery Code Modal (shown once after PIN setup)
@@ -1098,55 +1150,64 @@ fun PrivateVaultScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .displayCutoutPadding(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Text(
-                    text = "Move Files to Private Vault",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Selected files are encrypted into app-private storage, verified, and removed from public folders & MediaStore.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Move Files to Private Vault",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Selected files are encrypted into app-private storage, verified, and removed from public folders & MediaStore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                AddFileOptionRow(
-                    title = "Add Videos",
-                    subtitle = "MP4, MKV, AVI, MOV & more — hidden from Home & galleries",
-                    icon = Icons.Rounded.Videocam,
-                    onClick = { launchPicker(arrayOf("video/*")) },
-                    testTag = "vault_add_videos_option"
-                )
-                AddFileOptionRow(
-                    title = "Add Audio",
-                    subtitle = "MP3, M4A, WAV, FLAC & voice recordings",
-                    icon = Icons.Rounded.Audiotrack,
-                    onClick = { launchPicker(arrayOf("audio/*")) },
-                    testTag = "vault_add_audio_option"
-                )
-                AddFileOptionRow(
-                    title = "Add Images",
-                    subtitle = "JPG, PNG, WEBP, HEIC photos — hidden from galleries",
-                    icon = Icons.Rounded.Image,
-                    onClick = { launchPicker(arrayOf("image/*")) },
-                    testTag = "vault_add_images_option"
-                )
-                AddFileOptionRow(
-                    title = "Add Other Files",
-                    subtitle = "PDF, documents, notes & any supported file",
-                    icon = Icons.Rounded.InsertDriveFile,
-                    onClick = { launchPicker(arrayOf("*/*")) },
-                    testTag = "vault_add_other_option"
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+                    AddFileOptionRow(
+                        title = "Add Videos",
+                        subtitle = "MP4, MKV, AVI, MOV & more — hidden from Home & galleries",
+                        icon = Icons.Rounded.Videocam,
+                        onClick = { launchPicker(arrayOf("video/*")) },
+                        testTag = "vault_add_videos_option"
+                    )
+                    AddFileOptionRow(
+                        title = "Add Audio",
+                        subtitle = "MP3, M4A, WAV, FLAC & voice recordings",
+                        icon = Icons.Rounded.Audiotrack,
+                        onClick = { launchPicker(arrayOf("audio/*")) },
+                        testTag = "vault_add_audio_option"
+                    )
+                    AddFileOptionRow(
+                        title = "Add Images",
+                        subtitle = "JPG, PNG, WEBP, HEIC photos — hidden from galleries",
+                        icon = Icons.Rounded.Image,
+                        onClick = { launchPicker(arrayOf("image/*")) },
+                        testTag = "vault_add_images_option"
+                    )
+                    AddFileOptionRow(
+                        title = "Add Other Files",
+                        subtitle = "PDF, documents, notes & any supported file",
+                        icon = Icons.Rounded.InsertDriveFile,
+                        onClick = { launchPicker(arrayOf("*/*")) },
+                        testTag = "vault_add_other_option"
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
         }
     }
@@ -1166,35 +1227,44 @@ fun PrivateVaultScreen(
             },
             title = { Text("Original File Still Public") },
             text = {
-                Text(
-                    text = if (canRetryConsent) {
-                        "Android requires your permission to permanently remove ${blocked.size} original file(s) from public device folders. Retry removal to hide them completely, or undo the move so no unprotected copy remains."
-                    } else {
-                        "The selected storage provider did not permit deleting the original for ${blocked.size} file(s). To ensure no unprotected copy is left exposed, choose Undo Move or select files from local device storage."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = if (canRetryConsent) {
+                            "Android requires your permission to permanently remove ${blocked.size} original file(s) from public device folders. Retry removal to hide them completely, or undo the move so no unprotected copy remains."
+                        } else {
+                            "The selected storage provider did not permit deleting the original for ${blocked.size} file(s). To ensure no unprotected copy is left exposed, choose Undo Move or select files from local device storage."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = viewModel::undoUnremovedOriginals,
-                    modifier = Modifier.testTag("vault_undo_unremoved_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vault_undo_unremoved_button")
                 ) {
-                    Text("Undo Move")
+                    Text("Undo Move", maxLines = 2)
                 }
             },
             confirmButton = {
                 if (canRetryConsent) {
                     Button(
                         onClick = viewModel::retryUnremovableWithConsent,
-                        modifier = Modifier.testTag("vault_retry_delete_original_button")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("vault_retry_delete_original_button")
                     ) {
-                        Text("Remove Original")
+                        Text("Remove Original", maxLines = 2)
                     }
                 } else {
-                    Button(onClick = viewModel::undoUnremovedOriginals) {
-                        Text("Cancel & Remove Vault Copy")
+                    Button(
+                        onClick = viewModel::undoUnremovedOriginals,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Cancel & Remove Vault Copy", maxLines = 2)
                     }
                 }
             }
@@ -1222,14 +1292,19 @@ fun PrivateVaultScreen(
             },
             title = { Text("Erase & Reset Vault?") },
             text = {
-                Text(
-                    text = "All ${uiState.items.size} encrypted file(s) and your vault PIN will be permanently deleted. This cannot be undone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "All ${uiState.items.size} encrypted file(s) and your vault PIN will be permanently deleted. This cannot be undone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showWipeConfirmDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showWipeConfirmDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
@@ -1240,9 +1315,10 @@ fun PrivateVaultScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Erase All")
+                    Text("Erase All", maxLines = 1)
                 }
             }
         )
@@ -1265,16 +1341,25 @@ fun PrivateVaultScreen(
             onDismissRequest = { itemToRename = null },
             title = { Text("Rename File") },
             text = {
-                OutlinedTextField(
-                    value = draftName,
-                    onValueChange = { draftName = it },
-                    label = { Text("File name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Box(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                ) {
+                    OutlinedTextField(
+                        value = draftName,
+                        onValueChange = { draftName = it },
+                        label = { Text("File name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { itemToRename = null }) { Text("Cancel") }
+                TextButton(
+                    onClick = { itemToRename = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
@@ -1284,9 +1369,10 @@ fun PrivateVaultScreen(
                             viewModel.renameItem(target.id, next)
                             itemToRename = null
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Rename")
+                    Text("Rename", maxLines = 1)
                 }
             }
         )
@@ -1305,23 +1391,29 @@ fun PrivateVaultScreen(
             },
             title = { Text("Restore to Device Storage?") },
             text = {
-                Text(
-                    text = "\"${target.displayName}\" will be decrypted back into your device's FAZA Restored folder and removed from Private Vault.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "\"${target.displayName}\" will be decrypted back into your device's FAZA Restored folder and removed from Private Vault.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { itemToRestore = null }) { Text("Cancel") }
+                TextButton(
+                    onClick = { itemToRestore = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         itemToRestore = null
                         viewModel.restoreItem(target, onPublicMediaChanged = onPublicMediaChanged)
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Restore")
+                    Text("Restore", maxLines = 1)
                 }
             }
         )
@@ -1340,14 +1432,19 @@ fun PrivateVaultScreen(
             },
             title = { Text("Delete Permanently?") },
             text = {
-                Text(
-                    text = "Permanently erase \"${target.displayName}\" from Private Vault? This cannot be undone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Permanently erase \"${target.displayName}\" from Private Vault? This cannot be undone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { itemToDelete = null }) { Text("Cancel") }
+                TextButton(
+                    onClick = { itemToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
@@ -1358,9 +1455,10 @@ fun PrivateVaultScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", maxLines = 1)
                 }
             }
         )
@@ -1379,14 +1477,19 @@ fun PrivateVaultScreen(
             },
             title = { Text("Restore ${selectedVaultItems.size} file(s)?") },
             text = {
-                Text(
-                    text = "Selected encrypted files will be decrypted back to your device's FAZA Restored folder and removed from Private Vault.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Selected encrypted files will be decrypted back to your device's FAZA Restored folder and removed from Private Vault.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchRestoreDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showBatchRestoreDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
@@ -1395,9 +1498,10 @@ fun PrivateVaultScreen(
                         showBatchRestoreDialog = false
                         exitSelectionMode()
                         viewModel.restoreItems(batch, onPublicMediaChanged = onPublicMediaChanged)
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Restore All")
+                    Text("Restore All", maxLines = 1)
                 }
             }
         )
@@ -1416,14 +1520,19 @@ fun PrivateVaultScreen(
             },
             title = { Text("Delete ${selectedItemIds.size} file(s) permanently?") },
             text = {
-                Text(
-                    text = "Permanently erase ${selectedItemIds.size} selected item(s) from Private Vault? This cannot be undone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Permanently erase ${selectedItemIds.size} selected item(s) from Private Vault? This cannot be undone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDeleteDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showBatchDeleteDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             },
             confirmButton = {
                 Button(
@@ -1436,9 +1545,10 @@ fun PrivateVaultScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete All")
+                    Text("Delete All", maxLines = 1)
                 }
             }
         )
@@ -1452,6 +1562,7 @@ fun PrivateVaultScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VaultEmptyState(
     onAddVideo: () -> Unit,
@@ -1460,142 +1571,155 @@ private fun VaultEmptyState(
     onAddAny: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 20.dp),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Column(
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackTiles = metrics.isNarrowPhone && metrics.isLargeFont
+        Box(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding, vertical = 20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            ExpressiveEmptyStateCard(
-                tone = BentoTone.SAGE_GREEN,
-                organicShape = BentoOrganicShape.SOFT_HEXAGON,
-                icon = Icons.Rounded.Shield,
-                badgeLabel = "AES-256 Encrypted • Offline",
-                title = "Your Private Vault is Empty",
-                description = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries."
-            ) { palette ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.badgeBg
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                ExpressiveEmptyStateCard(
+                    tone = BentoTone.SAGE_GREEN,
+                    organicShape = BentoOrganicShape.SOFT_HEXAGON,
+                    icon = Icons.Rounded.Shield,
+                    badgeLabel = "AES-256 Encrypted • Offline",
+                    title = "Your Private Vault is Empty",
+                    description = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries."
+                ) { palette ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.badgeBg
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = palette.badgeIcon,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "AES-256",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.onContainer
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = palette.badgeIcon,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "AES-256",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.onContainer
+                                )
+                            }
                         }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.badgeBg
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.badgeBg
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.VisibilityOff,
-                                contentDescription = null,
-                                tint = palette.badgeIcon,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "No MediaStore Index",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.onContainer
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VisibilityOff,
+                                    contentDescription = null,
+                                    tint = palette.badgeIcon,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "No MediaStore Index",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.onContainer
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QuickAddTile(
-                    label = "Videos",
-                    icon = Icons.Rounded.Videocam,
-                    onClick = onAddVideo,
-                    modifier = Modifier.weight(1f)
+                AdaptiveSplitOrStack(
+                    shouldStack = stackTiles,
+                    spacing = 10.dp,
+                    first = { mod ->
+                        QuickAddTile(
+                            label = "Videos",
+                            icon = Icons.Rounded.Videocam,
+                            onClick = onAddVideo,
+                            modifier = mod
+                        )
+                    },
+                    second = { mod ->
+                        QuickAddTile(
+                            label = "Images",
+                            icon = Icons.Rounded.Image,
+                            onClick = onAddImage,
+                            modifier = mod
+                        )
+                    }
                 )
-                QuickAddTile(
-                    label = "Images",
-                    icon = Icons.Rounded.Image,
-                    onClick = onAddImage,
-                    modifier = Modifier.weight(1f)
+                AdaptiveSplitOrStack(
+                    shouldStack = stackTiles,
+                    spacing = 10.dp,
+                    first = { mod ->
+                        QuickAddTile(
+                            label = "Audio",
+                            icon = Icons.Rounded.Audiotrack,
+                            onClick = onAddAudio,
+                            modifier = mod
+                        )
+                    },
+                    second = { mod ->
+                        QuickAddTile(
+                            label = "Files",
+                            icon = Icons.Rounded.Description,
+                            onClick = onAddAny,
+                            modifier = mod
+                        )
+                    }
                 )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QuickAddTile(
-                    label = "Audio",
-                    icon = Icons.Rounded.Audiotrack,
-                    onClick = onAddAudio,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickAddTile(
-                    label = "Files",
-                    icon = Icons.Rounded.Description,
-                    onClick = onAddAny,
-                    modifier = Modifier.weight(1f)
-                )
-            }
 
-            Surface(
-                onClick = onOpenPrivacyPolicy,
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("vault_empty_privacy_policy_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    onClick = onOpenPrivacyPolicy,
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vault_empty_privacy_policy_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PrivacyTip,
-                        contentDescription = stringResource(R.string.vault_privacy_policy_title),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.vault_privacy_policy_button_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PrivacyTip,
+                            contentDescription = stringResource(R.string.vault_privacy_policy_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.vault_privacy_policy_button_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -1614,7 +1738,7 @@ private fun QuickAddTile(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-        modifier = modifier
+        modifier = modifier.heightIn(min = 52.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
@@ -1627,11 +1751,12 @@ private fun QuickAddTile(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
-            Text(
+            AutoFitText(
                 text = "Add $label",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                minVisualSizeDp = 8.dp
             )
         }
     }
@@ -1651,15 +1776,20 @@ private fun VaultFilterChip(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
         ),
-        modifier = Modifier.tabPopScale(selected = selected)
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .tabPopScale(selected = selected)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            AutoFitText(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                minVisualSizeDp = 7.5.dp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+        }
     }
 }
 
@@ -1808,13 +1938,13 @@ private fun VaultGridCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoFitText(
                         text = item.displayName,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 8.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -1829,7 +1959,7 @@ private fun VaultGridCard(
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
@@ -1936,22 +2066,22 @@ private fun VaultListRow(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AutoFitText(
                     text = item.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minVisualSizeDp = 8.5.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
+                AutoFitText(
                     text = metaLine,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = JetBrainsMonoFamily,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minVisualSizeDp = 7.5.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -2065,7 +2195,10 @@ private fun AddFileOptionRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

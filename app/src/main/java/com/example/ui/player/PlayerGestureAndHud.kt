@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,8 +48,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -93,7 +92,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -109,6 +107,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ResizeModeOption
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
@@ -176,7 +175,7 @@ internal fun PlayerGestureFeedbackOverlay(
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
+                    AutoFitText(
                         text = if (speedSwipeEnabled) {
                             stringResource(R.string.player_speed_boost_slide_hint)
                         } else {
@@ -186,8 +185,7 @@ internal fun PlayerGestureFeedbackOverlay(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        softWrap = false
+                        minVisualSizeDp = 8.dp
                     )
                 }
             }
@@ -554,14 +552,13 @@ internal fun PlayerGestureFeedbackOverlay(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
+                        AutoFitText(
                             text = badge.label,
                             color = Color.White,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            softWrap = false
+                            minVisualSizeDp = 8.5.dp
                         )
                     }
                 }
@@ -710,8 +707,6 @@ internal fun PlayerTransportHud(
     hasSubtitles: Boolean,
     activeTrackOverlayTab: TrackOverlayTab?,
     activeResizeMode: ResizeModeOption,
-    bookmarkPositionsMs: List<Long>,
-    showBookmarksOverlay: Boolean,
     equalizerEnabled: Boolean,
     equalizerPresetLabel: String,
     showEqualizerOverlay: Boolean,
@@ -721,8 +716,6 @@ internal fun PlayerTransportHud(
     onLockControls: () -> Unit,
     onEnterMiniPlayer: () -> Unit,
     onOpenGestureTutorial: () -> Unit,
-    onQuickAddBookmark: () -> Unit,
-    onToggleBookmarksOverlay: () -> Unit,
     onCycleResizeMode: () -> Unit,
     onToggleOrientation: () -> Unit,
     onPreviousVideo: () -> Unit,
@@ -781,10 +774,11 @@ internal fun PlayerTransportHud(
                     border = null,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .heightIn(min = 48.dp)
                         .testTag("player_unlock_controls_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -864,8 +858,7 @@ internal fun PlayerTransportHud(
                         .navigationBarsPadding()
                 ) {
                     // 1. Minimalist Top Bar + Expandable "Show More / Show Less" Options Tray
-                    val hasHiddenActiveFeature = bookmarkPositionsMs.isNotEmpty() ||
-                        equalizerEnabled ||
+                    val hasHiddenActiveFeature = equalizerEnabled ||
                         (extraVolumeOptionEnabled && extraVolumeEnabled && extraVolumePercent > 100) ||
                         abs(playbackSpeed - 1.0f) >= 0.01f
                     Column(
@@ -894,7 +887,8 @@ internal fun PlayerTransportHud(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(end = 8.dp),
+                                    .widthIn(min = 104.dp)
+                                    .padding(end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -902,7 +896,7 @@ internal fun PlayerTransportHud(
                                     onClick = onClose,
                                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
                                     contentDescription = "Go back",
-                                    size = 44.dp,
+                                    size = 48.dp,
                                     iconSize = 22.dp,
                                     tint = OverlayOnSurface,
                                     modifier = Modifier.testTag("player_close_button")
@@ -917,15 +911,14 @@ internal fun PlayerTransportHud(
                                         )
                                 )
 
-                                Text(
+                                AutoFitText(
                                     text = videoTitle,
                                     color = OverlayOnSurface,
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = if (metrics.isNarrowWidth) 15.sp else 18.sp,
                                     lineHeight = if (metrics.isNarrowWidth) 20.sp else 24.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    minVisualSizeDp = 9.5.dp,
                                     modifier = Modifier
                                         .weight(1f, fill = false)
                                         .testTag("player_header_title")
@@ -952,8 +945,11 @@ internal fun PlayerTransportHud(
 
                             // Right: Quick Layout Size Adjust + Quick Rotate + Show More / Show Less Toggle
                             Row(
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (videoZoomPercent > 100) {
                                     Surface(
@@ -961,12 +957,14 @@ internal fun PlayerTransportHud(
                                         shape = RoundedCornerShape(999.dp),
                                         color = Color.Transparent,
                                         border = null,
-                                        modifier = Modifier.testTag("player_reset_zoom_button")
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("player_reset_zoom_button")
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(
                                                 horizontal = if (metrics.isNarrowWidth) 8.dp else 10.dp,
-                                                vertical = 8.dp
+                                                vertical = 10.dp
                                             ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -996,12 +994,14 @@ internal fun PlayerTransportHud(
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color.Transparent,
                                     border = null,
-                                    modifier = Modifier.testTag("player_resize_button")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("player_resize_button")
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(
                                             horizontal = if (metrics.isNarrowWidth) 8.dp else 10.dp,
-                                            vertical = 8.dp
+                                            vertical = 10.dp
                                         ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1028,7 +1028,7 @@ internal fun PlayerTransportHud(
                                     onClick = onToggleOrientation,
                                     icon = Icons.Rounded.ScreenRotation,
                                     contentDescription = stringResource(R.string.player_rotate_button_desc),
-                                    size = 44.dp,
+                                    size = 48.dp,
                                     iconSize = 20.dp,
                                     tint = OverlayOnSurface,
                                     modifier = Modifier.testTag("player_orientation_button")
@@ -1039,10 +1039,12 @@ internal fun PlayerTransportHud(
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color.Transparent,
                                     border = null,
-                                    modifier = Modifier.testTag("player_top_more_less_button")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("player_top_more_less_button")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -1104,30 +1106,6 @@ internal fun PlayerTransportHud(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                TopHudOptionChip(
-                                    icon = Icons.Rounded.BookmarkAdd,
-                                    label = stringResource(R.string.player_top_option_add_mark),
-                                    contentDescription = stringResource(R.string.bookmark_quick_add_desc),
-                                    highlighted = false,
-                                    accentColor = accentColor,
-                                    onClick = onQuickAddBookmark,
-                                    modifier = Modifier.testTag("player_quick_bookmark_button")
-                                )
-
-                                TopHudOptionChip(
-                                    icon = Icons.Rounded.Bookmarks,
-                                    label = if (bookmarkPositionsMs.isNotEmpty()) {
-                                        "${stringResource(R.string.player_top_option_marks)} (${bookmarkPositionsMs.size})"
-                                    } else {
-                                        stringResource(R.string.player_top_option_marks)
-                                    },
-                                    contentDescription = stringResource(R.string.bookmark_open_list_desc),
-                                    highlighted = showBookmarksOverlay || bookmarkPositionsMs.isNotEmpty(),
-                                    accentColor = accentColor,
-                                    onClick = onToggleBookmarksOverlay,
-                                    modifier = Modifier.testTag("player_bookmarks_button")
-                                )
-
                                 TopHudOptionChip(
                                     icon = Icons.Rounded.PictureInPictureAlt,
                                     label = stringResource(R.string.player_top_option_mini_player),
@@ -1353,7 +1331,6 @@ internal fun PlayerTransportHud(
                                 positionMs = displayPositionMs,
                                 bufferedPositionMs = bufferedPositionMs,
                                 durationMs = durationMs,
-                                bookmarkPositionsMs = bookmarkPositionsMs,
                                 accentColor = accentColor,
                                 onScrubPreview = { frac -> scrubbingFraction = frac },
                                 onSeekCommitted = { targetMs ->
@@ -1390,13 +1367,12 @@ internal fun PlayerTransportHud(
                             }
                         ) {
                             if (showGestureHint) {
-                                Text(
+                                AutoFitText(
                                     text = "Swipe to seek · Tap & swipe speed · Pinch zoom",
                                     color = OverlayOnSurfaceVariant,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    minVisualSizeDp = 7.5.dp,
                                     modifier = Modifier
                                         .weight(1f, fill = false)
                                         .padding(end = 12.dp)
@@ -1404,7 +1380,9 @@ internal fun PlayerTransportHud(
                             }
 
                             Row(
-                                modifier = if (showGestureHint) Modifier else Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .then(if (showGestureHint) Modifier.weight(1f, fill = false) else Modifier.fillMaxWidth())
+                                    .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = if (showGestureHint) {
                                     Arrangement.spacedBy(4.dp)
@@ -1420,10 +1398,12 @@ internal fun PlayerTransportHud(
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color.Transparent,
                                     border = null,
-                                    modifier = Modifier.testTag("player_speed_button")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("player_speed_button")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -1452,17 +1432,24 @@ internal fun PlayerTransportHud(
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color.Transparent,
                                     border = null,
-                                    modifier = Modifier.testTag("player_subtitles_button")
+                                    modifier = Modifier
+                                        .widthIn(min = 48.dp)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("player_subtitles_button")
                                 ) {
-                                    Text(
-                                        text = "CC",
-                                        color = if (ccActive) accentColor else OverlayOnSurface,
-                                        fontWeight = if (ccActive) FontWeight.Bold else FontWeight.SemiBold,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = "CC",
+                                            color = if (ccActive) accentColor else OverlayOnSurface,
+                                            fontWeight = if (ccActive) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
 
                                 // Audio Track Icon
@@ -1471,7 +1458,7 @@ internal fun PlayerTransportHud(
                                     onClick = onOpenAudioOverlay,
                                     icon = Icons.Rounded.MusicNote,
                                     contentDescription = "Audio track",
-                                    size = 40.dp,
+                                    size = 48.dp,
                                     iconSize = 20.dp,
                                     tint = if (audioActive) accentColor else OverlayOnSurface,
                                     modifier = Modifier.testTag("player_audio_track_button")
@@ -1484,7 +1471,7 @@ internal fun PlayerTransportHud(
                                         onClick = onToggleEqualizerOverlay,
                                         icon = Icons.Rounded.GraphicEq,
                                         contentDescription = stringResource(R.string.video_eq_open_desc),
-                                        size = 40.dp,
+                                        size = 48.dp,
                                         iconSize = 20.dp,
                                         tint = if (eqHighlight) accentColor else OverlayOnSurface,
                                         modifier = Modifier.testTag("player_equalizer_button")
@@ -1493,7 +1480,7 @@ internal fun PlayerTransportHud(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(top = 6.dp, end = 6.dp)
+                                                .padding(top = 8.dp, end = 8.dp)
                                                 .size(6.dp)
                                                 .clip(CircleShape)
                                                 .background(accentColor)
@@ -1514,10 +1501,12 @@ internal fun PlayerTransportHud(
                                         shape = RoundedCornerShape(999.dp),
                                         color = Color.Transparent,
                                         border = null,
-                                        modifier = Modifier.testTag("player_extra_volume_button")
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("player_extra_volume_button")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -1541,7 +1530,7 @@ internal fun PlayerTransportHud(
                                 } else {
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(48.dp)
                                             .clip(CircleShape)
                                             .combinedClickable(
                                                 interactionSource = remember { MutableInteractionSource() },
@@ -1576,7 +1565,7 @@ internal fun PlayerTransportHud(
                                     onClick = onLockControls,
                                     icon = Icons.Rounded.LockOpen,
                                     contentDescription = "Lock player controls",
-                                    size = 40.dp,
+                                    size = 48.dp,
                                     iconSize = 20.dp,
                                     tint = OverlayOnSurface,
                                     modifier = Modifier.testTag("player_lock_button")
@@ -1605,10 +1594,10 @@ private fun TopHudOptionChip(
         shape = RoundedCornerShape(999.dp),
         color = Color.Transparent,
         border = null,
-        modifier = modifier
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1661,7 +1650,6 @@ private fun MinimalistVideoScrubber(
     positionMs: Long,
     bufferedPositionMs: Long,
     durationMs: Long,
-    bookmarkPositionsMs: List<Long>,
     accentColor: Color,
     onScrubPreview: (Float) -> Unit,
     onSeekCommitted: (Long) -> Unit,
@@ -1685,17 +1673,16 @@ private fun MinimalistVideoScrubber(
     }
     val bufferedFraction = (bufferedPositionMs.toFloat() / safeDuration)
         .coerceIn(progressFraction, 1f)
-    val bookmarkColor = MaterialTheme.colorScheme.tertiary
 
     val thumbRadius by animateDpAsState(
-        targetValue = if (isDragging) 9.dp else 7.dp,
+        targetValue = if (isDragging) 11.5.dp else 10.dp,
         animationSpec = tween(durationMillis = 100),
         label = "scrubber_thumb_radius"
     )
 
     Box(
         modifier = modifier
-            .height(28.dp)
+            .height(40.dp)
             .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -1737,7 +1724,7 @@ private fun MinimalistVideoScrubber(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val trackHeightPx = 5.5.dp.toPx()
+            val trackHeightPx = 7.dp.toPx()
             val cy = size.height / 2f
             val trackTop = cy - trackHeightPx / 2f
             val cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
@@ -1771,44 +1758,20 @@ private fun MinimalistVideoScrubber(
                 )
             }
 
-            // Subtle Bookmark Markers
-            if (bookmarkPositionsMs.isNotEmpty() && durationMs > 0L) {
-                val tickHalf = 4.5.dp.toPx()
-                val strokeW = 2.dp.toPx()
-                bookmarkPositionsMs.forEach { posMs ->
-                    val frac = (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-                    val x = size.width * frac
-                    drawLine(
-                        color = Color.Black.copy(alpha = 0.55f),
-                        start = Offset(x, cy - tickHalf - 1.dp.toPx()),
-                        end = Offset(x, cy + tickHalf + 1.dp.toPx()),
-                        strokeWidth = strokeW + 1.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = bookmarkColor,
-                        start = Offset(x, cy - tickHalf),
-                        end = Offset(x, cy + tickHalf),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-
-            // Crisp White Thumb with Accent Border (matches HTML thumb style)
+            // Crisp White Thumb with Accent Ring (unified FAZA slider style)
             val thumbRadiusPx = thumbRadius.toPx()
-            val thumbBorderPx = 2.dp.toPx()
+            val ringThicknessPx = 2.8.dp.toPx()
+            val innerRadiusPx = (thumbRadiusPx - ringThicknessPx).coerceAtLeast(2.dp.toPx())
             val thumbX = fillWidth.coerceIn(thumbRadiusPx, (size.width - thumbRadiusPx).coerceAtLeast(thumbRadiusPx))
             drawCircle(
-                color = OverlayOnSurface,
+                color = accentColor,
                 radius = thumbRadiusPx,
                 center = Offset(thumbX, cy)
             )
             drawCircle(
-                color = accentColor,
-                radius = thumbRadiusPx,
-                center = Offset(thumbX, cy),
-                style = Stroke(width = thumbBorderPx)
+                color = OverlayOnSurface,
+                radius = innerRadiusPx,
+                center = Offset(thumbX, cy)
             )
         }
     }

@@ -11,6 +11,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import com.example.util.AndroidCompatHelper
@@ -34,11 +35,61 @@ class StatusSaverRepository(private val context: Context) {
         val items: List<StatusMediaItem>,
         val connectedSources: Set<WhatsAppSource>,
         val revokedSources: Set<WhatsAppSource>,
+        val missingFolderSources: Set<WhatsAppSource>,
+        val installedSources: Set<WhatsAppSource>,
+        val connectedFolderPaths: Map<WhatsAppSource, String>,
         val directAccessAvailable: Boolean,
         val observableSafUris: List<Uri>,
         val observableDirectDirs: List<File>,
         val snapshotSignature: String
     )
+
+    fun getSelectedStatusSource(): WhatsAppSource {
+        val raw = prefs.getString(KEY_SELECTED_STATUS_SOURCE, WhatsAppSource.WHATSAPP.name)
+        return when (raw) {
+            WhatsAppSource.WHATSAPP_BUSINESS.name -> WhatsAppSource.WHATSAPP_BUSINESS
+            else -> WhatsAppSource.WHATSAPP
+        }
+    }
+
+    fun setSelectedStatusSource(source: WhatsAppSource) {
+        val normalized = if (source == WhatsAppSource.WHATSAPP_BUSINESS) {
+            WhatsAppSource.WHATSAPP_BUSINESS
+        } else {
+            WhatsAppSource.WHATSAPP
+        }
+        prefs.edit().putString(KEY_SELECTED_STATUS_SOURCE, normalized.name).apply()
+    }
+
+    fun detectInstalledSources(): Set<WhatsAppSource> {
+        val installed = linkedSetOf<WhatsAppSource>()
+        if (isPackageInstalled(WhatsAppSource.WHATSAPP.packageName)) {
+            installed.add(WhatsAppSource.WHATSAPP)
+        }
+        if (isPackageInstalled(WhatsAppSource.WHATSAPP_BUSINESS.packageName)) {
+            installed.add(WhatsAppSource.WHATSAPP_BUSINESS)
+        }
+        return installed
+    }
+
+    private fun isPackageInstalled(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        return try {
+            val pm = appContext.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, 0)
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun isAutoScanEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_SCAN_ENABLED, true)
 
@@ -98,7 +149,11 @@ class StatusSaverRepository(private val context: Context) {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }
-        val detectedSource = inferSourceFromUri(uri, requestedSource)
+        val detectedSource = when (requestedSource) {
+            WhatsAppSource.WHATSAPP,
+            WhatsAppSource.WHATSAPP_BUSINESS -> inferSourceFromUri(uri, requestedSource)
+            WhatsAppSource.CUSTOM -> inferSourceFromUri(uri, WhatsAppSource.CUSTOM)
+        }
         val existing = getPersistedFolderMap().toMutableMap()
         existing[detectedSource] = uri.toString()
         savePersistedFolderMap(existing)
@@ -200,9 +255,12 @@ class StatusSaverRepository(private val context: Context) {
 
     suspend fun scanStatuses(): StatusScanResult = withContext(Dispatchers.IO) {
         val savedIndex = queryAlreadySavedNames()
+        val installedSources = detectInstalledSources()
         val validation = validatePersistedFolders()
         val persistedFolders = validation.valid
         val revoked = validation.revoked.toMutableSet()
+        val missingFolders = linkedSetOf<WhatsAppSource>()
+        val connectedPaths = linkedMapOf<WhatsAppSource, String>()
         val collected = LinkedHashMap<String, StatusMediaItem>()
         val connected = linkedSetOf<WhatsAppSource>()
         val observableSafUris = linkedSetOf<Uri>()
@@ -213,43 +271,58 @@ class StatusSaverRepository(private val context: Context) {
         // 1. Scan persisted SAF folders (primary official mechanism for Android 11–17)
         for ((source, treeUri) in persistedFolders) {
             val rootDoc = runCatching { DocumentFile.fromTreeUri(appContext, treeUri) }.getOrNull()
-            if (rootDoc != null && rootDoc.exists() && rootDoc.canRead()) {
-                connected.add(source)
-                buildSafChildUri(treeUri, rootDoc)?.let { observableSafUris.add(it) }
-                val targetDirs = resolveStatusDirectories(rootDoc, source)
-                for ((dirSource, dirDoc) in targetDirs) {
-                    connected.add(dirSource)
-                    buildSafChildUri(treeUri, dirDoc)?.let { observableSafUris.add(it) }
-                    collectFromDocumentDir(dirDoc, dirSource, savedIndex, collected, sigParts)
+            when {
+                rootDoc != null && rootDoc.exists() && rootDoc.canRead() -> {
+                    connected.add(source)
+                    connectedPaths[source] = formatReadableTreePath(treeUri, source)
+                    buildSafChildUri(treeUri, rootDoc)?.let { observableSafUris.add(it) }
+                    val targetDirs = resolveStatusDirectories(rootDoc, source)
+                    for ((dirSource, dirDoc) in targetDirs) {
+                        connected.add(dirSource)
+                        connectedPaths.putIfAbsent(dirSource, formatReadableTreePath(dirDoc.uri, dirSource))
+                        buildSafChildUri(treeUri, dirDoc)?.let { observableSafUris.add(it) }
+                        collectFromDocumentDir(dirDoc, dirSource, savedIndex, collected, sigParts)
+                    }
                 }
-            } else {
-                // Folder was deleted or access revoked by the user
-                revoked.add(source)
+                rootDoc != null && !rootDoc.exists() -> {
+                    missingFolders.add(source)
+                }
+                else -> {
+                    // Folder was deleted or access revoked by the user
+                    revoked.add(source)
+                }
             }
         }
 
         // 2. Scan directly accessible .Statuses directories (Android 7–10 & readable Android/media)
+        val existingDirectSources = linkedSetOf<WhatsAppSource>()
         for ((source, dir) in directCandidateDirectories()) {
+            val dirExists = runCatching { dir.exists() && dir.isDirectory }.getOrDefault(false)
+            if (dirExists) existingDirectSources.add(source)
             val files = runCatching {
-                if (dir.exists() && dir.isDirectory && dir.canRead()) dir.listFiles() else null
+                if (dirExists && dir.canRead()) dir.listFiles() else null
             }.getOrNull()
             if (files != null) {
                 directAccessible = true
                 connected.add(source)
+                connectedPaths.putIfAbsent(source, source.displayFolderPath)
                 observableDirectDirs.add(dir)
                 for (file in files) {
-                    if (!file.isFile || file.length() <= 0L) continue
+                    if (!file.isFile) continue
+                    val size = file.length()
+                    if (size <= 0L) continue
                     val name = file.name
                     val mime = resolveMimeType(name, null)
                     val mediaType = classifyStatusMediaType(name, mime) ?: continue
                     val fileUri = Uri.fromFile(file)
                     val modified = file.lastModified()
-                    val size = file.length()
                     sigParts.add("fs:${source.name}:${name.lowercase()}:$size:$modified")
-                    val durationMs = if (mediaType == StatusMediaType.VIDEO) {
+                    val candidateKey = "${source.name}_${name.lowercase()}_${size}_${mediaType.name}"
+                    val existingDuration = collected[candidateKey]?.durationMs ?: 0L
+                    val durationMs = if (mediaType == StatusMediaType.VIDEO && existingDuration <= 0L) {
                         extractVideoDuration(fileUri, modified, size)
                     } else {
-                        0L
+                        existingDuration
                     }
                     val item = StatusMediaItem(
                         id = "${source.name}_${file.absolutePath.hashCode()}",
@@ -264,6 +337,15 @@ class StatusSaverRepository(private val context: Context) {
                         isSaved = isNameInSavedIndex(name, mediaType, savedIndex)
                     )
                     mergeStatusItem(collected, item)
+                }
+            }
+        }
+
+        // Flag missing default folders only when installed, not connected, and no direct folder exists
+        listOf(WhatsAppSource.WHATSAPP, WhatsAppSource.WHATSAPP_BUSINESS).forEach { source ->
+            if (source !in connected && source !in revoked && source in installedSources && source !in existingDirectSources) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    missingFolders.add(source)
                 }
             }
         }
@@ -296,11 +378,25 @@ class StatusSaverRepository(private val context: Context) {
             items = sorted,
             connectedSources = connected,
             revokedSources = revoked,
+            missingFolderSources = missingFolders,
+            installedSources = installedSources,
+            connectedFolderPaths = connectedPaths,
             directAccessAvailable = directAccessible,
             observableSafUris = observableSafUris.toList(),
             observableDirectDirs = observableDirectDirs.toList(),
             snapshotSignature = signature
         )
+    }
+
+    private fun formatReadableTreePath(uri: Uri, fallbackSource: WhatsAppSource): String {
+        val decoded = runCatching { Uri.decode(uri.toString()) }.getOrDefault("")
+        val primaryIdx = decoded.lastIndexOf("primary:")
+        return if (primaryIdx >= 0) {
+            val rel = decoded.substring(primaryIdx + "primary:".length).trimEnd('/')
+            if (rel.isNotBlank()) "Internal Storage/$rel/" else fallbackSource.displayFolderPath
+        } else {
+            fallbackSource.displayFolderPath
+        }
     }
 
     private fun directCandidateDirectories(): List<Pair<WhatsAppSource, File>> {
@@ -409,6 +505,7 @@ class StatusSaverRepository(private val context: Context) {
         }.getOrNull()
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun saveViaMediaStore(
         item: StatusMediaItem,
         safeName: String,
@@ -572,10 +669,12 @@ class StatusSaverRepository(private val context: Context) {
             val docUri = doc.uri
             val modified = doc.lastModified()
             sigParts.add("saf:${source.name}:${name.lowercase()}:$size:$modified")
-            val durationMs = if (mediaType == StatusMediaType.VIDEO) {
+            val candidateKey = "${source.name}_${name.lowercase()}_${size}_${mediaType.name}"
+            val existingDuration = collected[candidateKey]?.durationMs ?: 0L
+            val durationMs = if (mediaType == StatusMediaType.VIDEO && existingDuration <= 0L) {
                 extractVideoDuration(docUri, modified, size)
             } else {
-                0L
+                existingDuration
             }
             val item = StatusMediaItem(
                 id = "${source.name}_${docUri.toString().hashCode()}",
@@ -815,6 +914,7 @@ class StatusSaverRepository(private val context: Context) {
         const val MOVIES_SAVE_DISPLAY_PATH = "Movies/FAZA Status Saver/"
         private const val PREFS_NAME = "faza_status_saver_prefs"
         private const val KEY_AUTO_SCAN_ENABLED = "auto_scan_enabled"
+        private const val KEY_SELECTED_STATUS_SOURCE = "selected_status_source"
         private const val SHARE_CACHE_DIR = "status_share"
         private const val EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents"
         private const val COPY_BUFFER_SIZE = 16 * 1024

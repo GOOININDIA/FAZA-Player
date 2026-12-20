@@ -48,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.example.ui.components.AutoFitText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,7 +115,8 @@ internal fun FloatingVideoMiniPlayer(
         val systemBars = WindowInsets.systemBars
 
         val isTablet = maxWidth >= 600.dp
-        val miniWidthDp = if (isTablet) 256.dp else 208.dp
+        val maxUsableWidth = (maxWidth - 24.dp).coerceAtLeast(172.dp)
+        val miniWidthDp = minOf(if (isTablet) 256.dp else 212.dp, maxUsableWidth)
         val miniHeightDp = miniWidthDp * (9f / 16f)
 
         val containerW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -291,37 +293,36 @@ internal fun FloatingVideoMiniPlayer(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.TopCenter)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .padding(horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
                                 onClick = onExpand,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(48.dp)
                                     .testTag("video_mini_expand_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.OpenInFull,
                                     contentDescription = stringResource(R.string.player_mini_expand),
                                     tint = Color.White,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Text(
+                            AutoFitText(
                                 text = videoTitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
-                                maxLines = 1,
+                                minVisualSizeDp = 7.5.dp,
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 2.dp)
-                                    .basicMarquee(iterations = Int.MAX_VALUE)
                             )
                             IconButton(
                                 onClick = onClose,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(48.dp)
                                     .testTag("video_mini_close_button")
                             ) {
                                 Icon(
@@ -339,7 +340,7 @@ internal fun FloatingVideoMiniPlayer(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
                             shadowElevation = 6.dp,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(48.dp)
                                 .align(Alignment.Center)
                         ) {
                             IconButton(
@@ -352,7 +353,7 @@ internal fun FloatingVideoMiniPlayer(
                                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = if (isPlaying) "Pause" else "Play",
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                         }

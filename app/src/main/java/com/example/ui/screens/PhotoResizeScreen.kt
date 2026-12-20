@@ -11,7 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -78,17 +82,20 @@ import com.example.photos.ResizedPreviewResult
 import com.example.photos.ResolutionPreset
 import com.example.photos.SavedResizedPhotoResult
 import com.example.photos.TargetFileSizeUnit
+import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.BentoOrganicShape
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveEmptyStateCard
 import com.example.ui.components.FazaLoadingScanScreen
 import com.example.ui.components.FazaScanContext
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoResizeScreen(
     initialPhotoUri: Uri?,
@@ -282,7 +289,7 @@ fun PhotoResizeScreen(
                                 existingSaved.fileSizeBytes <= activeTargetFileSizeBytes)
 
                         val fileToShare = if (useSavedFile) {
-                            existingSaved!!.shareFile
+                            existingSaved.shareFile
                         } else {
                             val currentPreview = previewResult
                             val previewMatches = currentPreview != null &&
@@ -294,7 +301,7 @@ fun PhotoResizeScreen(
                                         currentPreview.height == targetHeight &&
                                         currentPreview.quality == (if (outputFormat.supportsQuality) qualityPercent else 100)))
                             if (previewMatches) {
-                                currentPreview!!.previewFile
+                                currentPreview.previewFile
                             } else if (activeTargetFileSizeBytes != null) {
                                 PhotoResizeEngine.generatePreviewForTargetSize(
                                     context = context,
@@ -343,19 +350,23 @@ fun PhotoResizeScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(cs.background)
             .statusBarsPadding()
             .displayCutoutPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackDenseControls = metrics.isNarrowPhone || metrics.isLargeFont
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 640.dp)
+                .widthIn(max = 680.dp)
         ) {
             FreshSubScreenHeader(
                 title = stringResource(R.string.photo_resize_screen_title),
@@ -371,7 +382,7 @@ fun PhotoResizeScreen(
                         IconButton(
                             onClick = launchGalleryPicker,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .testTag("photo_resize_pick_another_button")
                         ) {
                             Icon(
@@ -391,7 +402,7 @@ fun PhotoResizeScreen(
                             IconButton(
                                 onClick = resetToOriginal,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .testTag("photo_resize_header_reset_button")
                             ) {
                                 Icon(
@@ -428,7 +439,8 @@ fun PhotoResizeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .verticalScroll(rememberScrollState())
+                            .padding(metrics.horizontalPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         ExpressiveEmptyStateCard(
@@ -444,7 +456,7 @@ fun PhotoResizeScreen(
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("photo_resize_empty_pick_button")
                             ) {
                                 Icon(
@@ -455,7 +467,9 @@ fun PhotoResizeScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.photo_resize_pick_another),
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -469,7 +483,7 @@ fun PhotoResizeScreen(
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = metrics.horizontalPadding, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         // 1. Original / Resized / Compare Preview Card
@@ -539,26 +553,30 @@ fun PhotoResizeScreen(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
                                         text = stringResource(R.string.photo_resize_dimensions_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = cs.onSurface
+                                        color = cs.onSurface,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
                                     )
                                     Surface(
                                         onClick = resetToOriginal,
                                         shape = RoundedCornerShape(999.dp),
                                         color = cs.surfaceContainerLow,
                                         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
-                                        modifier = Modifier.testTag("photo_resize_reset_chip")
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("photo_resize_reset_chip")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -735,11 +753,10 @@ fun PhotoResizeScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = cs.onSurfaceVariant
                                     )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         ResizeOptionChip(
                                             label = stringResource(R.string.photo_resize_original_size),
@@ -785,11 +802,10 @@ fun PhotoResizeScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = cs.onSurfaceVariant
                                     )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         PHOTO_SCALE_PERCENTAGES.forEach { percent ->
                                             ResizeOptionChip(
@@ -860,15 +876,20 @@ fun PhotoResizeScreen(
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(48.dp)
+                                                    .heightIn(min = 48.dp)
                                                     .testTag("photo_resize_format_${fmt.name.lowercase()}")
                                             ) {
-                                                Box(contentAlignment = Alignment.Center) {
+                                                Box(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
                                                     Text(
                                                         text = fmt.label,
                                                         style = MaterialTheme.typography.labelLarge,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (selected) cs.onPrimary else cs.onSurface
+                                                        color = if (selected) cs.onPrimary else cs.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
@@ -884,20 +905,22 @@ fun PhotoResizeScreen(
                                     qualityPercent
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
                                             text = stringResource(R.string.photo_resize_quality_label),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = cs.onSurfaceVariant
+                                            color = cs.onSurfaceVariant,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
-                                            color = cs.primaryContainer
+                                            color = cs.primaryContainer,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
                                         ) {
                                             Text(
                                                 text = when {
@@ -916,7 +939,7 @@ fun PhotoResizeScreen(
                                             )
                                         }
                                     }
-                                    Slider(
+                                    FazaSlider(
                                         value = effectiveQuality.toFloat(),
                                         onValueChange = { qualityPercent = it.roundToInt().coerceIn(10, 100) },
                                         valueRange = 10f..100f,
@@ -958,118 +981,213 @@ fun PhotoResizeScreen(
                         shadowElevation = 6.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = onClose,
-                                enabled = !isSaving,
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("photo_resize_cancel_button")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.photo_resize_cancel),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-
-                            FilledTonalButton(
-                                onClick = { showShareSheet = true },
-                                enabled = !isSaving && !isPreparingShare,
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("photo_resize_share_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.photo_resize_share),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-
-                            Button(
-                                onClick = {
-                                    if (!isSaving) {
-                                        scope.launch {
-                                            isSaving = true
-                                            val result = PhotoResizeEngine.saveResizedPhoto(
-                                                context = context,
-                                                source = src,
-                                                targetWidth = targetWidth,
-                                                targetHeight = targetHeight,
-                                                format = outputFormat,
-                                                quality = qualityPercent,
-                                                cachedPreview = previewResult,
-                                                targetFileSizeBytes = activeTargetFileSizeBytes
-                                            )
-                                            isSaving = false
-                                            result.onSuccess { saved ->
-                                                savedResult = saved
-                                                onPhotoSaved()
-                                            }.onFailure {
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.photo_resize_error_save),
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !isSaving,
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(48.dp)
-                                    .testTag("photo_resize_save_button")
-                            ) {
-                                if (isSaving) {
-                                    CircularProgressIndicator(
-                                        strokeWidth = 2.dp,
-                                        color = cs.onPrimary,
-                                        modifier = Modifier.size(17.dp)
+                        val onSaveClick: () -> Unit = {
+                            if (!isSaving) {
+                                scope.launch {
+                                    isSaving = true
+                                    val result = PhotoResizeEngine.saveResizedPhoto(
+                                        context = context,
+                                        source = src,
+                                        targetWidth = targetWidth,
+                                        targetHeight = targetHeight,
+                                        format = outputFormat,
+                                        quality = qualityPercent,
+                                        cachedPreview = previewResult,
+                                        targetFileSizeBytes = activeTargetFileSizeBytes
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    isSaving = false
+                                    result.onSuccess { saved ->
+                                        savedResult = saved
+                                        onPhotoSaved()
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.photo_resize_error_save),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
+
+                        if (stackDenseControls) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onClose,
+                                        enabled = !isSaving,
+                                        shape = RoundedCornerShape(999.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("photo_resize_cancel_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_cancel),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { showShareSheet = true },
+                                        enabled = !isSaving && !isPreparingShare,
+                                        shape = RoundedCornerShape(999.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("photo_resize_share_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_share),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = onSaveClick,
+                                    enabled = !isSaving,
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photo_resize_save_button")
+                                ) {
+                                    if (isSaving) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            color = cs.onPrimary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_saving),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SaveAlt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_save),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = onClose,
+                                    enabled = !isSaving,
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photo_resize_cancel_button")
+                                ) {
                                     Text(
-                                        text = stringResource(R.string.photo_resize_saving),
+                                        text = stringResource(R.string.photo_resize_cancel),
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
-                                        softWrap = false
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                } else {
+                                }
+
+                                FilledTonalButton(
+                                    onClick = { showShareSheet = true },
+                                    enabled = !isSaving && !isPreparingShare,
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photo_resize_share_button")
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SaveAlt,
+                                        imageVector = Icons.Rounded.Share,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = stringResource(R.string.photo_resize_save),
+                                        text = stringResource(R.string.photo_resize_share),
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+
+                                Button(
+                                    onClick = onSaveClick,
+                                    enabled = !isSaving,
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1.25f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photo_resize_save_button")
+                                ) {
+                                    if (isSaving) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            color = cs.onPrimary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_saving),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SaveAlt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_resize_save),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1120,11 +1238,11 @@ private fun ResizeOptionChip(
             color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f)
         ),
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 48.dp)
             .testTag(testTag)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1134,7 +1252,7 @@ private fun ResizeOptionChip(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) cs.onPrimary else cs.onSurface,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

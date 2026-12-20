@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -12,14 +13,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
@@ -38,6 +45,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
@@ -71,6 +79,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,19 +90,24 @@ import com.example.audio.UiSoundCue
 import com.example.data.model.AppSettings
 import kotlin.math.roundToInt
 import com.example.data.model.MainTab
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoTone
 import com.example.ui.components.FreshCardSurface
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
+import com.example.util.AppLanguage
+import com.example.util.AppLocaleManager
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppSettingsScreen(
     settings: AppSettings,
@@ -122,6 +136,8 @@ fun AppSettingsScreen(
     var showClearVideoHistoryConfirm by remember { mutableStateOf(false) }
     var showClearMusicHistoryConfirm by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var selectedLanguage by remember { mutableStateOf(AppLocaleManager.getSelectedLanguage(context)) }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = withContext(Dispatchers.IO) { computeAppCacheSizeBytes(context) }
@@ -137,15 +153,19 @@ fun AppSettingsScreen(
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
                 .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
         ) {
             FreshSubScreenHeader(
                 title = stringResource(R.string.settings_app_setting_title),
@@ -159,12 +179,12 @@ fun AppSettingsScreen(
                     .fillMaxSize()
                     .testTag("app_settings_list"),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 8.dp,
-                    bottom = 32.dp
+                    start = metrics.horizontalPadding,
+                    end = metrics.horizontalPadding,
+                    top = 6.dp,
+                    bottom = 16.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Hero Status Pill Card
                 item(key = "app_setting_hero") {
@@ -215,15 +235,15 @@ fun AppSettingsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = mintPalette.badgeBg
+                                color = mintPalette.badgeBg,
+                                modifier = Modifier.widthIn(max = 120.dp)
                             ) {
-                                Text(
-                                    text = settings.defaultStartTab.label,
+                                AutoFitText(
+                                    text = stringResource(settings.defaultStartTab.labelRes),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = mintPalette.onContainer,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    minVisualSizeDp = 7.5.dp,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
@@ -234,8 +254,8 @@ fun AppSettingsScreen(
                 // 0. Audio & Feedback Section (Sounds)
                 item(key = "section_audio_feedback") {
                     val soundsBadge = when {
-                        !settings.soundEffectsEnabled -> "Off"
-                        settings.soundEffectsVolume <= 0.005f -> "Muted"
+                        !settings.soundEffectsEnabled -> stringResource(R.string.common_off)
+                        settings.soundEffectsVolume <= 0.005f -> stringResource(R.string.common_muted)
                         else -> "${(settings.soundEffectsVolume * 100f).roundToInt()}%"
                     }
                     Column(
@@ -301,42 +321,55 @@ fun AppSettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Row(
+                                    val startTabRows = if (metrics.isNarrowPhone || metrics.isLargeFont) {
+                                        MainTab.entries.chunked(2)
+                                    } else {
+                                        listOf(MainTab.entries)
+                                    }
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        MainTab.entries.forEach { tab ->
-                                            val selected = settings.defaultStartTab == tab
-                                            Surface(
-                                                onClick = { onSetDefaultStartTab(tab) },
-                                                shape = RoundedCornerShape(999.dp),
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                                },
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .defaultMinSize(minHeight = 42.dp)
-                                                    .tabPopScale(selected = selected)
-                                                    .testTag("app_setting_start_tab_${tab.name.lowercase()}")
+                                        startTabRows.forEach { rowTabs ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = tab.label,
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.SemiBold,
+                                                rowTabs.forEach { tab ->
+                                                    val selected = settings.defaultStartTab == tab
+                                                    Surface(
+                                                        onClick = { onSetDefaultStartTab(tab) },
+                                                        shape = RoundedCornerShape(999.dp),
                                                         color = if (selected) {
-                                                            MaterialTheme.colorScheme.onPrimary
+                                                            MaterialTheme.colorScheme.primary
                                                         } else {
-                                                            MaterialTheme.colorScheme.onSurface
+                                                            MaterialTheme.colorScheme.surfaceContainerHigh
                                                         },
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .defaultMinSize(minHeight = 48.dp)
+                                                            .tabPopScale(selected = selected)
+                                                            .testTag("app_setting_start_tab_${tab.name.lowercase()}")
+                                                    ) {
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                        ) {
+                                                            AutoFitText(
+                                                                text = stringResource(tab.labelRes),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (selected) {
+                                                                    MaterialTheme.colorScheme.onPrimary
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurface
+                                                                },
+                                                                textAlign = TextAlign.Center,
+                                                                minVisualSizeDp = 8.dp,
+                                                                modifier = Modifier.fillMaxWidth()
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -389,9 +422,10 @@ fun AppSettingsScreen(
                                             )
                                         }
                                     }
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         newTagOptions.forEach { (days, label) ->
                                             val selected = settings.newTagPeriodDays == days
@@ -404,15 +438,14 @@ fun AppSettingsScreen(
                                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                                 },
                                                 modifier = Modifier
-                                                    .weight(1f)
-                                                    .defaultMinSize(minHeight = 40.dp)
+                                                    .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
                                                     .testTag("app_setting_new_tag_$days")
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
-                                                    Text(
+                                                    AutoFitText(
                                                         text = label,
                                                         style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.SemiBold,
@@ -421,8 +454,7 @@ fun AppSettingsScreen(
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurface
                                                         },
-                                                        maxLines = 1,
-                                                        softWrap = false
+                                                        minVisualSizeDp = 8.dp
                                                     )
                                                 }
                                             }
@@ -589,11 +621,22 @@ fun AppSettingsScreen(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
+                                val activeLanguageName = when (selectedLanguage) {
+                                    AppLanguage.SYSTEM -> stringResource(R.string.app_setting_language_system)
+                                    AppLanguage.ENGLISH -> stringResource(R.string.app_setting_language_english)
+                                    AppLanguage.HINDI -> stringResource(R.string.app_setting_language_hindi)
+                                    AppLanguage.BENGALI -> stringResource(R.string.app_setting_language_bengali)
+                                }
+                                val activeLanguageBadge = when (selectedLanguage) {
+                                    AppLanguage.SYSTEM -> stringResource(R.string.app_setting_language_auto_badge)
+                                    else -> selectedLanguage.badgeLabel
+                                }
                                 AppSettingActionRow(
                                     icon = Icons.Rounded.Language,
                                     title = stringResource(R.string.app_setting_language_title),
-                                    subtitle = stringResource(R.string.app_setting_language_subtitle),
-                                    onClick = { openSystemLanguageSettings(context) },
+                                    subtitle = stringResource(R.string.app_setting_language_current_format, activeLanguageName),
+                                    trailingBadge = activeLanguageBadge,
+                                    onClick = { showLanguageDialog = true },
                                     testTag = "app_setting_language_row"
                                 )
                                 HorizontalDivider(
@@ -652,13 +695,18 @@ fun AppSettingsScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
-                    modifier = Modifier.testTag("app_setting_confirm_clear_video_history")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("app_setting_confirm_clear_video_history")
                 ) {
                     Text("Clear")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearVideoHistoryConfirm = false }) {
+                TextButton(
+                    onClick = { showClearVideoHistoryConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -693,13 +741,18 @@ fun AppSettingsScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
-                    modifier = Modifier.testTag("app_setting_confirm_clear_music_history")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("app_setting_confirm_clear_music_history")
                 ) {
                     Text("Clear")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearMusicHistoryConfirm = false }) {
+                TextButton(
+                    onClick = { showClearMusicHistoryConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -734,15 +787,161 @@ fun AppSettingsScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
-                    modifier = Modifier.testTag("app_setting_confirm_reset")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("app_setting_confirm_reset")
                 ) {
-                    Text("Reset")
+                    Text(stringResource(R.string.common_reset))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { showResetConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.common_cancel))
                 }
+            }
+        )
+    }
+
+    if (showLanguageDialog) {
+        val activity = context as? Activity
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.app_setting_language_dialog_title),
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.app_setting_language_dialog_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppLanguage.entries.forEach { language ->
+                        val isSelected = selectedLanguage == language
+                        val optionTitle = when (language) {
+                            AppLanguage.SYSTEM -> stringResource(R.string.app_setting_language_system)
+                            AppLanguage.ENGLISH -> stringResource(R.string.app_setting_language_english)
+                            AppLanguage.HINDI -> stringResource(R.string.app_setting_language_hindi)
+                            AppLanguage.BENGALI -> stringResource(R.string.app_setting_language_bengali)
+                        }
+                        val optionSubtitle = when (language) {
+                            AppLanguage.SYSTEM -> stringResource(R.string.app_setting_language_system_desc)
+                            AppLanguage.ENGLISH -> stringResource(R.string.app_setting_language_english_desc)
+                            AppLanguage.HINDI -> stringResource(R.string.app_setting_language_hindi_desc)
+                            AppLanguage.BENGALI -> stringResource(R.string.app_setting_language_bengali_desc)
+                        }
+                        val cs = MaterialTheme.colorScheme
+                        Surface(
+                            onClick = {
+                                showLanguageDialog = false
+                                if (selectedLanguage != language) {
+                                    selectedLanguage = language
+                                    AppLocaleManager.applyLanguage(
+                                        context = context,
+                                        activity = activity,
+                                        language = language
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                cs.primaryContainer.copy(alpha = 0.72f)
+                            } else {
+                                cs.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isSelected) {
+                                    cs.primary.copy(alpha = 0.55f)
+                                } else {
+                                    cs.outlineVariant.copy(alpha = 0.4f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp)
+                                .testTag(
+                                    "app_language_option_${
+                                        language.languageTag.ifEmpty { "system" }
+                                    }"
+                                )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) {
+                                        Icons.Rounded.CheckCircle
+                                    } else {
+                                        Icons.Rounded.RadioButtonUnchecked
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isSelected) cs.primary else cs.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = optionTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) cs.onPrimaryContainer else cs.onSurface
+                                    )
+                                    Text(
+                                        text = optionSubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected) {
+                                            cs.onPrimaryContainer.copy(alpha = 0.8f)
+                                        } else {
+                                            cs.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showLanguageDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.app_setting_language_close))
+                }
+            },
+            dismissButton = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                {
+                    TextButton(
+                        onClick = {
+                            showLanguageDialog = false
+                            openSystemLanguageSettings(context)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.app_setting_language_system_settings))
+                    }
+                }
+            } else {
+                null
             }
         )
     }
@@ -810,7 +1009,10 @@ private fun AppSettingToggleRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Switch(
@@ -859,22 +1061,24 @@ private fun AppSettingActionRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant.copy(alpha = alpha),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         if (trailingBadge != null) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = cs.surfaceContainerHigh
+                color = cs.surfaceContainerHigh,
+                modifier = Modifier.widthIn(max = 104.dp)
             ) {
-                Text(
+                AutoFitText(
                     text = trailingBadge,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = SplineSansMonoFamily,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.onSurfaceVariant.copy(alpha = alpha),
-                    maxLines = 1,
-                    softWrap = false,
+                    minVisualSizeDp = 7.5.dp,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -71,6 +74,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileCalendarCard(
     selectedFilter: CalendarFilterType,
@@ -100,29 +104,44 @@ fun ProfileCalendarCard(
         isSyncing = true
         syncError = null
         coroutineScope.launch {
-            val result = repository.syncMonthOnline(year, month)
-            result.onSuccess { snapshot ->
-                syncSnapshot = snapshot
-                syncError = null
-            }.onFailure { err ->
-                syncError = err.message ?: "Unable to reach online calendar service."
+            try {
+                val result = repository.syncMonthOnline(year, month)
+                result.onSuccess { snapshot ->
+                    syncSnapshot = snapshot
+                    syncError = null
+                }.onFailure { err ->
+                    syncError = err.message ?: "Unable to reach online calendar service."
+                }
+            } finally {
+                isSyncing = false
             }
-            isSyncing = false
         }
     }
 
-    // Load cached online data whenever viewed month changes; auto-sync once if online & uncached
-    LaunchedEffect(displayYear, displayMonth) {
-        syncError = null
-        val cached = repository.loadCachedSnapshot(displayYear, displayMonth)
-        syncSnapshot = cached
-        if (cached == null && isOnline) {
-            isSyncing = true
-            val result = repository.syncMonthOnline(displayYear, displayMonth)
-            result.onSuccess { snapshot ->
-                syncSnapshot = snapshot
+    // Load cached online data whenever viewed month changes; auto-sync when online & uncached
+    LaunchedEffect(displayYear, displayMonth, isOnline) {
+        val cached = if (syncSnapshot?.year == displayYear && syncSnapshot?.month == displayMonth) {
+            syncSnapshot
+        } else {
+            syncError = null
+            repository.loadCachedSnapshot(displayYear, displayMonth).also {
+                syncSnapshot = it
             }
-            isSyncing = false
+        }
+        if (cached == null && isOnline && !isSyncing) {
+            isSyncing = true
+            syncError = null
+            try {
+                val result = repository.syncMonthOnline(displayYear, displayMonth)
+                result.onSuccess { snapshot ->
+                    syncSnapshot = snapshot
+                    syncError = null
+                }.onFailure { err ->
+                    syncError = err.message ?: "Unable to reach online calendar service."
+                }
+            } finally {
+                isSyncing = false
+            }
         }
     }
 
@@ -179,37 +198,45 @@ fun ProfileCalendarCard(
                 .padding(16.dp)
         ) {
             // 1. Header Row with Online Update Action
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(42.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 180.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarMonth,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.profile_calendar_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.profile_calendar_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.profile_calendar_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_calendar_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
                 // Update Online Button
@@ -219,11 +246,12 @@ fun ProfileCalendarCard(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                     modifier = Modifier
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 48.dp)
+                        .align(Alignment.CenterVertically)
                         .testTag("profile_calendar_online_update_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -251,7 +279,7 @@ fun ProfileCalendarCard(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -335,7 +363,7 @@ fun ProfileCalendarCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         modifier = Modifier
@@ -449,7 +477,7 @@ fun ProfileCalendarCard(
                         },
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -526,7 +554,7 @@ fun ProfileCalendarCard(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(cellBg)
                                         .then(
@@ -541,6 +569,7 @@ fun ProfileCalendarCard(
                                             }
                                         )
                                         .clickable { selectedDate = cellDate }
+                                        .padding(vertical = 4.dp)
                                         .testTag("profile_calendar_day_${cellDate.isoKey}")
                                 ) {
                                     Column(
@@ -583,7 +612,7 @@ fun ProfileCalendarCard(
                                 Spacer(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                 )
                             }
                         }
@@ -702,8 +731,10 @@ private fun CalendarConversionRow(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .widthIn(max = 108.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -761,7 +792,7 @@ private fun CalendarEventRow(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.tertiary,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = event.title,
@@ -778,7 +809,7 @@ private fun CalendarEventRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
-                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }

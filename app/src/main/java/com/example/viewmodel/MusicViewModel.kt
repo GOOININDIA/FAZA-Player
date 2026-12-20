@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -254,10 +255,40 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private var hasScannedOnce = false
     private var hasRestoredLastAudio = false
     private var lastRecordedRecentUri: String? = null
+    private var pendingPlayTimeMs: Long = 0L
+    private var lastPlayTimeSampleElapsedMs: Long = 0L
+
+    private fun samplePlayTimeDelta(stillPlaying: Boolean) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val prev = lastPlayTimeSampleElapsedMs
+        if (prev > 0L) {
+            val delta = (nowElapsed - prev).coerceIn(0L, 5_000L)
+            if (delta > 0L) {
+                pendingPlayTimeMs += delta
+            }
+        }
+        lastPlayTimeSampleElapsedMs = if (stillPlaying) nowElapsed else 0L
+    }
+
+    private fun flushPendingPlayTime(stillPlaying: Boolean) {
+        samplePlayTimeDelta(stillPlaying)
+        val toFlush = pendingPlayTimeMs
+        if (toFlush > 0L) {
+            pendingPlayTimeMs = 0L
+            viewModelScope.launch {
+                settingsStore.addDailyPlayTime(toFlush)
+            }
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPollingActive.value = isPlaying
+            if (isPlaying) {
+                samplePlayTimeDelta(stillPlaying = true)
+            } else {
+                flushPendingPlayTime(stillPlaying = false)
+            }
             syncPlaybackState(includeQueue = false)
         }
 
@@ -394,7 +425,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                                 durationMs = dur
                             )
                         }
+                        samplePlayTimeDelta(stillPlaying = true)
+                        if (pendingPlayTimeMs >= 5_000L) {
+                            flushPendingPlayTime(stillPlaying = true)
+                        }
                     } else {
+                        flushPendingPlayTime(stillPlaying = false)
                         break
                     }
                 }
@@ -814,6 +850,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        samplePlayTimeDelta(stillPlaying = false)
+        val remaining = pendingPlayTimeMs
+        pendingPlayTimeMs = 0L
+        if (remaining > 0L) {
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                runCatching { settingsStore.addDailyPlayTime(remaining) }
+            }
+        }
         sleepTimerJob?.cancel()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }

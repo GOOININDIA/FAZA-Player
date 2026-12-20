@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -40,10 +41,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -394,66 +395,123 @@ fun ChannelNameStyleEditor(
         }
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ChannelColorMode.entries.forEach { mode ->
-                val isSelected = playerUi.channelColorMode == mode
-                Surface(
-                    onClick = {
-                        if (enabled) {
-                            onUpdate(playerUi.copy(channelColorMode = mode))
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    border = if (isSelected) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("channel_color_mode_${mode.name.lowercase()}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (mode == ChannelColorMode.GRADIENT) {
-                                Icons.Rounded.Gradient
-                            } else {
-                                Icons.Rounded.ColorLens
-                            },
-                            contentDescription = null,
-                            tint = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = mode.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val modes = ChannelColorMode.entries
+            AdaptiveSplitOrStack(
+                shouldStack = metrics.isNarrowPhone || metrics.isLargeFont,
+                spacing = 8.dp,
+                first = { itemModifier ->
+                    val mode = modes[0]
+                    val isSelected = playerUi.channelColorMode == mode
+                    Surface(
+                        onClick = {
+                            if (enabled) {
+                                onUpdate(playerUi.copy(channelColorMode = mode))
                             }
-                        )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = if (isSelected) {
+                            null
+                        } else {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        },
+                        modifier = itemModifier
+                            .heightIn(min = 48.dp)
+                            .testTag("channel_color_mode_${mode.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ColorLens,
+                                contentDescription = null,
+                                tint = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                },
+                second = { itemModifier ->
+                    val mode = modes[1]
+                    val isSelected = playerUi.channelColorMode == mode
+                    Surface(
+                        onClick = {
+                            if (enabled) {
+                                onUpdate(playerUi.copy(channelColorMode = mode))
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = if (isSelected) {
+                            null
+                        } else {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        },
+                        modifier = itemModifier
+                            .heightIn(min = 48.dp)
+                            .testTag("channel_color_mode_${mode.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Gradient,
+                                contentDescription = null,
+                                tint = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -523,7 +581,7 @@ fun ChannelNameStyleEditor(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
-                        softWrap = false
+                        overflow = TextOverflow.Ellipsis
                     )
                     Icon(
                         imageVector = Icons.Rounded.Tune,
@@ -625,7 +683,7 @@ fun ChannelNameStyleEditor(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -657,10 +715,12 @@ fun ChannelNameStyleEditor(
                             Text(
                                 text = dir.label,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
-                        modifier = Modifier.testTag("channel_gradient_dir_${dir.name.lowercase()}")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("channel_gradient_dir_${dir.name.lowercase()}")
                     )
                 }
             }
@@ -685,68 +745,130 @@ fun ChannelNameStyleEditor(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GradientStopChip(
-                        label = stringResource(R.string.channel_gradient_start_label),
-                        argb = startArgb,
-                        selected = showGradientCustomPicker && editingGradientStop == 0,
-                        enabled = enabled,
-                        testTag = "channel_gradient_start_stop",
-                        onClick = {
-                            if (showGradientCustomPicker && editingGradientStop == 0) {
-                                showGradientCustomPicker = false
-                            } else {
-                                editingGradientStop = 0
-                                showGradientCustomPicker = true
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    IconButton(
-                        onClick = {
-                            if (enabled) {
-                                onUpdate(
-                                    playerUi.copy(
-                                        channelGradientPreset = ChannelGradientPreset.CUSTOM,
-                                        channelGradientStartArgb = endArgb,
-                                        channelGradientEndArgb = startArgb
-                                    )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val barMetrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+                    val swapAction = {
+                        if (enabled) {
+                            onUpdate(
+                                playerUi.copy(
+                                    channelGradientPreset = ChannelGradientPreset.CUSTOM,
+                                    channelGradientStartArgb = endArgb,
+                                    channelGradientEndArgb = startArgb
+                                )
+                            )
+                        }
+                    }
+                    if (barMetrics.isNarrowPhone || barMetrics.isLargeFont) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GradientStopChip(
+                                label = stringResource(R.string.channel_gradient_start_label),
+                                argb = startArgb,
+                                selected = showGradientCustomPicker && editingGradientStop == 0,
+                                enabled = enabled,
+                                testTag = "channel_gradient_start_stop",
+                                onClick = {
+                                    if (showGradientCustomPicker && editingGradientStop == 0) {
+                                        showGradientCustomPicker = false
+                                    } else {
+                                        editingGradientStop = 0
+                                        showGradientCustomPicker = true
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            IconButton(
+                                onClick = swapAction,
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("channel_gradient_swap_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = stringResource(R.string.channel_gradient_swap_desc),
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                        },
-                        enabled = enabled,
-                        modifier = Modifier.testTag("channel_gradient_swap_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = stringResource(R.string.channel_gradient_swap_desc),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                            GradientStopChip(
+                                label = stringResource(R.string.channel_gradient_end_label),
+                                argb = endArgb,
+                                selected = showGradientCustomPicker && editingGradientStop == 1,
+                                enabled = enabled,
+                                testTag = "channel_gradient_end_stop",
+                                onClick = {
+                                    if (showGradientCustomPicker && editingGradientStop == 1) {
+                                        showGradientCustomPicker = false
+                                    } else {
+                                        editingGradientStop = 1
+                                        showGradientCustomPicker = true
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GradientStopChip(
+                                label = stringResource(R.string.channel_gradient_start_label),
+                                argb = startArgb,
+                                selected = showGradientCustomPicker && editingGradientStop == 0,
+                                enabled = enabled,
+                                testTag = "channel_gradient_start_stop",
+                                onClick = {
+                                    if (showGradientCustomPicker && editingGradientStop == 0) {
+                                        showGradientCustomPicker = false
+                                    } else {
+                                        editingGradientStop = 0
+                                        showGradientCustomPicker = true
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
 
-                    GradientStopChip(
-                        label = stringResource(R.string.channel_gradient_end_label),
-                        argb = endArgb,
-                        selected = showGradientCustomPicker && editingGradientStop == 1,
-                        enabled = enabled,
-                        testTag = "channel_gradient_end_stop",
-                        onClick = {
-                            if (showGradientCustomPicker && editingGradientStop == 1) {
-                                showGradientCustomPicker = false
-                            } else {
-                                editingGradientStop = 1
-                                showGradientCustomPicker = true
+                            IconButton(
+                                onClick = swapAction,
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("channel_gradient_swap_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = stringResource(R.string.channel_gradient_swap_desc),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+
+                            GradientStopChip(
+                                label = stringResource(R.string.channel_gradient_end_label),
+                                argb = endArgb,
+                                selected = showGradientCustomPicker && editingGradientStop == 1,
+                                enabled = enabled,
+                                testTag = "channel_gradient_end_stop",
+                                onClick = {
+                                    if (showGradientCustomPicker && editingGradientStop == 1) {
+                                        showGradientCustomPicker = false
+                                    } else {
+                                        editingGradientStop = 1
+                                        showGradientCustomPicker = true
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -872,7 +994,7 @@ private fun GradientStopChip(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -984,7 +1106,8 @@ private fun HsvColorMixerPanel(
                     .clip(CircleShape)
                     .background(rainbowBrush)
             )
-            Slider(
+            val hueColor = Color(hsvToArgbLong(hue, 1f, 1f))
+            FazaSlider(
                 value = hue,
                 onValueChange = { newHue ->
                     val nextSat = if (saturation < 0.08f) 0.85f else saturation
@@ -992,11 +1115,11 @@ private fun HsvColorMixerPanel(
                     onColorChange(hsvToArgbLong(newHue, nextSat, nextVal))
                 },
                 valueRange = 0f..360f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(hsvToArgbLong(hue, 1f, 1f)),
-                    activeTrackColor = Color(hsvToArgbLong(hue, 1f, 1f))
-                ),
-                modifier = Modifier.testTag("${testTagPrefix}_hue_slider")
+                activeTrackColor = hueColor,
+                thumbRingColor = hueColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${testTagPrefix}_hue_slider")
             )
 
             Row(
@@ -1014,13 +1137,15 @@ private fun HsvColorMixerPanel(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            Slider(
+            FazaSlider(
                 value = saturation,
                 onValueChange = { newSat ->
                     onColorChange(hsvToArgbLong(hue, newSat, brightness))
                 },
                 valueRange = 0f..1f,
-                modifier = Modifier.testTag("${testTagPrefix}_sat_slider")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${testTagPrefix}_sat_slider")
             )
 
             Row(
@@ -1038,13 +1163,15 @@ private fun HsvColorMixerPanel(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            Slider(
+            FazaSlider(
                 value = brightness,
                 onValueChange = { newVal ->
                     onColorChange(hsvToArgbLong(hue, saturation, newVal))
                 },
                 valueRange = 0.08f..1f,
-                modifier = Modifier.testTag("${testTagPrefix}_val_slider")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("${testTagPrefix}_val_slider")
             )
         }
     }
@@ -1146,145 +1273,160 @@ fun ChannelIconPositionSelector(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ChannelIconPosition.entries.forEach { position ->
-                val isSelected = position == selectedPosition
-                val primary = MaterialTheme.colorScheme.primary
-                val accentTint = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant
-                val lineTint = if (isSelected) {
-                    primary.copy(alpha = 0.65f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                }
-
-                Surface(
-                    onClick = { if (enabled) onSelect(position) },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) {
-                        primary.copy(alpha = 0.14f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
-                    },
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) {
-                            primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        }
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 60.dp)
-                        .testTag("channel_icon_pos_${position.name.lowercase()}")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val posMetrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val rows = if (posMetrics.isNarrowPhone || posMetrics.isLargeFont) {
+                ChannelIconPosition.entries.chunked(2)
+            } else {
+                listOf(ChannelIconPosition.entries.toList())
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rows.forEach { rowPositions ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Mini visual schematic showing icon dot + text bar placement
-                        Box(
-                            modifier = Modifier.height(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            when (position) {
-                                ChannelIconPosition.LEFT -> {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(9.dp)
-                                                .clip(CircleShape)
-                                                .background(accentTint)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .width(16.dp)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(lineTint)
-                                        )
+                        rowPositions.forEach { position ->
+                            val isSelected = position == selectedPosition
+                            val primary = MaterialTheme.colorScheme.primary
+                            val accentTint = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            val lineTint = if (isSelected) {
+                                primary.copy(alpha = 0.65f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            }
+
+                            Surface(
+                                onClick = { if (enabled) onSelect(position) },
+                                enabled = enabled,
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    primary.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                     }
-                                }
-                                ChannelIconPosition.RIGHT -> {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 60.dp)
+                                    .testTag("channel_icon_pos_${position.name.lowercase()}")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.height(20.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(16.dp)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(lineTint)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(9.dp)
-                                                .clip(CircleShape)
-                                                .background(accentTint)
-                                        )
+                                        when (position) {
+                                            ChannelIconPosition.LEFT -> {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(9.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentTint)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(16.dp)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(lineTint)
+                                                    )
+                                                }
+                                            }
+                                            ChannelIconPosition.RIGHT -> {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(16.dp)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(lineTint)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(9.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentTint)
+                                                    )
+                                                }
+                                            }
+                                            ChannelIconPosition.TOP -> {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentTint)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(18.dp)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(lineTint)
+                                                    )
+                                                }
+                                            }
+                                            ChannelIconPosition.BOTTOM -> {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(18.dp)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(lineTint)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentTint)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                }
-                                ChannelIconPosition.TOP -> {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(accentTint)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .width(18.dp)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(lineTint)
-                                        )
-                                    }
-                                }
-                                ChannelIconPosition.BOTTOM -> {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(18.dp)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(lineTint)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(accentTint)
-                                        )
-                                    }
+
+                                    Text(
+                                        text = position.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
-
-                        Text(
-                            text = position.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
                 }
             }
@@ -1314,130 +1456,170 @@ fun ChannelIconSizeEditor(
     val roundedDp = clampedSize.roundToInt()
     val primary = MaterialTheme.colorScheme.primary
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.45f)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.channel_icon_size_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.channel_icon_size_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (roundedDp != 30) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val badgeRow: @Composable () -> Unit = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (roundedDp != 30) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(enabled = enabled) { onSizeChange(30f) }
+                                .testTag("channel_icon_size_reset")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.channel_icon_size_reset),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .clickable(enabled = enabled) { onSizeChange(30f) }
-                            .testTag("channel_icon_size_reset")
+                        shape = RoundedCornerShape(999.dp),
+                        color = primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.4f))
                     ) {
                         Text(
-                            text = stringResource(R.string.channel_icon_size_reset),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "$roundedDp dp",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = primary,
                             maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("channel_icon_size_value")
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = primary.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, primary.copy(alpha = 0.4f))
+            }
+
+            if (metrics.isNarrowPhone || metrics.isLargeFont) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "$roundedDp dp",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = primary,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .testTag("channel_icon_size_value")
+                        text = stringResource(R.string.channel_icon_size_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Text(
+                        text = stringResource(R.string.channel_icon_size_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    badgeRow()
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.channel_icon_size_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.channel_icon_size_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    badgeRow()
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ChannelIconSizePresets.forEach { (label, presetDp) ->
-                val isSelected = kotlin.math.abs(clampedSize - presetDp) <= 1.5f
-                Surface(
-                    onClick = { if (enabled) onSizeChange(presetDp) },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        primary.copy(alpha = 0.15f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
-                    },
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) {
-                            primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        }
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("channel_icon_size_preset_${label.lowercase()}")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+            val presetRows = if (metrics.isNarrowPhone || metrics.isLargeFont) {
+                ChannelIconSizePresets.chunked(2)
+            } else {
+                listOf(ChannelIconSizePresets)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presetRows.forEach { rowPresets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            text = "${presetDp.roundToInt()}dp",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        rowPresets.forEach { (label, presetDp) ->
+                            val isSelected = kotlin.math.abs(clampedSize - presetDp) <= 1.5f
+                            Surface(
+                                onClick = { if (enabled) onSizeChange(presetDp) },
+                                enabled = enabled,
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) {
+                                    primary.copy(alpha = 0.15f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("channel_icon_size_preset_${label.lowercase()}")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${presetDp.roundToInt()}dp",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSelected) primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Slider(
+        FazaSlider(
             value = clampedSize,
             enabled = enabled,
             onValueChange = { onSizeChange(it.coerceIn(16f, 72f)) },
@@ -1446,5 +1628,6 @@ fun ChannelIconSizeEditor(
                 .fillMaxWidth()
                 .testTag("channel_icon_size_slider")
         )
+        }
     }
 }

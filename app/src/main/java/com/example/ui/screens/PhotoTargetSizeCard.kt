@@ -9,7 +9,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,9 +51,11 @@ import com.example.photos.PhotoOutputFormat
 import com.example.photos.PhotoResizeEngine
 import com.example.photos.ResizedPreviewResult
 import com.example.photos.TargetFileSizeUnit
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoTargetFileSizeCard(
     enabled: Boolean,
@@ -78,6 +82,10 @@ fun PhotoTargetFileSizeCard(
         ),
         modifier = modifier.fillMaxWidth()
     ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackUnitToggle = metrics.isNarrowPhone || metrics.isLargeFont
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -143,11 +151,10 @@ fun PhotoTargetFileSizeCard(
                     fontWeight = FontWeight.SemiBold,
                     color = cs.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PHOTO_TARGET_SIZE_PRESETS.forEach { preset ->
                         val presetSelected = enabled &&
@@ -170,36 +177,7 @@ fun PhotoTargetFileSizeCard(
                 exit = shrinkVertically() + fadeOut()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = sizeInput,
-                            onValueChange = { raw ->
-                                onSizeInputChange(PhotoResizeEngine.sanitizeFileSizeInput(raw))
-                            },
-                            label = { Text(stringResource(R.string.photo_resize_target_size_input_label)) },
-                            placeholder = { Text(stringResource(R.string.photo_resize_target_size_input_hint)) },
-                            suffix = {
-                                Text(
-                                    text = unit.label,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary
-                                )
-                            },
-                            singleLine = true,
-                            isError = sizeInput.isNotBlank() && parsedTargetBytes == null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("photo_resize_target_size_input")
-                        )
-
-                        // Segmented KB / MB Toggle
+                    val unitSwitcher: @Composable () -> Unit = {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = cs.surfaceContainerLow,
@@ -217,7 +195,7 @@ fun PhotoTargetFileSizeCard(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (selected) cs.primary else cs.surfaceContainerLow,
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("photo_resize_unit_${option.label.lowercase()}")
                                     ) {
                                         Box(
@@ -231,12 +209,75 @@ fun PhotoTargetFileSizeCard(
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
                                                 maxLines = 1,
-                                                softWrap = false
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    if (stackUnitToggle) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = sizeInput,
+                                onValueChange = { raw ->
+                                    onSizeInputChange(PhotoResizeEngine.sanitizeFileSizeInput(raw))
+                                },
+                                label = { Text(stringResource(R.string.photo_resize_target_size_input_label)) },
+                                placeholder = { Text(stringResource(R.string.photo_resize_target_size_input_hint)) },
+                                suffix = {
+                                    Text(
+                                        text = unit.label,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary
+                                    )
+                                },
+                                singleLine = true,
+                                isError = sizeInput.isNotBlank() && parsedTargetBytes == null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("photo_resize_target_size_input")
+                            )
+                            unitSwitcher()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = sizeInput,
+                                onValueChange = { raw ->
+                                    onSizeInputChange(PhotoResizeEngine.sanitizeFileSizeInput(raw))
+                                },
+                                label = { Text(stringResource(R.string.photo_resize_target_size_input_label)) },
+                                placeholder = { Text(stringResource(R.string.photo_resize_target_size_input_hint)) },
+                                suffix = {
+                                    Text(
+                                        text = unit.label,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary
+                                    )
+                                },
+                                singleLine = true,
+                                isError = sizeInput.isNotBlank() && parsedTargetBytes == null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("photo_resize_target_size_input")
+                            )
+                            unitSwitcher()
                         }
                     }
 
@@ -354,6 +395,7 @@ fun PhotoTargetFileSizeCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -374,11 +416,11 @@ private fun TargetSizePresetChip(
             color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f)
         ),
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 48.dp)
             .testTag(testTag)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -388,7 +430,7 @@ private fun TargetSizePresetChip(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) cs.onPrimary else cs.onSurface,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

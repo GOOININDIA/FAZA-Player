@@ -31,8 +31,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -41,8 +43,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.AutoFitText
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -150,6 +152,7 @@ fun PlaybackSpeedOverlay(
             val metrics = remember(maxWidth, maxHeight) {
                 computeAdaptivePlayerMetrics(maxWidth, maxHeight)
             }
+            val cardMaxHeight = (maxHeight - metrics.speedOverlayBottomPadding - 16.dp).coerceAtLeast(180.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -181,6 +184,7 @@ fun PlaybackSpeedOverlay(
                         )
                         .fillMaxWidth()
                         .widthIn(max = metrics.speedOverlayMaxWidth + 40.dp)
+                        .heightIn(max = cardMaxHeight)
                         .clickable(
                             interactionSource = cardInteraction,
                             indication = null,
@@ -197,7 +201,9 @@ fun PlaybackSpeedOverlay(
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         // Header row: Title + Active Speed Badge + Quick Reset 1x + Close
                         Row(
@@ -211,12 +217,13 @@ fun PlaybackSpeedOverlay(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
+                            AutoFitText(
                                 text = stringResource(R.string.player_speed_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                minVisualSizeDp = 9.dp,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -244,12 +251,13 @@ fun PlaybackSpeedOverlay(
                                     shape = RoundedCornerShape(999.dp),
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                     modifier = Modifier
-                                        .heightIn(min = 32.dp)
+                                        .widthIn(min = 48.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("player_speed_reset_button")
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         Text(
                                             text = "1x",
@@ -266,7 +274,9 @@ fun PlaybackSpeedOverlay(
                             }
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.testTag("player_speed_close_button")
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_speed_close_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
@@ -301,7 +311,7 @@ fun PlaybackSpeedOverlay(
                                     },
                                     enabled = canDecrease,
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(48.dp)
                                         .testTag("player_speed_decrease_button")
                                 ) {
                                     Icon(
@@ -317,18 +327,15 @@ fun PlaybackSpeedOverlay(
                                 }
                             }
 
-                            Slider(
+                            FazaSlider(
                                 value = clampedSpeed,
                                 onValueChange = { raw ->
                                     onSelectSpeed(snapPlaybackSpeed(raw))
                                 },
                                 valueRange = MIN_PLAYBACK_SPEED..MAX_PLAYBACK_SPEED,
                                 steps = 17,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                ),
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("player_speed_slider")
@@ -350,7 +357,7 @@ fun PlaybackSpeedOverlay(
                                     },
                                     enabled = canIncrease,
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(48.dp)
                                         .testTag("player_speed_increase_button")
                                 ) {
                                     Icon(
@@ -370,32 +377,29 @@ fun PlaybackSpeedOverlay(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 46.dp),
+                                .padding(horizontal = 54.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
+                            AutoFitText(
                                 text = "0.5x",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
+                                minVisualSizeDp = 7.5.dp
                             )
-                            Text(
+                            AutoFitText(
                                 text = "2.5x",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
+                                minVisualSizeDp = 7.5.dp
                             )
-                            Text(
+                            AutoFitText(
                                 text = "5.0x",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
+                                minVisualSizeDp = 7.5.dp
                             )
                         }
 
@@ -475,14 +479,13 @@ fun PlaybackSpeedOverlay(
                                             softWrap = false
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
+                                        AutoFitText(
                                             text = option.caption,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = captionColor,
                                             textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
+                                            minVisualSizeDp = 7.dp,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
                                 }

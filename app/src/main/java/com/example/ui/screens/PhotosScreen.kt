@@ -27,7 +27,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,15 +39,19 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,7 +68,6 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -78,6 +84,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -119,6 +126,8 @@ import com.example.data.model.PhotosSettings
 import com.example.data.model.PhotosSortOption
 import com.example.photos.PhotoAlbum
 import com.example.photos.PhotoItem
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FazaLoadingScanScreen
 import com.example.ui.components.FazaScanContext
@@ -134,6 +143,7 @@ import com.example.ui.components.SelectionBarAction
 import com.example.ui.components.SelectionCheckBadge
 import com.example.ui.components.TabPopUpContent
 import com.example.ui.components.formatFileSize
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.util.AndroidCompatHelper
@@ -147,7 +157,7 @@ private enum class PhotosBrowseMode {
     ALL_PHOTOS
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PhotosScreen(
     albums: List<PhotoAlbum>,
@@ -184,8 +194,6 @@ fun PhotosScreen(
     var showManualPhotoScanOverlay by remember { mutableStateOf(false) }
     var dismissPartialBanner by rememberSaveable { mutableStateOf(false) }
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
-    var showResizeScreen by rememberSaveable { mutableStateOf(false) }
-    var resizePhotoUriString by rememberSaveable { mutableStateOf<String?>(null) }
     val gridColumns = photosSettings.gridColumns.coerceIn(2, 4)
 
     // Multi-selection state
@@ -215,15 +223,6 @@ fun PhotosScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) onPickPhotos(uris)
-    }
-
-    val pickPhotoToResizeLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            resizePhotoUriString = uri.toString()
-            showResizeScreen = true
-        }
     }
 
     val addPhotoFolderLauncher = rememberLauncherForActivityResult(
@@ -334,18 +333,6 @@ fun PhotosScreen(
         return
     }
 
-    if (showResizeScreen) {
-        PhotoResizeScreen(
-            initialPhotoUri = resizePhotoUriString?.let { runCatching { Uri.parse(it) }.getOrNull() },
-            onPhotoSaved = { onRefreshScan() },
-            onClose = {
-                showResizeScreen = false
-                resizePhotoUriString = null
-            }
-        )
-        return
-    }
-
     BackHandler {
         when {
             viewerStartIndex != null -> viewerStartIndex = null
@@ -403,10 +390,6 @@ fun PhotosScreen(
             photos = displayedPhotos,
             initialIndex = activeViewerIndex.coerceIn(0, displayedPhotos.lastIndex),
             autoShowInfoCard = photosSettings.autoShowViewerInfo,
-            onResizePhoto = { photo ->
-                resizePhotoUriString = photo.uriString
-                showResizeScreen = true
-            },
             onRemovePickedPhoto = { uriString ->
                 onRemovePickedPhoto(uriString)
                 if (displayedPhotos.size <= 1) viewerStartIndex = null
@@ -416,14 +399,24 @@ fun PhotosScreen(
         return
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .displayCutoutPadding()
             .navigationBarsPadding()
+            .imePadding()
     ) {
+    val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+    val stackDualActions = metrics.isNarrowPhone || metrics.isLargeFont
+    val folderGridColumns = metrics.adaptiveGridColumns(minCellWidth = 156.dp, minCols = 2, maxCols = 4)
+    val effectivePhotoColumns = when {
+        metrics.isExpandedWidth -> (gridColumns + 2).coerceIn(3, 6)
+        metrics.isTabletOrFoldable -> (gridColumns + 1).coerceIn(3, 5)
+        else -> gridColumns
+    }
+
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -491,7 +484,7 @@ fun PhotosScreen(
                                     selectedAlbumId = null
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .testTag("photos_remove_saf_folder_button")
                             ) {
                                 Icon(
@@ -517,7 +510,7 @@ fun PhotosScreen(
                                     selectedAlbumIds = emptySet()
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .testTag("photos_select_mode_button")
                             ) {
                                 Icon(
@@ -539,7 +532,7 @@ fun PhotosScreen(
                                     if (!showSearchBar) searchQuery = ""
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .testTag("photos_search_toggle_button")
                             ) {
                                 Icon(
@@ -566,7 +559,7 @@ fun PhotosScreen(
                                         onUpdatePhotosSettings(photosSettings.copy(gridColumns = nextCols))
                                     },
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(48.dp)
                                         .testTag("photos_grid_toggle_button")
                                 ) {
                                     Icon(
@@ -590,7 +583,7 @@ fun PhotosScreen(
                                 onRefreshScan()
                             },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("photos_rescan_button")
                         ) {
                             if (isScanning) {
@@ -616,7 +609,7 @@ fun PhotosScreen(
                         IconButton(
                             onClick = { showPhotosSettings = true },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("photos_settings_button")
                         ) {
                             Icon(
@@ -645,7 +638,9 @@ fun PhotosScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .widthIn(max = 680.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = metrics.horizontalPadding, vertical = 6.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -681,95 +676,96 @@ fun PhotosScreen(
                             IconButton(
                                 onClick = { dismissPartialBanner = true },
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(48.dp)
                                     .testTag("photos_dismiss_partial_banner")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = "Dismiss",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = {
-                                runCatching {
-                                    photoPermissionLauncher.launch(AndroidCompatHelper.requiredPhotoPermissions())
-                                }
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .testTag("photos_grant_access_button")
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (isPartial) R.string.photos_manage_selected_action
-                                    else R.string.photos_grant_action
-                                ),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                    AdaptiveSplitOrStack(
+                        shouldStack = stackDualActions,
+                        spacing = 10.dp,
+                        first = { btnMod ->
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        photoPermissionLauncher.launch(AndroidCompatHelper.requiredPhotoPermissions())
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = btnMod
+                                    .heightIn(min = 48.dp)
+                                    .testTag("photos_grant_access_button")
+                            ) {
+                                AutoFitText(
+                                    text = stringResource(
+                                        if (isPartial) R.string.photos_manage_selected_action
+                                        else R.string.photos_grant_action
+                                    ),
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    minVisualSizeDp = 8.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        second = { btnMod ->
+                            OutlinedButton(
+                                onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = btnMod
+                                    .heightIn(min = 48.dp)
+                                    .testTag("photos_open_system_settings_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                AutoFitText(
+                                    text = stringResource(R.string.photos_system_settings_action),
+                                    minVisualSizeDp = 8.dp
+                                )
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .testTag("photos_open_system_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.photos_system_settings_action),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
 
         // Mode Switcher (Folders / All Photos) + Quick Actions when at root level
         if (selectedAlbum == null) {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = metrics.horizontalPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (albums.isNotEmpty()) {
-                    PhotosModePill(
-                        label = "${stringResource(R.string.photos_folders_tab)} (${albums.size})",
-                        selected = browseMode == PhotosBrowseMode.FOLDERS,
-                        onClick = { browseMode = PhotosBrowseMode.FOLDERS },
-                        testTag = "photos_mode_folders"
-                    )
-                    PhotosModePill(
-                        label = "${stringResource(R.string.photos_all_tab)} (${allPhotos.size})",
-                        selected = browseMode == PhotosBrowseMode.ALL_PHOTOS,
-                        onClick = { browseMode = PhotosBrowseMode.ALL_PHOTOS },
-                        testTag = "photos_mode_all"
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                        PhotosModePill(
+                            label = "${stringResource(R.string.photos_folders_tab)} (${albums.size})",
+                            selected = browseMode == PhotosBrowseMode.FOLDERS,
+                            onClick = { browseMode = PhotosBrowseMode.FOLDERS },
+                            testTag = "photos_mode_folders"
+                        )
+                    }
+                    Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                        PhotosModePill(
+                            label = "${stringResource(R.string.photos_all_tab)} (${allPhotos.size})",
+                            selected = browseMode == PhotosBrowseMode.ALL_PHOTOS,
+                            onClick = { browseMode = PhotosBrowseMode.ALL_PHOTOS },
+                            testTag = "photos_mode_all"
+                        )
+                    }
                 }
 
                 IconButton(
@@ -780,7 +776,10 @@ fun PhotosScreen(
                             )
                         }
                     },
-                    modifier = Modifier.testTag("photos_pick_button")
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(48.dp)
+                        .testTag("photos_pick_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AddPhotoAlternate,
@@ -791,84 +790,15 @@ fun PhotosScreen(
 
                 IconButton(
                     onClick = { runCatching { addPhotoFolderLauncher.launch(null) } },
-                    modifier = Modifier.testTag("photos_add_folder_button")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("photos_add_folder_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CreateNewFolder,
                         contentDescription = stringResource(R.string.photos_add_folder_action),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-
-            // Clearly visible Resize Photo & Share Studio quick bar
-            Surface(
-                onClick = {
-                    runCatching {
-                        pickPhotoToResizeLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }.onFailure {
-                        resizePhotoUriString = null
-                        showResizeScreen = true
-                    }
-                },
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
-                    .testTag("photos_resize_photo_button")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoSizeSelectLarge,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.photos_resize_action),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Custom W×H, 480p–4K, JPG/PNG/WebP & Share",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    ) {
-                        Text(
-                            text = stringResource(R.string.photos_resize_short),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                        )
-                    }
                 }
             }
         }
@@ -879,7 +809,7 @@ fun PhotosScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                    .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -906,18 +836,21 @@ fun PhotosScreen(
                             if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
                             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                         ),
-                        modifier = Modifier.testTag("photos_quick_sort_${option.name.lowercase()}")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("photos_quick_sort_${option.name.lowercase()}")
                     ) {
-                        Text(
-                            text = option.shortLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            AutoFitText(
+                                text = option.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                minVisualSizeDp = 7.5.dp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -981,17 +914,7 @@ fun PhotosScreen(
                             )
                         }
                     },
-                    onAddFolder = { runCatching { addPhotoFolderLauncher.launch(null) } },
-                    onResizePhoto = {
-                        runCatching {
-                            pickPhotoToResizeLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }.onFailure {
-                            resizePhotoUriString = null
-                            showResizeScreen = true
-                        }
-                    }
+                    onAddFolder = { runCatching { addPhotoFolderLauncher.launch(null) } }
                 )
             }
             else -> {
@@ -1017,13 +940,13 @@ fun PhotosScreen(
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(folderGridColumns),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("photos_folders_grid"),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = metrics.horizontalPadding,
+                            end = metrics.horizontalPadding,
                             top = 16.dp,
                             bottom = if (isSelectionMode) 104.dp else 16.dp
                         ),
@@ -1079,13 +1002,13 @@ fun PhotosScreen(
             }
             else -> {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(gridColumns),
+                    columns = GridCells.Fixed(effectivePhotoColumns),
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("photos_grid"),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = metrics.horizontalPadding,
+                        end = metrics.horizontalPadding,
                         top = 16.dp,
                         bottom = if (isSelectionMode) 104.dp else 16.dp
                     ),
@@ -1282,17 +1205,19 @@ private fun PhotosModePill(
         ),
         modifier = Modifier
             .tabPopScale(selected = selected)
+            .heightIn(min = 48.dp)
             .testTag(testTag)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            AutoFitText(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                minVisualSizeDp = 8.dp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+        }
     }
 }
 
@@ -1412,6 +1337,7 @@ private fun PhotoFolderCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(6.dp)
+                            .minimumInteractiveComponentSize()
                             .size(28.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.68f))
@@ -1433,13 +1359,13 @@ private fun PhotoFolderCard(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Text(
+                AutoFitText(
                     text = album.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minVisualSizeDp = 8.5.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 val metaText = buildList {
                     if (showPhotoCount) {
@@ -1451,12 +1377,12 @@ private fun PhotoFolderCard(
                 }.joinToString(" • ")
                 if (metaText.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
+                    AutoFitText(
                         text = metaText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 7.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -1584,25 +1510,25 @@ private fun PhotoGridTile(
                         .padding(horizontal = 6.dp, vertical = 5.dp)
                 ) {
                     if (showFolderBadge && photo.albumName.isNotBlank()) {
-                        Text(
+                        AutoFitText(
                             text = photo.albumName,
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = if (gridColumns >= 4) 9.sp else 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            minVisualSizeDp = 6.5.dp,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     if (dateLabel.isNotEmpty()) {
-                        Text(
+                        AutoFitText(
                             text = dateLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = if (gridColumns >= 4) 8.sp else 9.sp,
                             fontFamily = JetBrainsMonoFamily,
                             color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            minVisualSizeDp = 6.5.dp,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -1623,17 +1549,18 @@ private fun PhotosEmptyState(
     onGrantPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
     onPickPhotos: () -> Unit,
-    onAddFolder: () -> Unit,
-    onResizePhoto: () -> Unit
+    onAddFolder: () -> Unit
 ) {
     val isFull = photoAccessLevel == PhotoAccessLevel.FULL
     val isPartial = photoAccessLevel == PhotoAccessLevel.PARTIAL
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
         ExpressiveEmptyStateCard(
             tone = BentoTone.MINT_TEAL,
             organicShape = BentoOrganicShape.CLOUD_CLOVER,
@@ -1644,7 +1571,8 @@ private fun PhotosEmptyState(
                 isPartial -> stringResource(R.string.photos_partial_permission_desc)
                 !isFull -> stringResource(R.string.photos_permission_desc)
                 else -> stringResource(R.string.photos_empty_desc)
-            }
+            },
+            modifier = Modifier.widthIn(max = 560.dp)
         ) { palette ->
             if (!isFull) {
                 Button(
@@ -1656,17 +1584,18 @@ private fun PhotosEmptyState(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("photos_empty_grant_button")
                 ) {
-                    Text(
+                    AutoFitText(
                         text = stringResource(
                             if (isPartial) R.string.photos_manage_selected_action
                             else R.string.photos_grant_all_action
                         ),
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
+                        textAlign = TextAlign.Center,
+                        minVisualSizeDp = 8.5.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1677,7 +1606,7 @@ private fun PhotosEmptyState(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("photos_empty_settings_button")
                 ) {
                     Icon(
@@ -1686,69 +1615,53 @@ private fun PhotosEmptyState(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(
+                    AutoFitText(
                         text = stringResource(R.string.photos_system_settings_action),
-                        maxLines = 1,
-                        softWrap = false
+                        minVisualSizeDp = 8.dp
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onPickPhotos,
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("photos_empty_pick_button")
-                ) {
-                    Text(stringResource(R.string.photos_pick_action), maxLines = 1, softWrap = false)
+            AdaptiveSplitOrStack(
+                shouldStack = metrics.isNarrowPhone || metrics.isLargeFont,
+                spacing = 10.dp,
+                first = { btnMod ->
+                    OutlinedButton(
+                        onClick = onPickPhotos,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("photos_empty_pick_button")
+                    ) {
+                        AutoFitText(
+                            text = stringResource(R.string.photos_pick_action),
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                second = { btnMod ->
+                    OutlinedButton(
+                        onClick = onAddFolder,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("photos_empty_folder_button")
+                    ) {
+                        AutoFitText(
+                            text = stringResource(R.string.photos_add_folder_action),
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-                OutlinedButton(
-                    onClick = onAddFolder,
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("photos_empty_folder_button")
-                ) {
-                    Text(stringResource(R.string.photos_add_folder_action), maxLines = 1, softWrap = false)
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Button(
-                onClick = onResizePhoto,
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.pillBg,
-                    contentColor = palette.pillText
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("photos_empty_resize_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PhotoSizeSelectLarge,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.photos_resize_action),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            )
         }
     }
 }
@@ -1758,7 +1671,6 @@ private fun FullScreenPhotoViewer(
     photos: List<PhotoItem>,
     initialIndex: Int,
     autoShowInfoCard: Boolean = false,
-    onResizePhoto: (PhotoItem) -> Unit,
     onRemovePickedPhoto: (String) -> Unit,
     onClose: () -> Unit
 ) {
@@ -1899,13 +1811,13 @@ private fun FullScreenPhotoViewer(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoFitText(
                         text = currentPhoto.displayName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 8.5.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = "${pagerState.currentPage + 1} / ${photos.size} • ${currentPhoto.albumName}",
@@ -1913,16 +1825,6 @@ private fun FullScreenPhotoViewer(
                         fontFamily = JetBrainsMonoFamily,
                         color = Color.White.copy(alpha = 0.78f),
                         maxLines = 1
-                    )
-                }
-                IconButton(
-                    onClick = { onResizePhoto(currentPhoto) },
-                    modifier = Modifier.testTag("photo_viewer_resize_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoSizeSelectLarge,
-                        contentDescription = stringResource(R.string.photos_resize_desc),
-                        tint = Color.White
                     )
                 }
                 if (canShare) {
@@ -1979,6 +1881,7 @@ private fun FullScreenPhotoViewer(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(16.dp)
         ) {
             val formattedDate = remember(currentPhoto.effectiveDateSeconds) {
@@ -1991,19 +1894,24 @@ private fun FullScreenPhotoViewer(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF161920).copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .heightIn(max = 220.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
+                    AutoFitText(
                         text = currentPhoto.displayName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 8.5.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     val folderLabel = currentPhoto.relativePath.takeIf { it.isNotBlank() } ?: currentPhoto.albumName
                     Text(

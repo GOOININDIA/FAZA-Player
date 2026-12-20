@@ -20,7 +20,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,8 +36,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -163,6 +169,7 @@ private fun stagesForContext(context: FazaScanContext): List<LoadingStageSpec> =
  * Material You Expressive Scalloped Emoji Loading & Scan Screen.
  * Supports both full-screen scanning/loading overlay mode and compact inline card mode.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FazaLoadingScanScreen(
     scanContext: FazaScanContext,
@@ -249,19 +256,40 @@ fun FazaLoadingScanScreen(
     val floatScale = 1f + (0.05f * floatPhase)
     val floatRotation = -2f + (4f * floatPhase)
 
-    val heroOuterSize = if (fullScreen) 216.dp else 172.dp
-    val ringSize = if (fullScreen) 172.dp else 138.dp
-    val centerCircleSize = if (fullScreen) 108.dp else 88.dp
-    val mascotSize = if (fullScreen) 62.dp else 50.dp
+    val innerContent: @Composable (AdaptiveMetrics) -> Unit = { metrics ->
+        val compactHero = metrics.isCompactHeight || (fullScreen && metrics.isExtraLargeFont && metrics.availableHeight < 680.dp)
+        val heroOuterSize = when {
+            compactHero -> 148.dp
+            fullScreen -> 216.dp
+            else -> 172.dp
+        }
+        val ringSize = when {
+            compactHero -> 118.dp
+            fullScreen -> 172.dp
+            else -> 138.dp
+        }
+        val centerCircleSize = when {
+            compactHero -> 78.dp
+            fullScreen -> 108.dp
+            else -> 88.dp
+        }
+        val mascotSize = when {
+            compactHero -> 44.dp
+            fullScreen -> 62.dp
+            else -> 50.dp
+        }
 
-    val innerContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .padding(horizontal = if (fullScreen) 24.dp else 18.dp, vertical = if (fullScreen) 24.dp else 22.dp),
+                .widthIn(max = 440.dp)
+                .then(if (fullScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(
+                    horizontal = if (metrics.isNarrowPhone) 14.dp else if (fullScreen) 24.dp else 18.dp,
+                    vertical = if (compactHero) 14.dp else if (fullScreen) 24.dp else 22.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (fullScreen) 22.dp else 16.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compactHero) 14.dp else if (fullScreen) 22.dp else 16.dp)
         ) {
             // Top Status Pill Badge (with pulsing dot)
             Surface(
@@ -382,7 +410,8 @@ fun FazaLoadingScanScreen(
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = MulishFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (fullScreen) 22.sp else 19.sp
+                        fontSize = if (fullScreen) 22.sp else 19.sp,
+                        lineHeight = if (fullScreen) 28.sp else 25.sp
                     ),
                     color = cs.onSurface,
                     textAlign = TextAlign.Center
@@ -394,7 +423,7 @@ fun FazaLoadingScanScreen(
                     ),
                     color = cs.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 290.dp)
+                    modifier = Modifier.widthIn(max = 320.dp)
                 )
             }
 
@@ -481,21 +510,26 @@ fun FazaLoadingScanScreen(
                             Triple(3, LoadingMascot.PARTY, "100%")
                         )
                     }
-                    Row(
+                    val wrapPillsTwoPerRow = metrics.isLargeFont || metrics.isNarrowPhone
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        maxItemsInEachRow = if (wrapPillsTwoPerRow) 2 else 4
                     ) {
                         pillSpecs.forEach { (idx, mascot, pctText) ->
                             val isActive = currentStage.stepIndex == idx
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (isActive) cs.secondaryContainer else cs.surfaceContainer,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 60.dp)
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        .padding(vertical = 8.dp, horizontal = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -511,7 +545,9 @@ fun FazaLoadingScanScreen(
                                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 11.sp
                                         ),
-                                        color = if (isActive) cs.onSecondaryContainer else cs.onSurface
+                                        color = if (isActive) cs.onSecondaryContainer else cs.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -542,13 +578,14 @@ fun FazaLoadingScanScreen(
                 surface = cs.background,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing),
                 contentAlignment = Alignment.Center
             ) {
-                innerContent()
+                val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+                innerContent(metrics)
             }
         }
     } else {
@@ -560,10 +597,11 @@ fun FazaLoadingScanScreen(
                 .fillMaxWidth()
                 .testTag(testTag)
         ) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
                 AmbientMaterialYouWallpaper(
                     primary = cs.primary,
                     secondary = cs.secondary,
@@ -571,7 +609,7 @@ fun FazaLoadingScanScreen(
                     surface = cs.surfaceContainerLowest,
                     modifier = Modifier.matchParentSize()
                 )
-                innerContent()
+                innerContent(metrics)
             }
         }
     }

@@ -95,8 +95,8 @@ fun formatVaultLockoutDuration(totalSeconds: Int): String {
     val minutes = (safe % 3600) / 60
     val seconds = safe % 60
     return when {
-        hours > 0 -> String.format("%dh %02dm %02ds", hours, minutes, seconds)
-        minutes > 0 -> String.format("%dm %02ds", minutes, seconds)
+        hours > 0 -> String.format(java.util.Locale.US, "%dh %02dm %02ds", hours, minutes, seconds)
+        minutes > 0 -> String.format(java.util.Locale.US, "%dm %02ds", minutes, seconds)
         else -> "${seconds}s"
     }
 }

@@ -13,15 +13,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MusicRecentEntity::class,
         MusicPlaylistEntity::class,
         MusicPlaylistItemEntity::class,
-        VideoBookmarkEntity::class
+        TrainScheduleEntity::class,
+        TrainLiveCacheEntity::class,
+        TrainSearchHistoryEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = false
 )
 abstract class FazaDatabase : RoomDatabase() {
     abstract fun playbackHistoryDao(): PlaybackHistoryDao
     abstract fun musicLibraryDao(): MusicLibraryDao
-    abstract fun videoBookmarkDao(): VideoBookmarkDao
+    abstract fun fazaTrainDao(): FazaTrainDao
 
     companion object {
         @Volatile
@@ -105,13 +107,70 @@ abstract class FazaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `train_saved_schedules` (
+                        `trainNumber` TEXT NOT NULL,
+                        `trainName` TEXT NOT NULL,
+                        `trainType` TEXT NOT NULL,
+                        `sourceCode` TEXT NOT NULL,
+                        `sourceName` TEXT NOT NULL,
+                        `destinationCode` TEXT NOT NULL,
+                        `destinationName` TEXT NOT NULL,
+                        `routeStationTokens` TEXT NOT NULL,
+                        `scheduleJson` TEXT NOT NULL,
+                        `isFavourite` INTEGER NOT NULL,
+                        `isDownloaded` INTEGER NOT NULL,
+                        `downloadedAtMillis` INTEGER NOT NULL,
+                        `lastViewedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`trainNumber`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `train_live_cache` (
+                        `trainNumber` TEXT NOT NULL,
+                        `trainName` TEXT NOT NULL,
+                        `trackingJson` TEXT NOT NULL,
+                        `trustLevel` TEXT NOT NULL,
+                        `lastUpdatedMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`trainNumber`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `train_search_history` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `query` TEXT NOT NULL,
+                        `trainNumber` TEXT NOT NULL,
+                        `trainName` TEXT NOT NULL,
+                        `trainType` TEXT NOT NULL,
+                        `sourceCode` TEXT NOT NULL,
+                        `destinationCode` TEXT NOT NULL,
+                        `searchedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `video_bookmarks`")
+            }
+        }
+
         fun getInstance(context: Context): FazaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     FazaDatabase::class.java,
                     "faza_player_db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

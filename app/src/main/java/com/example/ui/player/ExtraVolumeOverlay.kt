@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -29,7 +31,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -37,8 +41,8 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.AutoFitText
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -48,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -63,6 +68,7 @@ import kotlin.math.roundToInt
 
 private val ExtraVolumePresets = listOf(100, 125, 150, 175, 200)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExtraVolumeOverlay(
     visible: Boolean,
@@ -106,6 +112,9 @@ fun ExtraVolumeOverlay(
             val metrics = remember(maxWidth, maxHeight) {
                 computeAdaptivePlayerMetrics(maxWidth, maxHeight)
             }
+            val fontScale = LocalDensity.current.fontScale
+            val isNarrowOrLargeFont = maxWidth < 360.dp || fontScale >= 1.35f
+            val cardMaxHeight = (maxHeight - metrics.speedOverlayBottomPadding - 16.dp).coerceAtLeast(180.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -137,6 +146,7 @@ fun ExtraVolumeOverlay(
                         )
                         .fillMaxWidth()
                         .widthIn(max = metrics.speedOverlayMaxWidth)
+                        .heightIn(max = cardMaxHeight)
                         .clickable(
                             interactionSource = cardInteraction,
                             indication = null,
@@ -157,7 +167,9 @@ fun ExtraVolumeOverlay(
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         // Header Row
                         Row(
@@ -171,12 +183,13 @@ fun ExtraVolumeOverlay(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
+                            AutoFitText(
                                 text = stringResource(R.string.player_extra_volume_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                minVisualSizeDp = 9.dp,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -244,23 +257,21 @@ fun ExtraVolumeOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    FlowRow(
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
                                             text = stringResource(R.string.player_extra_volume_toggle_label),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f, fill = false)
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
-                                        Text(
+                                        AutoFitText(
                                             text = "• ${stringResource(R.string.player_subtitle_style_optional)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            softWrap = false
+                                            minVisualSizeDp = 7.5.dp
                                         )
                                     }
                                     Text(
@@ -316,7 +327,7 @@ fun ExtraVolumeOverlay(
                                     )
                                 }
 
-                                Slider(
+                                FazaSlider(
                                     value = effectivePercent.toFloat(),
                                     onValueChange = { raw ->
                                         val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(100, 200)
@@ -324,19 +335,18 @@ fun ExtraVolumeOverlay(
                                     },
                                     valueRange = 100f..200f,
                                     steps = 19,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = accentColor,
-                                        activeTrackColor = accentColor,
-                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-                                    ),
+                                    activeTrackColor = accentColor,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("player_extra_volume_slider")
                                 )
 
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    maxItemsInEachRow = if (isNarrowOrLargeFont) 3 else 5
                                 ) {
                                     ExtraVolumePresets.forEach { preset ->
                                         val isSelected = effectivePercent == preset
@@ -377,13 +387,14 @@ fun ExtraVolumeOverlay(
                                             },
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .widthIn(min = 56.dp)
                                                 .heightIn(min = 48.dp)
                                                 .semantics { selected = isSelected }
                                                 .testTag("player_extra_volume_preset_$preset")
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
                                             ) {
                                                 Text(
                                                     text = "$preset%",

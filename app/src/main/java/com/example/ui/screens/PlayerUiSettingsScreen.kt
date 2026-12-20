@@ -29,10 +29,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -83,7 +85,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,6 +137,7 @@ import com.example.ui.components.SettingsToggleRow
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatRunningTime
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.player.PlaybackGestureTutorialOverlay
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -331,17 +334,25 @@ fun PlayerUiSettingsScreen(
     LaunchedEffect(expandedSection) {
         val target = expandedSection
         if (target != null) {
-            sectionsListState.animateScrollToItem(target)
+            sectionsListState.animateScrollToItem(target + 1)
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .widthIn(max = 720.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
+                .imePadding()
         ) {
             // Fresh & Clean Studio Top Bar
             FreshSubScreenHeader(
@@ -367,11 +378,11 @@ fun PlayerUiSettingsScreen(
                         ),
                         shadowElevation = 1.dp,
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("player_ui_reset_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -387,21 +398,22 @@ fun PlayerUiSettingsScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             )
 
-            // Live 16:9 Cinema Monitor Preview
+            // Live 16:9 Cinema Monitor Preview (scaled gracefully on compact landscape viewports)
             PlayerOverlayLivePreview(
                 playerUi = livePlayerUi,
                 breakSettings = breakSettings,
                 selectedTab = expandedSection ?: -1,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
+                    .widthIn(max = if (metrics.isCompactHeight) 240.dp else 520.dp)
             )
 
             HorizontalDivider(
@@ -415,7 +427,7 @@ fun PlayerUiSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Now Playing
@@ -517,10 +529,10 @@ fun PlayerUiSettingsScreen(
                                             )
                                             Spacer(modifier = Modifier.height(10.dp))
 
-                                            Row(
+                                            FlowRow(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(14.dp),
@@ -528,8 +540,7 @@ fun PlayerUiSettingsScreen(
                                                     border = BorderStroke(
                                                         1.dp,
                                                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                                    ),
-                                                    modifier = Modifier.weight(1f, fill = false)
+                                                    )
                                                 ) {
                                                     val inlineIconDp = (livePlayerUi.channelIconSizeDp * 0.85f)
                                                         .coerceIn(16f, 48f)
@@ -585,7 +596,11 @@ fun PlayerUiSettingsScreen(
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Pick .PNG", maxLines = 1, softWrap = false)
+                                                    Text(
+                                                        text = "Pick .PNG",
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
 
@@ -595,7 +610,9 @@ fun PlayerUiSettingsScreen(
                                                     onClick = onResetChannelIcon,
                                                     enabled = livePlayerUi.appIcon.enabled,
                                                     shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier.testTag("channel_reset_png_button")
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("channel_reset_png_button")
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.RestartAlt,
@@ -783,14 +800,14 @@ fun PlayerUiSettingsScreen(
                                                                     MaterialTheme.colorScheme.onSurface
                                                                 },
                                                                 maxLines = 1,
-                                                                softWrap = false
+                                                                overflow = TextOverflow.Ellipsis
                                                             )
                                                             Text(
                                                                 text = theme.label,
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                 maxLines = 1,
-                                                                softWrap = false
+                                                                overflow = TextOverflow.Ellipsis
                                                             )
                                                         }
                                                         if (isSelected) {
@@ -1000,7 +1017,7 @@ fun PlayerUiSettingsScreen(
                                                         style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.SemiBold,
                                                         maxLines = 1,
-                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                                     )
                                                 }
@@ -1029,7 +1046,7 @@ fun PlayerUiSettingsScreen(
                                             label = "Auto-Hide Controls Delay",
                                             valueBadge = "${livePlayerUi.autoHideControlsSeconds}s"
                                         )
-                                        Slider(
+                                        FazaSlider(
                                             value = livePlayerUi.autoHideControlsSeconds.toFloat(),
                                             onValueChange = {
                                                 applyPlayerUiChange(
@@ -1037,7 +1054,8 @@ fun PlayerUiSettingsScreen(
                                                 )
                                             },
                                             valueRange = 2f..10f,
-                                            steps = 7
+                                            steps = 7,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
 
                                         HorizontalDivider(
@@ -1082,7 +1100,14 @@ fun PlayerUiSettingsScreen(
                                                     } else {
                                                         null
                                                     },
-                                                    label = { Text(option.label, maxLines = 1, softWrap = false) }
+                                                    label = {
+                                                        Text(
+                                                            text = option.label,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 )
                                             }
                                         }
@@ -1290,7 +1315,7 @@ fun PlayerUiSettingsScreen(
                                                 label = stringResource(R.string.player_ui_extra_volume_default_boost),
                                                 valueBadge = "${livePlayerUi.extraVolumePercent}%"
                                             )
-                                            Slider(
+                                            FazaSlider(
                                                 value = livePlayerUi.extraVolumePercent.coerceIn(100, 200).toFloat(),
                                                 onValueChange = { raw ->
                                                     val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(100, 200)
@@ -1300,7 +1325,9 @@ fun PlayerUiSettingsScreen(
                                                 },
                                                 valueRange = 100f..200f,
                                                 steps = 19,
-                                                modifier = Modifier.testTag("player_ui_extra_volume_slider")
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("player_ui_extra_volume_slider")
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             FlowRow(
@@ -1327,8 +1354,16 @@ fun PlayerUiSettingsScreen(
                                                         } else {
                                                             null
                                                         },
-                                                        label = { Text("$pct%", maxLines = 1, softWrap = false) },
-                                                        modifier = Modifier.testTag("player_ui_extra_volume_preset_$pct")
+                                                        label = {
+                                                            Text(
+                                                                text = "$pct%",
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        },
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag("player_ui_extra_volume_preset_$pct")
                                                     )
                                                 }
                                             }
@@ -1626,14 +1661,14 @@ private fun PlayingUiExpandableSectionCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = spec.subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1668,7 +1703,7 @@ private fun PlayingUiExpandableSectionCard(
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isOn) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1797,7 +1832,7 @@ private fun SliderMetricHeader(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
-                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
@@ -2285,9 +2320,10 @@ private fun OverlayConfigEditor(
                                     text = anchor.label,
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -2301,7 +2337,7 @@ private fun OverlayConfigEditor(
                         valueBadge = "${(currentX * 100).roundToInt()}%",
                         labelTestTag = "${testTagPrefix}_pos_x_label"
                     )
-                    Slider(
+                    FazaSlider(
                         value = currentX,
                         enabled = config.enabled,
                         onValueChange = { newX ->
@@ -2315,7 +2351,9 @@ private fun OverlayConfigEditor(
                             )
                         },
                         valueRange = 0f..1f,
-                        modifier = Modifier.testTag("${testTagPrefix}_pos_x_slider")
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${testTagPrefix}_pos_x_slider")
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -2324,7 +2362,7 @@ private fun OverlayConfigEditor(
                         valueBadge = "${(currentY * 100).roundToInt()}%",
                         labelTestTag = "${testTagPrefix}_pos_y_label"
                     )
-                    Slider(
+                    FazaSlider(
                         value = currentY,
                         enabled = config.enabled,
                         onValueChange = { newY ->
@@ -2338,7 +2376,9 @@ private fun OverlayConfigEditor(
                             )
                         },
                         valueRange = 0f..1f,
-                        modifier = Modifier.testTag("${testTagPrefix}_pos_y_slider")
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${testTagPrefix}_pos_y_slider")
                     )
                 }
 
@@ -2356,11 +2396,10 @@ private fun OverlayConfigEditor(
                     trailingAction = if (config.rotationDegrees != 0f) {
                         {
                             Surface(
+                                onClick = { onConfigChange(config.copy(rotationDegrees = 0f)) },
+                                enabled = config.enabled,
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                modifier = Modifier.clickable(enabled = config.enabled) {
-                                    onConfigChange(config.copy(rotationDegrees = 0f))
-                                }
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                             ) {
                                 Text(
                                     text = "Reset 0°",
@@ -2368,7 +2407,7 @@ private fun OverlayConfigEditor(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
-                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -2377,11 +2416,12 @@ private fun OverlayConfigEditor(
                         null
                     }
                 )
-                Slider(
+                FazaSlider(
                     value = config.rotationDegrees,
                     enabled = config.enabled,
                     onValueChange = { onConfigChange(config.copy(rotationDegrees = it)) },
-                    valueRange = -180f..180f
+                    valueRange = -180f..180f,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -2394,11 +2434,12 @@ private fun OverlayConfigEditor(
                     label = sizeLabel,
                     valueBadge = formattedSize
                 )
-                Slider(
+                FazaSlider(
                     value = config.fontSizeSp.coerceIn(sizeRange.start, sizeRange.endInclusive),
                     enabled = config.enabled,
                     onValueChange = { onConfigChange(config.copy(fontSizeSp = it)) },
-                    valueRange = sizeRange
+                    valueRange = sizeRange,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -2406,11 +2447,12 @@ private fun OverlayConfigEditor(
                     label = "Opacity",
                     valueBadge = "${(config.opacity * 100).roundToInt()}%"
                 )
-                Slider(
+                FazaSlider(
                     value = config.opacity,
                     enabled = config.enabled,
                     onValueChange = { onConfigChange(config.copy(opacity = it)) },
-                    valueRange = 0.2f..1.0f
+                    valueRange = 0.2f..1.0f,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -2560,8 +2602,16 @@ private fun BreakSettingsEditor(
                                     )
                                 )
                             },
-                            label = { Text(mode.label, maxLines = 1, softWrap = false) },
-                            modifier = Modifier.testTag("break_mode_${mode.name.lowercase()}")
+                            label = {
+                                Text(
+                                    text = mode.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("break_mode_${mode.name.lowercase()}")
                         )
                     }
                 }
@@ -2586,19 +2636,29 @@ private fun BreakSettingsEditor(
                                     onClick = {
                                         onUpdate(breakSettings.copy(recurringIntervalMinutes = minutes))
                                     },
-                                    label = { Text("${minutes}m", maxLines = 1, softWrap = false) },
-                                    modifier = Modifier.testTag("break_interval_preset_${minutes}m")
+                                    label = {
+                                        Text(
+                                            text = "${minutes}m",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("break_interval_preset_${minutes}m")
                                 )
                             }
                         }
-                        Slider(
+                        FazaSlider(
                             value = breakSettings.recurringIntervalMinutes.toFloat().coerceIn(1f, 120f),
                             enabled = breakSettings.enabled,
                             onValueChange = {
                                 onUpdate(breakSettings.copy(recurringIntervalMinutes = it.roundToInt().coerceIn(1, 120)))
                             },
                             valueRange = 1f..120f,
-                            modifier = Modifier.testTag("break_interval_slider")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("break_interval_slider")
                         )
                     }
 
@@ -2607,12 +2667,13 @@ private fun BreakSettingsEditor(
                             label = "Break Position in Video",
                             valueBadge = "${breakSettings.positionPercent}%"
                         )
-                        Slider(
+                        FazaSlider(
                             value = breakSettings.positionPercent.toFloat(),
                             enabled = breakSettings.enabled,
                             onValueChange = { onUpdate(breakSettings.copy(positionPercent = it.roundToInt())) },
                             valueRange = 10f..90f,
-                            steps = 15
+                            steps = 15,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -2623,11 +2684,12 @@ private fun BreakSettingsEditor(
                             label = "Custom Break Timestamp",
                             valueBadge = "${formatDuration(breakSettings.customTimestampSeconds * 1000L)} (${customMinutes}m ${customSecs}s)"
                         )
-                        Slider(
+                        FazaSlider(
                             value = breakSettings.customTimestampSeconds.toFloat().coerceIn(15f, 5400f),
                             enabled = breakSettings.enabled,
                             onValueChange = { onUpdate(breakSettings.copy(customTimestampSeconds = it.roundToInt())) },
-                            valueRange = 15f..5400f
+                            valueRange = 15f..5400f,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -2647,15 +2709,23 @@ private fun BreakSettingsEditor(
                             selected = breakSettings.durationSeconds == secs,
                             enabled = breakSettings.enabled,
                             onClick = { onUpdate(breakSettings.copy(durationSeconds = secs)) },
-                            label = { Text("${secs}s", maxLines = 1, softWrap = false) }
+                            label = {
+                                Text(
+                                    text = "${secs}s",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
-                Slider(
+                FazaSlider(
                     value = breakSettings.durationSeconds.toFloat().coerceIn(5f, 120f),
                     enabled = breakSettings.enabled,
                     onValueChange = { onUpdate(breakSettings.copy(durationSeconds = it.roundToInt())) },
-                    valueRange = 5f..120f
+                    valueRange = 5f..120f,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -2703,8 +2773,9 @@ private fun BreakSettingsEditor(
                         ) {
                             Text(
                                 text = stringResource(R.string.break_settings_allow_notifications),
-                                maxLines = 1,
-                                softWrap = false
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     } else {
@@ -2743,8 +2814,9 @@ private fun BreakSettingsEditor(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.break_settings_test_notification),
-                                maxLines = 1,
-                                softWrap = false
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

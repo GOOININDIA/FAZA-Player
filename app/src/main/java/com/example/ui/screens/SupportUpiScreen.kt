@@ -12,14 +12,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.rememberAdaptiveMetrics
 import kotlinx.coroutines.delay
 
 fun copyUpiIdToClipboard(context: Context, upiId: String) {
@@ -126,6 +130,7 @@ fun SupportUpiScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
             .testTag("upi_support_screen")
     ) {
         Row(
@@ -146,16 +151,26 @@ fun SupportUpiScreen(
             Text(
                 text = stringResource(R.string.upi_support_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             item(key = "upi_hero_message") {
                 Surface(
                     modifier = Modifier
@@ -245,7 +260,7 @@ fun SupportUpiScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .widthIn(max = 320.dp),
+                                .widthIn(max = if (metrics.isCompactHeight) 220.dp else 320.dp),
                             shape = RoundedCornerShape(22.dp),
                             color = Color.White,
                             border = BorderStroke(1.dp, Color(0xFFE5E7EB))
@@ -319,7 +334,7 @@ fun SupportUpiScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .testTag("upi_pay_app_button"),
                             shape = RoundedCornerShape(16.dp)
                         ) {
@@ -331,7 +346,10 @@ fun SupportUpiScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.upi_pay_now_cta),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -342,7 +360,7 @@ fun SupportUpiScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("upi_copy_id_button"),
                             shape = RoundedCornerShape(16.dp)
                         ) {
@@ -357,7 +375,10 @@ fun SupportUpiScreen(
                                     stringResource(R.string.upi_copied_label)
                                 } else {
                                     stringResource(R.string.upi_copy_action)
-                                }
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -372,6 +393,7 @@ fun SupportUpiScreen(
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
         }
     }
 }

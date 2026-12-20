@@ -25,10 +25,21 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
 
     private val repository = StatusSaverRepository(application.applicationContext)
 
+    private val initialSource = repository.getSelectedStatusSource()
     private val _uiState = MutableStateFlow(
-        StatusSaverUiState(autoScanEnabled = repository.isAutoScanEnabled())
+        StatusSaverUiState(
+            selectedSource = initialSource,
+            selectedSourceTab = tabForSource(initialSource),
+            installedSources = repository.detectInstalledSources(),
+            autoScanEnabled = repository.isAutoScanEnabled()
+        )
     )
     val uiState: StateFlow<StatusSaverUiState> = _uiState.asStateFlow()
+
+    private fun tabForSource(source: WhatsAppSource): StatusSourceTab = when (source) {
+        WhatsAppSource.WHATSAPP_BUSINESS -> StatusSourceTab.WHATSAPP_BUSINESS
+        else -> StatusSourceTab.WHATSAPP
+    }
 
     private var scanJob: Job? = null
     private var observerDebounceJob: Job? = null
@@ -145,9 +156,17 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
 
     fun onFolderGranted(uri: Uri, requestedSource: WhatsAppSource) {
         val connectedSource = repository.persistGrantedFolder(uri, requestedSource)
-        _uiState.update {
-            it.copy(
-                revokedSources = it.revokedSources - connectedSource,
+        val shouldSwitch = connectedSource == WhatsAppSource.WHATSAPP ||
+            connectedSource == WhatsAppSource.WHATSAPP_BUSINESS
+        if (shouldSwitch) {
+            repository.setSelectedStatusSource(connectedSource)
+        }
+        _uiState.update { state ->
+            state.copy(
+                selectedSource = if (shouldSwitch) connectedSource else state.selectedSource,
+                selectedSourceTab = if (shouldSwitch) tabForSource(connectedSource) else state.selectedSourceTab,
+                revokedSources = state.revokedSources - connectedSource,
+                missingFolderSources = state.missingFolderSources - connectedSource,
                 statusMessage = "${connectedSource.displayName} connected — Auto-Scanner active"
             )
         }
@@ -160,6 +179,8 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             it.copy(
                 revokedSources = it.revokedSources - source,
+                connectedSources = it.connectedSources - source,
+                connectedFolderPaths = it.connectedFolderPaths - source,
                 statusMessage = "${source.displayName} folder disconnected"
             )
         }
@@ -167,8 +188,37 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
         refreshStatuses(silent = false, markNew = false)
     }
 
+    fun selectStatusSource(source: WhatsAppSource) {
+        val normalized = if (source == WhatsAppSource.WHATSAPP_BUSINESS) {
+            WhatsAppSource.WHATSAPP_BUSINESS
+        } else {
+            WhatsAppSource.WHATSAPP
+        }
+        val previous = _uiState.value.selectedSource
+        repository.setSelectedStatusSource(normalized)
+        _uiState.update {
+            it.copy(
+                selectedSource = normalized,
+                selectedSourceTab = tabForSource(normalized)
+            )
+        }
+        if (previous != normalized) {
+            // Immediately refresh selected source silently so newly received statuses appear fast
+            refreshStatuses(silent = true, markNew = true)
+        }
+    }
+
     fun selectSourceTab(tab: StatusSourceTab) {
-        _uiState.update { it.copy(selectedSourceTab = tab) }
+        val mapped = tab.toWhatsAppSourceOrNull()
+        if (mapped != null) {
+            repository.setSelectedStatusSource(mapped)
+        }
+        _uiState.update {
+            it.copy(
+                selectedSource = mapped ?: it.selectedSource,
+                selectedSourceTab = tab
+            )
+        }
     }
 
     fun selectMediaFilter(filter: StatusMediaFilter) {
@@ -219,6 +269,9 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
                     items = result.items,
                     connectedSources = result.connectedSources,
                     revokedSources = result.revokedSources,
+                    missingFolderSources = result.missingFolderSources,
+                    installedSources = result.installedSources,
+                    connectedFolderPaths = result.connectedFolderPaths,
                     directAccessAvailable = result.directAccessAvailable,
                     isAutoScanWatching = state.autoScanEnabled && isScreenActive,
                     lastScannedAtMs = System.currentTimeMillis(),

@@ -10,11 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.NewReleases
@@ -43,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -133,6 +139,8 @@ fun NewTagPeriodDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
                     .testTag("new_tag_period_dialog"),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -145,7 +153,7 @@ fun NewTagPeriodDialog(
                 // Quick Preset Chips
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     presets.forEach { presetDays ->
                         val isSelected = selectedDays == presetDays
@@ -161,10 +169,12 @@ fun NewTagPeriodDialog(
                                     text = formatNewTagPeriodLabel(presetDays),
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
-                            modifier = Modifier.testTag("new_tag_preset_$presetDays")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("new_tag_preset_$presetDays")
                         )
                     }
                 }
@@ -184,10 +194,10 @@ fun NewTagPeriodDialog(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "Custom Period (Days)",
@@ -250,6 +260,7 @@ fun NewTagPeriodDialog(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .widthIn(min = 84.dp)
                                     .testTag("new_tag_days_input")
                             )
 
@@ -278,7 +289,9 @@ fun NewTagPeriodDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("new_tag_cancel_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("new_tag_cancel_button")
             ) {
                 Text("Cancel")
             }
@@ -290,7 +303,9 @@ fun NewTagPeriodDialog(
                     onDismiss()
                 },
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.testTag("new_tag_save_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("new_tag_save_button")
             ) {
                 Text("Save")
             }

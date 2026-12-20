@@ -9,10 +9,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,17 +47,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.ThemeMode
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.BentoTone
 import com.example.ui.components.DynamicColorThemePicker
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshCardSurface
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
@@ -60,6 +69,7 @@ import com.example.ui.theme.FazaCrimsonContainer
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LookAndFeelScreen(
     settings: AppSettings,
@@ -77,18 +87,21 @@ fun LookAndFeelScreen(
         ThemeMode.SYSTEM -> "System"
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
         ) {
             FreshSubScreenHeader(
                 title = "Look & feel",
@@ -102,8 +115,8 @@ fun LookAndFeelScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Live Appearance Preview Hero Card (Lavender FreshActionCard)
                 item(key = "look_and_feel_preview_hero") {
@@ -117,11 +130,11 @@ fun LookAndFeelScreen(
                         showChevron = false,
                         onClick = null
                     ) { palette ->
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 56.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(start = if (metrics.isNarrowPhone) 0.dp else 56.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val swatches = listOf(
@@ -178,34 +191,101 @@ fun LookAndFeelScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    ThemeModeTile(
-                                        label = "Dark",
-                                        icon = Icons.Rounded.DarkMode,
-                                        selected = settings.themeMode == ThemeMode.DARK,
-                                        onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                        testTag = "theme_mode_dark",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ThemeModeTile(
-                                        label = "Light",
-                                        icon = Icons.Rounded.LightMode,
-                                        selected = settings.themeMode == ThemeMode.LIGHT,
-                                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                                        testTag = "theme_mode_light",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ThemeModeTile(
-                                        label = "System",
-                                        icon = Icons.Rounded.BrightnessAuto,
-                                        selected = settings.themeMode == ThemeMode.SYSTEM,
-                                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                                        testTag = "theme_mode_system",
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                if (metrics.isExtraLargeFont) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        ThemeModeTile(
+                                            label = "Dark",
+                                            icon = Icons.Rounded.DarkMode,
+                                            selected = settings.themeMode == ThemeMode.DARK,
+                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                            testTag = "theme_mode_dark",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        ThemeModeTile(
+                                            label = "Light",
+                                            icon = Icons.Rounded.LightMode,
+                                            selected = settings.themeMode == ThemeMode.LIGHT,
+                                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                            testTag = "theme_mode_light",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        ThemeModeTile(
+                                            label = "System",
+                                            icon = Icons.Rounded.BrightnessAuto,
+                                            selected = settings.themeMode == ThemeMode.SYSTEM,
+                                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                            testTag = "theme_mode_system",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                } else if (metrics.isNarrowPhone || metrics.isLargeFont) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            ThemeModeTile(
+                                                label = "Dark",
+                                                icon = Icons.Rounded.DarkMode,
+                                                selected = settings.themeMode == ThemeMode.DARK,
+                                                onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                                testTag = "theme_mode_dark",
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            ThemeModeTile(
+                                                label = "Light",
+                                                icon = Icons.Rounded.LightMode,
+                                                selected = settings.themeMode == ThemeMode.LIGHT,
+                                                onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                                testTag = "theme_mode_light",
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        ThemeModeTile(
+                                            label = "System",
+                                            icon = Icons.Rounded.BrightnessAuto,
+                                            selected = settings.themeMode == ThemeMode.SYSTEM,
+                                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                            testTag = "theme_mode_system",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        ThemeModeTile(
+                                            label = "Dark",
+                                            icon = Icons.Rounded.DarkMode,
+                                            selected = settings.themeMode == ThemeMode.DARK,
+                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                            testTag = "theme_mode_dark",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeTile(
+                                            label = "Light",
+                                            icon = Icons.Rounded.LightMode,
+                                            selected = settings.themeMode == ThemeMode.LIGHT,
+                                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                            testTag = "theme_mode_light",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeTile(
+                                            label = "System",
+                                            icon = Icons.Rounded.BrightnessAuto,
+                                            selected = settings.themeMode == ThemeMode.SYSTEM,
+                                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                            testTag = "theme_mode_system",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -300,6 +380,7 @@ private fun ThemeModeTile(
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         ),
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .tabPopScale(selected = selected)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
@@ -318,14 +399,15 @@ private fun ThemeModeTile(
                 tint = contentColor,
                 modifier = Modifier.size(22.dp)
             )
-            Text(
+            AutoFitText(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false
+                textAlign = TextAlign.Center,
+                minVisualSizeDp = 8.dp,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

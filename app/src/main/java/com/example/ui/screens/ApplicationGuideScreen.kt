@@ -12,13 +12,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ClosedCaption
@@ -48,20 +53,20 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Pinch
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,17 +95,17 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.TabPopUpContent
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 
 private enum class GuideCategory(val label: String) {
     ALL("All"),
     VIDEO_PLAYER("Video Player"),
     GESTURES("Gestures"),
-    PHOTOS_TRANSFER("Photos & Transfer"),
+    PHOTOS("Photos & Resize"),
     DOCUMENTS("FAZA Doc"),
     PRIVATE_VAULT("Private Vault"),
     AUDIO_EQ("Audio & EQ"),
-    BOOKMARKS("Bookmarks"),
     MUSIC("Music"),
     TOOLS("Tools & Widgets"),
     SETTINGS("Settings")
@@ -124,10 +129,11 @@ private data class GestureQuickItem(
 
 private val QUICK_GESTURES = listOf(
     GestureQuickItem("Left Swipe", "Adjust screen brightness", Icons.Rounded.Brightness6),
-    GestureQuickItem("Right Swipe", "Volume (optional 200% boost)", Icons.Rounded.VolumeUp),
+    GestureQuickItem("Right Swipe", "Volume (optional 200% boost)", Icons.AutoMirrored.Rounded.VolumeUp),
     GestureQuickItem("Horizontal Swipe", "Precision timeline scrub", Icons.Rounded.Swipe),
-    GestureQuickItem("Single Tap", "Show or hide Playing UI", Icons.Rounded.TouchApp),
+    GestureQuickItem("Single Tap", "Show / hide Playing UI & bar", Icons.Rounded.TouchApp),
     GestureQuickItem("Double-Tap Sides", "Jump -10s / +10s (stackable)", Icons.Rounded.TouchApp),
+    GestureQuickItem("Double-Tap Center", "Play / Pause (or reset zoom)", Icons.Rounded.PlayCircleOutline),
     GestureQuickItem("Tap & Swipe", "Adjust speed 0.5x–5.0x live", Icons.Rounded.Speed),
     GestureQuickItem("Long-Press Screen", "2x hold (swipe for speed)", Icons.Rounded.FastForward),
     GestureQuickItem("Pinch Screen", "Zoom 100%–300% + live % HUD", Icons.Rounded.Pinch)
@@ -165,30 +171,72 @@ private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "playback_gestures",
         title = "Playing UI, Pinch-to-Zoom % & Speed Gesture",
-        summary = "Smooth 100%–300% pinch zoom with live %, optional Tap-to-Hide UI, 0.5x–5x speed & 5s Restart",
+        summary = "100%–300% pinch zoom, Tap-to-Hide Playing UI, 0.5x–5x speed, Lock, Rotate & 5s Restart",
         category = GuideCategory.GESTURES,
         icon = Icons.Rounded.TouchApp,
         steps = listOf(
-            "Pinch anywhere on the video with two fingers to smoothly zoom between 100% and 300% and pan around with live percentage HUD feedback; tap Reset or pinch back to return to 100%.",
-            "Enable optional Tap to Hide Playing UI in Player UI Studio to dismiss transparent controls on a single tap (plus an optional toggle to hide landscape overlays too).",
-            "Tap then swipe (or hold & swipe) anywhere on the player to adjust speed between 0.5x and 5.0x, or tap the 5-second Restart pill when resuming to jump to 00:00:00.",
-            "Tap Show More / Show Less in the clean transparent top bar to toggle quick actions like Aspect Mode (Fit / Fill / Zoom), PiP, Rotate, and Lock."
+            "Pinch anywhere on the video with two fingers to smoothly zoom between 100% and 300% and pan around with live percentage HUD feedback; double-tap center or tap Reset to return to 100%.",
+            "Single-tap reveals controls; enable optional Tap to Hide Playing UI in Player UI Studio to dismiss transparent controls immediately (with an optional toggle to hide landscape overlays too).",
+            "Double-tap left/right thirds for stackable ±10s seek, double-tap center to Play/Pause, tap then swipe (or long-press & swipe) for 0.5x–5.0x speed, and tap the 5s Restart pill when resuming to jump to 00:00:00.",
+            "Use Show More / Show Less in the transparent top bar to access Aspect Mode (Fit / Fill / Zoom), PiP, Rotate, Screen Lock, Audio Tracks, Subtitles (CC), and the 5-band Equalizer."
         ),
         proTip = "Practice every gesture live inside Setting -> Player UI & Break Studio -> Controls -> Interactive Gesture Guide."
     ),
     GuideTopic(
         id = "photos_gallery",
-        title = "Photos Gallery, Resize & Share Studio",
-        summary = "Auto-scan albums, resize JPG/PNG/WebP offline by px or KB/MB target, compare & share",
-        category = GuideCategory.PHOTOS_TRANSFER,
+        title = "Photos Gallery & Album Viewer",
+        summary = "Auto-scan albums, pin custom folders, pinch-to-zoom, inspect EXIF info & share",
+        category = GuideCategory.PHOTOS,
         icon = Icons.Rounded.PhotoLibrary,
         steps = listOf(
-            "Open More Options (top-right slide bar) -> Photos to browse device photo albums automatically, pin custom folders, or pick photos via Android Photo Picker.",
-            "Tap Resize Photo from any photo or the Photos toolbar to open the 100% offline Photo Resize & Share Studio supporting JPG, PNG, and WebP output.",
+            "Open the Work tab -> Photos to browse device photo albums automatically, pin custom folders, or pick photos via Android Photo Picker.",
+            "Switch between Folders and All Photos views or sort by Newest, Oldest, Folder, Name, or Size.",
+            "Tap any photo to open the full-screen viewer with smooth pinch-to-zoom, swipe navigation, EXIF details, and instant Android sharing.",
+            "Long-press albums or photos to enter multi-select mode and share or delete multiple items together."
+        ),
+        proTip = "Customize your default Photos view, grid columns (2–4), and viewer metadata card in Photos Settings."
+    ),
+    GuideTopic(
+        id = "photo_resize",
+        title = "Resize Photo — Offline Resize & Share Studio",
+        summary = "Resize JPG/PNG/WebP offline by custom px, 480p–4K presets, or KB/MB target & share",
+        category = GuideCategory.PHOTOS,
+        icon = Icons.Rounded.PhotoSizeSelectLarge,
+        steps = listOf(
+            "Open the Work tab -> Resize Photo and choose any JPG, PNG, or WebP image using the Android Photo Picker.",
             "Resize by custom W×H pixels (with Aspect Ratio lock), preset resolutions (480p–4K), percentage scaling (25%–200%), or Custom Target File Size (KB / MB) auto-tuning.",
-            "Preview Original vs Resized in the Compare tab, save to Pictures/FAZA Player/Resized Photos (keeping the original untouched), or share instantly via Android Share Sheet."
+            "Preview Original vs Resized in the Compare tab and inspect exact estimated output dimensions and file size.",
+            "Save directly to Pictures/FAZA Player/Resized Photos (keeping the original untouched), or share instantly via Android Share Sheet."
         ),
         proTip = "Custom File Size mode automatically optimizes compression quality and dimensions so your photo fits under strict KB/MB upload limits."
+    ),
+    GuideTopic(
+        id = "faza_editor",
+        title = "FAZA Editor — Offline Photo Editing Studio",
+        summary = "Non-destructive adjustments, filters, undo/redo, compare view, auto enhance & export",
+        category = GuideCategory.PHOTOS,
+        icon = Icons.Rounded.AutoFixHigh,
+        steps = listOf(
+            "Open the Work tab -> FAZA Editor to browse device albums or import any image directly via Android Photo Picker.",
+            "Apply fine-tuned color/light adjustments, creative filters, or one-tap Auto Enhance with full Undo/Redo and instant Reset.",
+            "Hold or tap Compare to inspect your original photo side-by-side against edits before exporting.",
+            "Export clean high-resolution copies locally or share them directly through Android's Share Sheet using scoped FileProvider URIs."
+        ),
+        proTip = "All FAZA Editor processing stays 100% offline on your device without uploading photos anywhere."
+    ),
+    GuideTopic(
+        id = "status_saver",
+        title = "WhatsApp & Business Status Saver",
+        summary = "Switch between WhatsApp and WhatsApp Business statuses with separate SAF folder access",
+        category = GuideCategory.PHOTOS,
+        icon = Icons.Rounded.PhotoLibrary,
+        steps = listOf(
+            "Open Work tab -> Status Saver and choose your Status Source: WhatsApp or WhatsApp Business using the built-in radio selector.",
+            "Grant folder access through Android's system picker (SAF) for each app's .Statuses folder separately — permissions persist across restarts.",
+            "Image and video statuses load automatically, deduplicated and sorted newest first, and refresh whenever you return to the screen.",
+            "Preview, save to your gallery, or share statuses anytime; switching between WhatsApp and WhatsApp Business never deletes previously saved statuses."
+        ),
+        proTip = "If an app isn't installed or its .Statuses folder is missing yet, Status Saver safely notifies you and lets you select a folder manually."
     ),
     GuideTopic(
         id = "faza_doc",
@@ -197,26 +245,12 @@ private val APP_GUIDE_TOPICS = listOf(
         category = GuideCategory.DOCUMENTS,
         icon = Icons.Rounded.DocumentScanner,
         steps = listOf(
-            "Open More Options (top-right slide bar) -> FAZA Doc to launch your private offline document scanner and organizer.",
+            "Open the Work tab -> FAZA Doc to launch your private offline document scanner and organizer.",
             "Tap Scan with Camera or Import from Gallery to capture multi-page documents without uploading anything to the cloud.",
             "Adjust corner crop, apply crisp document filters (Original, Enhanced, Grayscale, Black & White), rotate pages, or organize scans into custom folders.",
             "Use Compress to control output quality and file size, then export and share clean multi-page PDF documents or high-resolution JPG pages."
         ),
         proTip = "All FAZA Doc scans, folders, and PDF exports stay strictly inside your device storage — 100% offline and private."
-    ),
-    GuideTopic(
-        id = "faza_transfer",
-        title = "FAZA TRANSFER — Fast Offline File Sharing",
-        summary = "Send & receive videos, photos, installed apps (APKs), and files over local Wi-Fi or hotspot",
-        category = GuideCategory.PHOTOS_TRANSFER,
-        icon = Icons.Rounded.SwapHoriz,
-        steps = listOf(
-            "Open More Options (top-right slide bar) -> FAZA TRANSFER to share files offline without mobile data or cables.",
-            "On the sending device, choose Videos, Photos, Apps (APKs), Audio, or Any Files and tap Start Local Server to generate a fast LAN link and QR code.",
-            "Connect both devices to the same Wi-Fi network or mobile hotspot, then scan the QR code or enter the local transfer address on the receiving device.",
-            "Download files at full local Wi-Fi speed directly to the receiving device—compatible with both FAZA Player and any web browser on Android, iOS, or PC."
-        ),
-        proTip = "FAZA TRANSFER works 100% locally on your private Wi-Fi or hotspot—zero internet bandwidth and zero cloud uploads."
     ),
     GuideTopic(
         id = "private_vault_policy",
@@ -258,20 +292,6 @@ private val APP_GUIDE_TOPICS = listOf(
             "Tap the Audio Note icon next to CC to switch between embedded audio language tracks in multi-audio MKV/MP4 files."
         ),
         proTip = "FAZA Player includes FFmpeg audio decoding for broad format support even when a device lacks hardware codecs."
-    ),
-    GuideTopic(
-        id = "video_bookmarks",
-        title = "Video Timestamp Bookmarks",
-        summary = "Save exact moments with notes and jump straight back anytime",
-        category = GuideCategory.BOOKMARKS,
-        icon = Icons.Rounded.Bookmarks,
-        steps = listOf(
-            "In the video player, tap the Bookmark+ button for a one-tap instant save of the current timestamp.",
-            "Tap the Bookmarks button next to it to save a timestamp with a custom note, view all saved marks for the video, or jump using Prev Mark / Next Mark.",
-            "Saved timestamps appear as glowing tick markers directly along the video seek bar.",
-            "Open More Options -> Video Bookmarks from the Home screen to search, edit, delete, or jump straight into any bookmarked moment across your library."
-        ),
-        proTip = "Great for long lectures, tutorials, movies, or favorite scenes you want to revisit with one tap."
     ),
     GuideTopic(
         id = "player_overlays",
@@ -316,14 +336,28 @@ private val APP_GUIDE_TOPICS = listOf(
         proTip = "Local Music continues playing cleanly in the background with lock-screen media notification controls and a Home Screen Widget."
     ),
     GuideTopic(
+        id = "faza_train",
+        title = "FAZA Train — Indian Railways Lookup",
+        summary = "Search trains by number or between stations, view live routes, favorites & offline cache",
+        category = GuideCategory.TOOLS,
+        icon = Icons.Rounded.Train,
+        steps = listOf(
+            "Open the Work tab -> FAZA Train to search by train number/name or find trains between any two stations (with instant station swap).",
+            "Open a train dashboard to view route map stops, live status when online and configured, and share trip details.",
+            "Save favorite trains, keep routes available offline, and toggle train alerts with notification support.",
+            "The connectivity indicator clearly shows LIVE or OFFLINE status so you always know when cached data is being displayed."
+        ),
+        proTip = "Live status requests require internet and a configured FAZA_TRAIN_API_KEY secret in developer builds; favorites and catalogs stay available offline."
+    ),
+    GuideTopic(
         id = "tools_utilities",
         title = "Built-in Tools, Utilities & Widgets",
-        summary = "Multi-Calendar, Normal, EMI (with IRR), GST, and Age Calculators",
+        summary = "Multi-Calendar (with online sync), Normal, EMI (with IRR), GST, and Age Calculators",
         category = GuideCategory.TOOLS,
         icon = Icons.Rounded.Calculate,
         steps = listOf(
-            "Open More Options (top-right slide bar) and scroll to Tools & Utilities to launch any tool instantly.",
-            "Use Calendar for English, Bangla & multi-calendar dates with holiday observances.",
+            "Open the Work tab (or More Options) to launch Calendar and calculators instantly.",
+            "Use Calendar for English, Bangla & multi-calendar dates with optional online holiday sync and automatic offline fallback.",
             "Use Normal Calculator for everyday math, EMI Calculator for loan schedules & optional IRR, GST Calculator for Exclusive/Inclusive CGST/SGST/IGST splits, and Age Calculator for exact Y/M/D age & birthday countdowns.",
             "Tap the Widget pill next to Tools & Utilities to pin a quick-launch bar straight to your Android Home Screen."
         ),
@@ -332,12 +366,13 @@ private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "me_profile_stats",
         title = "Me Tab & FAZA CRAZY Material You Emojis",
-        summary = "Customize your Material You geometric vector avatar or photo and view local watch stats",
+        summary = "Customize your Material You emoji avatar or photo and view local watch stats",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Person,
         steps = listOf(
-            "Switch to the Me tab in the bottom navigation bar to view your personal dashboard and local media statistics.",
-            "Tap your FAZA CRAZY avatar to choose from 16 custom Material You geometric vector emojis and 5 dynamic Material You Tone palettes, or pick a local photo via Android Photo Picker.",
+            "Switch to the Me tab in the bottom navigation bar to view your clean personal dashboard and local media statistics.",
+            "Tap your FAZA CRAZY avatar or the Material You Emoji button to pick from 16 geometric vector emojis and 5 dynamic Material You Tone palettes.",
+            "Need a custom photo instead? Open the Material You Emoji sheet and select Choose Photo via Android's zero-permission Photo Picker.",
             "Track your watched videos count, discovered video folders, and total watch time — calculated purely on your device."
         ),
         proTip = "Your FAZA CRAZY avatar, name, and watch stats stay 100% local on your phone with no account or sign-in required."
@@ -345,14 +380,14 @@ private val APP_GUIDE_TOPICS = listOf(
     GuideTopic(
         id = "dynamic_color_themes",
         title = "Material You Themes, Launch Intro & Smooth UI",
-        summary = "Customize Dynamic Color, experience the Launch Intro & Emoji Scan screen, and smooth stability",
+        summary = "Dynamic Color, responsive two-line descriptions, Launch Intro & Emoji Scan screen",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.Palette,
         steps = listOf(
             "Enjoy a smooth one-time Launch Intro animation each time you open FAZA Player, plus an expressive scalloped Emoji Loading & Scan screen during library scans.",
             "Go to Setting -> Appearance to switch between Light, Dark, and System Default themes, or toggle System Dynamic Color (Material You) on Android 12+.",
             "Pick from 8 curated Accent Presets or fine-tune Hue, Vibrancy, and Tone sliders inside the Custom Primary Color Studio.",
-            "Settings & Slide Bar stay clean and distraction-free with streamlined rows, no build-number clutter, and smooth non-bouncy spring animations."
+            "Cards and descriptions across all screens adapt responsively with clean two-line descriptions and zero overlapping controls."
         ),
         proTip = "FAZA Player uses Android's System Default typography scale, automatically adapting text sizes to your phone's System Font & Display Size settings."
     ),
@@ -429,14 +464,17 @@ fun ApplicationGuideScreen(
     val showGestureCheatSheet = searchQuery.isBlank() &&
         (selectedCategory == GuideCategory.ALL || selectedCategory == GuideCategory.GESTURES)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth, maxHeight)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -508,7 +546,7 @@ fun ApplicationGuideScreen(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = metrics.horizontalPadding)
                     .testTag("guide_search_input")
             )
 
@@ -516,7 +554,7 @@ fun ApplicationGuideScreen(
 
             // Category Filter Strip
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 18.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -539,22 +577,27 @@ fun ApplicationGuideScreen(
                             }
                         ),
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .tabPopScale(selected = isSelected)
                             .testTag("guide_category_${category.name.lowercase()}")
                     ) {
-                        Text(
-                            text = category.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            softWrap = false,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                        ) {
+                            Text(
+                                text = category.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -569,7 +612,7 @@ fun ApplicationGuideScreen(
             ) { _ ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (showGestureCheatSheet) {
@@ -673,52 +716,61 @@ private fun GestureCheatSheetCard() {
                 )
             }
 
-            QUICK_GESTURES.chunked(2).forEach { pair ->
-                Row(
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val cardMetrics = rememberAdaptiveMetrics(maxWidth, maxHeight)
+                val columns = if (cardMetrics.isNarrowPhone || cardMetrics.isLargeFont) 1 else 2
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    pair.forEach { gesture ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                            modifier = Modifier.weight(1f)
+                    QUICK_GESTURES.chunked(columns).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
+                            rowItems.forEach { gesture ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(
-                                        imageVector = gesture.icon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = gesture.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = gesture.action,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = gesture.icon,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = gesture.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = if (columns == 1) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = gesture.action,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

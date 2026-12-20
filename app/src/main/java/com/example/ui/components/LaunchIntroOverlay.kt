@@ -14,18 +14,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -234,116 +238,132 @@ fun LaunchIntroOverlay(
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.size(156.dp),
-                contentAlignment = Alignment.Center
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val isTightHeight = metrics.isCompactHeight || (metrics.isExtraLargeFont && maxHeight < 680.dp)
+            val ringContainerSize = if (isTightHeight) 112.dp else 156.dp
+            val emblemSize = if (isTightHeight) 74.dp else 96.dp
+            val emblemRadius = if (isTightHeight) 22.dp else 28.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (metrics.isNarrowPhone) 20.dp else 32.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                // Single crisp concentric pulse ring sweeping outward behind the emblem
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val progress = ringProgress.value
-                    if (progress in 0.001f..0.999f) {
-                        val ringAlpha = (1f - progress) * (1f - progress) * 0.42f
-                        val radius = (size.minDimension * 0.28f) + (size.minDimension * 0.24f * progress)
-                        drawCircle(
-                            color = primaryColor.copy(alpha = ringAlpha),
-                            radius = radius,
-                            center = center,
-                            style = Stroke(width = (2.4f - 1.4f * progress).dp.toPx())
+                Box(
+                    modifier = Modifier.size(ringContainerSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Single crisp concentric pulse ring sweeping outward behind the emblem
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val progress = ringProgress.value
+                        if (progress in 0.001f..0.999f) {
+                            val ringAlpha = (1f - progress) * (1f - progress) * 0.42f
+                            val radius = (size.minDimension * 0.28f) + (size.minDimension * 0.24f * progress)
+                            drawCircle(
+                                color = primaryColor.copy(alpha = ringAlpha),
+                                radius = radius,
+                                center = center,
+                                style = Stroke(width = (2.4f - 1.4f * progress).dp.toPx())
+                            )
+                        }
+                    }
+
+                    // Official FAZA Player Emblem
+                    Surface(
+                        modifier = Modifier
+                            .size(emblemSize)
+                            .graphicsLayer {
+                                alpha = logoAlpha.value
+                                scaleX = logoScale.value
+                                scaleY = logoScale.value
+                            },
+                        shape = RoundedCornerShape(emblemRadius),
+                        color = Color.White,
+                        border = BorderStroke(
+                            width = 1.5.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    primaryColor.copy(alpha = 0.55f),
+                                    tertiaryColor.copy(alpha = 0.35f),
+                                    outlineVariantColor.copy(alpha = 0.45f)
+                                )
+                            )
+                        ),
+                        shadowElevation = 10.dp
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.faza_logo),
+                            contentDescription = stringResource(R.string.launch_intro_logo_desc),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(if (isTightHeight) 9.dp else 12.dp),
+                            contentScale = ContentScale.Fit
                         )
                     }
                 }
 
-                // Official FAZA Player Emblem
-                Surface(
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = MulishFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = if (metrics.isNarrowPhone) 26.sp else 30.sp,
+                        lineHeight = if (metrics.isNarrowPhone) 32.sp else 36.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = onBackgroundColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = titleAlpha.value
+                        translationY = titleSlideY.value
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Box(
                     modifier = Modifier
-                        .size(96.dp)
+                        .width(44.dp)
+                        .height(3.dp)
                         .graphicsLayer {
-                            alpha = logoAlpha.value
-                            scaleX = logoScale.value
-                            scaleY = logoScale.value
-                        },
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color.White,
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = 0.55f),
-                                tertiaryColor.copy(alpha = 0.35f),
-                                outlineVariantColor.copy(alpha = 0.45f)
+                            scaleX = accentBarScaleX.value
+                            alpha = accentBarScaleX.value
+                        }
+                        .clip(CircleShape)
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(primaryColor, tertiaryColor)
                             )
                         )
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.launch_intro_tagline),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = InstrumentSansFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        letterSpacing = 0.6.sp
                     ),
-                    shadowElevation = 10.dp
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.faza_logo),
-                        contentDescription = stringResource(R.string.launch_intro_logo_desc),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontFamily = MulishFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 30.sp,
-                    letterSpacing = (-0.5).sp
-                ),
-                color = onBackgroundColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    alpha = titleAlpha.value
-                    translationY = titleSlideY.value
-                }
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .width(44.dp)
-                    .height(3.dp)
-                    .graphicsLayer {
-                        scaleX = accentBarScaleX.value
-                        alpha = accentBarScaleX.value
+                    color = subtitleColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = taglineAlpha.value
                     }
-                    .clip(CircleShape)
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(primaryColor, tertiaryColor)
-                        )
-                    )
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(R.string.launch_intro_tagline),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = InstrumentSansFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.6.sp
-                ),
-                color = subtitleColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    alpha = taglineAlpha.value
-                }
-            )
+                )
+            }
         }
     }
 }

@@ -10,17 +10,51 @@ enum class StatusMediaType(val label: String) {
 enum class WhatsAppSource(
     val displayName: String,
     val shortBadge: String,
-    val packageName: String
+    val packageName: String,
+    val displayFolderPath: String,
+    val relativeStatusesPath: String
 ) {
-    WHATSAPP("WhatsApp", "WA", "com.whatsapp"),
-    WHATSAPP_BUSINESS("WhatsApp Business", "WA Business", "com.whatsapp.w4b"),
-    CUSTOM("Custom Folder", "Folder", "")
+    WHATSAPP(
+        displayName = "WhatsApp",
+        shortBadge = "WA",
+        packageName = "com.whatsapp",
+        displayFolderPath = "Internal Storage/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/",
+        relativeStatusesPath = "Android/media/com.whatsapp/WhatsApp/Media/.Statuses"
+    ),
+    WHATSAPP_BUSINESS(
+        displayName = "WhatsApp Business",
+        shortBadge = "WA Business",
+        packageName = "com.whatsapp.w4b",
+        displayFolderPath = "Internal Storage/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses/",
+        relativeStatusesPath = "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"
+    ),
+    CUSTOM(
+        displayName = "Custom Folder",
+        shortBadge = "Folder",
+        packageName = "",
+        displayFolderPath = "Selected folder",
+        relativeStatusesPath = ""
+    )
+}
+
+enum class StatusSourcePermissionState {
+    GRANTED,
+    NOT_GRANTED,
+    REVOKED,
+    FOLDER_MISSING,
+    APP_NOT_INSTALLED
 }
 
 enum class StatusSourceTab(val label: String) {
     ALL("All Statuses"),
     WHATSAPP("WhatsApp"),
-    WHATSAPP_BUSINESS("WhatsApp Business")
+    WHATSAPP_BUSINESS("WhatsApp Business");
+
+    fun toWhatsAppSourceOrNull(): WhatsAppSource? = when (this) {
+        WHATSAPP -> WhatsAppSource.WHATSAPP
+        WHATSAPP_BUSINESS -> WhatsAppSource.WHATSAPP_BUSINESS
+        ALL -> null
+    }
 }
 
 enum class StatusMediaFilter(val label: String) {
@@ -50,7 +84,7 @@ data class StatusMediaItem(
             .ifBlank { if (mediaType == StatusMediaType.VIDEO) "MP4" else "JPG" }
 
     val dedupeKey: String
-        get() = "${displayName.lowercase()}_${sizeBytes}_${mediaType.name}"
+        get() = "${source.name}_${displayName.lowercase()}_${sizeBytes}_${mediaType.name}"
 }
 
 sealed class StatusSaveResult {
@@ -63,10 +97,14 @@ data class StatusSaverUiState(
     val items: List<StatusMediaItem> = emptyList(),
     val isScanning: Boolean = false,
     val hasScannedOnce: Boolean = false,
+    val selectedSource: WhatsAppSource = WhatsAppSource.WHATSAPP,
     val selectedSourceTab: StatusSourceTab = StatusSourceTab.ALL,
     val selectedMediaFilter: StatusMediaFilter = StatusMediaFilter.ALL,
     val connectedSources: Set<WhatsAppSource> = emptySet(),
     val revokedSources: Set<WhatsAppSource> = emptySet(),
+    val missingFolderSources: Set<WhatsAppSource> = emptySet(),
+    val installedSources: Set<WhatsAppSource> = setOf(WhatsAppSource.WHATSAPP, WhatsAppSource.WHATSAPP_BUSINESS),
+    val connectedFolderPaths: Map<WhatsAppSource, String> = emptyMap(),
     val directAccessAvailable: Boolean = false,
     val autoScanEnabled: Boolean = true,
     val isAutoScanWatching: Boolean = false,
@@ -82,6 +120,23 @@ data class StatusSaverUiState(
 
     val whatsAppBusinessCount: Int
         get() = items.count { it.source == WhatsAppSource.WHATSAPP_BUSINESS }
+
+    fun countForSource(source: WhatsAppSource): Int = when (source) {
+        WhatsAppSource.WHATSAPP -> whatsAppCount
+        WhatsAppSource.WHATSAPP_BUSINESS -> whatsAppBusinessCount
+        WhatsAppSource.CUSTOM -> items.count { it.source == WhatsAppSource.CUSTOM }
+    }
+
+    fun permissionStateFor(source: WhatsAppSource): StatusSourcePermissionState = when {
+        source in connectedSources -> StatusSourcePermissionState.GRANTED
+        source in revokedSources -> StatusSourcePermissionState.REVOKED
+        source in missingFolderSources -> StatusSourcePermissionState.FOLDER_MISSING
+        source != WhatsAppSource.CUSTOM && source !in installedSources -> StatusSourcePermissionState.APP_NOT_INSTALLED
+        else -> StatusSourcePermissionState.NOT_GRANTED
+    }
+
+    val activeSourcePermissionState: StatusSourcePermissionState
+        get() = permissionStateFor(selectedSource)
 
     val itemsForSelectedSource: List<StatusMediaItem>
         get() = when (selectedSourceTab) {
@@ -111,6 +166,15 @@ data class StatusSaverUiState(
 
     val hasAnyAccess: Boolean
         get() = connectedSources.isNotEmpty() || directAccessAvailable || items.isNotEmpty()
+
+    val hasAccessForSelectedSource: Boolean
+        get() = when (selectedSourceTab) {
+            StatusSourceTab.ALL -> hasAnyAccess
+            StatusSourceTab.WHATSAPP ->
+                WhatsAppSource.WHATSAPP in connectedSources || whatsAppCount > 0
+            StatusSourceTab.WHATSAPP_BUSINESS ->
+                WhatsAppSource.WHATSAPP_BUSINESS in connectedSources || whatsAppBusinessCount > 0
+        }
 }
 
 fun formatStatusDuration(durationMs: Long): String {

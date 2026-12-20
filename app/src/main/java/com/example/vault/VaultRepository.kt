@@ -16,6 +16,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -404,6 +405,7 @@ class VaultRepository(
     fun blobFileFor(itemId: String): File = File(blobsDir, "$itemId.fvlt")
     private fun thumbFileFor(itemId: String): File = File(thumbsDir, "$itemId.fthm")
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun restoreViaMediaStoreQPlus(
         encryptedBlob: File,
         item: VaultItem,

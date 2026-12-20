@@ -11,14 +11,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -58,22 +63,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.PhotosSettings
 import com.example.data.model.PhotosSortOption
+import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.BentoTone
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshCardSurface
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
 import com.example.util.AndroidCompatHelper
 import com.example.util.PhotoAccessLevel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotosSettingsScreen(
     photosSettings: PhotosSettings,
@@ -99,17 +109,21 @@ fun PhotosSettingsScreen(
         PhotoAccessLevel.NONE -> "Not Granted • Allow access to scan all device photo folders"
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackDenseTiles = metrics.isNarrowPhone || metrics.isLargeFont
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 580.dp)
+                .widthIn(max = 620.dp)
                 .statusBarsPadding()
+                .displayCutoutPadding()
                 .navigationBarsPadding()
         ) {
             FreshSubScreenHeader(
@@ -130,7 +144,7 @@ fun PhotosSettingsScreen(
                         IconButton(
                             onClick = { onUpdatePhotosSettings(PhotosSettings()) },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("photos_settings_reset_button")
                         ) {
                             Icon(
@@ -148,8 +162,8 @@ fun PhotosSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Gallery Overview Hero Card
                 item(key = "photos_settings_hero") {
@@ -187,35 +201,38 @@ fun PhotosSettingsScreen(
                                         letterSpacing = 0.6.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        PhotosSettingTile(
-                                            label = "Folders",
-                                            icon = Icons.Rounded.Folder,
-                                            selected = !photosSettings.defaultAllPhotosTab,
-                                            onClick = {
-                                                onUpdatePhotosSettings(
-                                                    photosSettings.copy(defaultAllPhotosTab = false)
-                                                )
-                                            },
-                                            testTag = "photos_setting_default_folders",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        PhotosSettingTile(
-                                            label = "All Photos",
-                                            icon = Icons.Rounded.PhotoLibrary,
-                                            selected = photosSettings.defaultAllPhotosTab,
-                                            onClick = {
-                                                onUpdatePhotosSettings(
-                                                    photosSettings.copy(defaultAllPhotosTab = true)
-                                                )
-                                            },
-                                            testTag = "photos_setting_default_all",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
+                                    AdaptiveSplitOrStack(
+                                        shouldStack = stackDenseTiles,
+                                        spacing = 10.dp,
+                                        first = { tileMod ->
+                                            PhotosSettingTile(
+                                                label = "Folders",
+                                                icon = Icons.Rounded.Folder,
+                                                selected = !photosSettings.defaultAllPhotosTab,
+                                                onClick = {
+                                                    onUpdatePhotosSettings(
+                                                        photosSettings.copy(defaultAllPhotosTab = false)
+                                                    )
+                                                },
+                                                testTag = "photos_setting_default_folders",
+                                                modifier = tileMod
+                                            )
+                                        },
+                                        second = { tileMod ->
+                                            PhotosSettingTile(
+                                                label = "All Photos",
+                                                icon = Icons.Rounded.PhotoLibrary,
+                                                selected = photosSettings.defaultAllPhotosTab,
+                                                onClick = {
+                                                    onUpdatePhotosSettings(
+                                                        photosSettings.copy(defaultAllPhotosTab = true)
+                                                    )
+                                                },
+                                                testTag = "photos_setting_default_all",
+                                                modifier = tileMod
+                                            )
+                                        }
+                                    )
                                 }
 
                                 HorizontalDivider(
@@ -231,23 +248,46 @@ fun PhotosSettingsScreen(
                                         letterSpacing = 0.6.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        listOf(2, 3, 4).forEach { cols ->
-                                            PhotosSettingTile(
-                                                label = "$cols Columns",
-                                                icon = Icons.Rounded.GridView,
-                                                selected = photosSettings.gridColumns == cols,
-                                                onClick = {
-                                                    onUpdatePhotosSettings(
-                                                        photosSettings.copy(gridColumns = cols)
-                                                    )
-                                                },
-                                                testTag = "photos_setting_grid_$cols",
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                    if (stackDenseTiles) {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            listOf(2, 3, 4).forEach { cols ->
+                                                PhotosSettingTile(
+                                                    label = "$cols Columns",
+                                                    icon = Icons.Rounded.GridView,
+                                                    selected = photosSettings.gridColumns == cols,
+                                                    onClick = {
+                                                        onUpdatePhotosSettings(
+                                                            photosSettings.copy(gridColumns = cols)
+                                                        )
+                                                    },
+                                                    testTag = "photos_setting_grid_$cols",
+                                                    modifier = Modifier.widthIn(min = 120.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            listOf(2, 3, 4).forEach { cols ->
+                                                PhotosSettingTile(
+                                                    label = "$cols Columns",
+                                                    icon = Icons.Rounded.GridView,
+                                                    selected = photosSettings.gridColumns == cols,
+                                                    onClick = {
+                                                        onUpdatePhotosSettings(
+                                                            photosSettings.copy(gridColumns = cols)
+                                                        )
+                                                    },
+                                                    testTag = "photos_setting_grid_$cols",
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -409,77 +449,76 @@ fun PhotosSettingsScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    if (photoAccessLevel != PhotoAccessLevel.FULL) {
-                                        Button(
-                                            onClick = onRequestPhotoPermission,
-                                            shape = RoundedCornerShape(999.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(44.dp)
-                                                .testTag("photos_settings_allow_all_button")
-                                        ) {
-                                            Text(
-                                                text = stringResource(
-                                                    if (photoAccessLevel == PhotoAccessLevel.PARTIAL) {
-                                                        R.string.photos_manage_selected_action
-                                                    } else {
-                                                        R.string.photos_grant_action
-                                                    }
-                                                ),
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
+                                AdaptiveSplitOrStack(
+                                    shouldStack = stackDenseTiles,
+                                    spacing = 10.dp,
+                                    first = { btnMod ->
+                                        if (photoAccessLevel != PhotoAccessLevel.FULL) {
+                                            Button(
+                                                onClick = onRequestPhotoPermission,
+                                                shape = RoundedCornerShape(999.dp),
+                                                modifier = btnMod
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("photos_settings_allow_all_button")
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        if (photoAccessLevel == PhotoAccessLevel.PARTIAL) {
+                                                            R.string.photos_manage_selected_action
+                                                        } else {
+                                                            R.string.photos_grant_action
+                                                        }
+                                                    ),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        } else {
+                                            Button(
+                                                onClick = onRefreshScan,
+                                                shape = RoundedCornerShape(999.dp),
+                                                modifier = btnMod
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("photos_settings_rescan_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Refresh,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Rescan All",
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
-                                    } else {
-                                        Button(
-                                            onClick = onRefreshScan,
+                                    },
+                                    second = { btnMod ->
+                                        OutlinedButton(
+                                            onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
                                             shape = RoundedCornerShape(999.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(44.dp)
-                                                .testTag("photos_settings_rescan_button")
+                                            modifier = btnMod
+                                                .heightIn(min = 48.dp)
+                                                .testTag("photos_settings_system_settings_button")
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Refresh,
+                                                imageVector = Icons.Rounded.Settings,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "Rescan All",
-                                                fontWeight = FontWeight.SemiBold,
+                                                text = stringResource(R.string.photos_system_settings_action),
                                                 maxLines = 1,
-                                                softWrap = false
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
-
-                                    OutlinedButton(
-                                        onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
-                                        shape = RoundedCornerShape(999.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(44.dp)
-                                            .testTag("photos_settings_system_settings_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Settings,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.photos_system_settings_action),
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
                     }
@@ -530,6 +569,7 @@ private fun PhotosSettingTile(
         ),
         modifier = modifier
             .tabPopScale(selected = selected)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .testTag(testTag)
@@ -553,8 +593,9 @@ private fun PhotosSettingTile(
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -620,7 +661,10 @@ private fun PhotosSettingToggleRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

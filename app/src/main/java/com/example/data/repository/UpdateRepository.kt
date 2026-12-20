@@ -4,13 +4,18 @@ import com.example.BuildConfig
 import com.example.data.model.GitHubReleaseEntry
 import com.example.data.model.ReleaseHighlight
 import com.example.data.model.UpdateInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
 class UpdateRepository {
 
@@ -29,49 +34,49 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 15, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.5 (BETA) → v1.6 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 20, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.6 (BETA) → v1.7 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "Photo Resize & Share Studio (KB / MB Target)",
-                description = "Resize JPG, PNG & WebP photos 100% offline with custom W×H dimensions, 480p–4K presets, 25%–200% scaling, Custom Target File Size (KB / MB), Compare view, and FileProvider sharing.",
-                category = "Photos"
+                title = "WhatsApp & Business Status Saver",
+                description = "Switch between WhatsApp and WhatsApp Business anytime with separate SAF folder access and duplicate-free sorting.",
+                category = "Status Saver"
             ),
             ReleaseHighlight(
-                title = "Pinch-to-Zoom with Live Percentage (100%–300%)",
-                description = "Smooth focal-point two-finger pinch zoom and pan in Video Player with live zoom percentage HUD feedback and quick reset back to 100%.",
-                category = "Gestures"
+                title = "FAZA Editor — Offline Photo Studio",
+                description = "Edit photos locally with adjustments, filters, undo/redo, before/after compare, auto enhance, and sharing.",
+                category = "Photo Editor"
             ),
             ReleaseHighlight(
-                title = "Optional Tap-to-Hide Playing UI & Overlays",
-                description = "Toggle single-tap hiding of player controls in Player UI & Break Studio, with an optional setting to also hide landscape overlays until your next tap.",
-                category = "Player UI"
+                title = "FAZA Train — Indian Railways Lookup",
+                description = "Search trains by number or route, inspect live schedules, save favorites offline, and manage alerts.",
+                category = "Utilities"
             ),
             ReleaseHighlight(
-                title = "FAZA Doc — Offline Document Scanner",
-                description = "Scan documents via Camera or Photo Picker, crop & apply crisp filters, adjust PDF compression, organize folders, and export PDF or JPG locally.",
-                category = "Documents"
+                title = "Cleaner Profile & Material You Emoji",
+                description = "Moved Choose Photo inside the Material You Emoji sheet and removed the clipped corner badge on your avatar.",
+                category = "Profile"
             ),
             ReleaseHighlight(
-                title = "Material You FAZA CRAZY Vector Emojis",
-                description = "Redesigned all 16 FAZA CRAZY profile avatars with custom Material You tonal geometric vector artworks and tone customization in the Me tab.",
-                category = "Profile & UI"
+                title = "Two-Line Descriptions & Responsive Text",
+                description = "Improved text fitting across screens with crisp two-line descriptions for clear readability on every device.",
+                category = "Layout & UI"
             ),
             ReleaseHighlight(
-                title = "One-Time Launch Intro & Emoji Scan Screen",
-                description = "Added a smooth one-time launch intro animation on app open and a Material You scalloped emoji loading & scan experience across media libraries.",
-                category = "Visuals"
+                title = "Coroutine & Calendar Sync Fixes",
+                description = "Fixed stuck calendar sync state and properly preserved coroutine cancellation across network repositories.",
+                category = "Fixes"
             ),
             ReleaseHighlight(
-                title = "Quick Media Folder Search",
-                description = "Filter video folders, individual videos, music folders, and audio tracks instantly by name with a built-in search bar inside browsing screens.",
-                category = "Search"
+                title = "Complete Translations & Zero Lint Errors",
+                description = "Added missing Hindi & Bangla Status Saver strings and fixed widget layout, formatting, and deprecation warnings.",
+                category = "Localization"
             ),
             ReleaseHighlight(
-                title = "Smooth Stability, Cleaner Settings & Bug Fixes",
-                description = "Removed Profile from Slide Bar, opaque pill backgrounds in Playing UI, Build Number from App Settings, and tag pills from Settings tab; added smoother springs, optimized video buffering, and memory trimming.",
-                category = "Fixes & Stability"
+                title = "Refreshed Guides, Security & Docs",
+                description = "Updated Application Guide, Playing UI gesture guide, README, Privacy Policy, and SECURITY.md for v1.7 (BETA).",
+                category = "Docs & Guides"
             )
         )
 
@@ -108,9 +113,17 @@ class UpdateRepository {
         }
     }
 
+    private sealed interface GitHubFetchResult<out T> {
+        data class Ok<T>(val value: T) : GitHubFetchResult<T>
+        data object NotFound : GitHubFetchResult<Nothing>
+        data class Failed(val message: String) : GitHubFetchResult<Nothing>
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     suspend fun checkForUpdates(): UpdateInfo = withContext(Dispatchers.IO) {
@@ -119,11 +132,28 @@ class UpdateRepository {
         val checkedAt = System.currentTimeMillis()
 
         try {
+            var lastErrorMessage: String? = null
+
             // 1. Fetch the official Latest release from GitHub (/releases/latest) first.
-            // If the repository only has pre-releases, fall back to the single newest release.
-            val officialLatest = fetchSingleLatestRelease(currentName)
-            val resolvedLatest = officialLatest ?: run {
-                val releases = fetchGitHubReleases(currentName)
+            // If the repository only has pre-releases (404), fall back to the single newest release.
+            val latestResult = fetchSingleLatestRelease(currentName)
+            val resolvedLatest = when (latestResult) {
+                is GitHubFetchResult.Ok -> latestResult.value
+                is GitHubFetchResult.NotFound -> null
+                is GitHubFetchResult.Failed -> {
+                    lastErrorMessage = latestResult.message
+                    null
+                }
+            } ?: run {
+                val listResult = fetchGitHubReleases(currentName)
+                val releases = when (listResult) {
+                    is GitHubFetchResult.Ok -> listResult.value
+                    is GitHubFetchResult.NotFound -> emptyList()
+                    is GitHubFetchResult.Failed -> {
+                        lastErrorMessage = lastErrorMessage ?: listResult.message
+                        emptyList()
+                    }
+                }
                 val runningPreRelease = isPreReleaseTag(currentName)
                 val eligiblePool = if (runningPreRelease) {
                     releases
@@ -164,7 +194,15 @@ class UpdateRepository {
             }
 
             // 2. Fallback: check repository root for pushed FAZA-Player-v*.apk files
-            val repoApkEntry = fetchLatestApkFromRepoContents(currentName)
+            val repoApkResult = fetchLatestApkFromRepoContents(currentName)
+            val repoApkEntry = when (repoApkResult) {
+                is GitHubFetchResult.Ok -> repoApkResult.value
+                is GitHubFetchResult.NotFound -> null
+                is GitHubFetchResult.Failed -> {
+                    lastErrorMessage = lastErrorMessage ?: repoApkResult.message
+                    null
+                }
+            }
             if (repoApkEntry != null) {
                 val isNewer = compareSemanticVersions(repoApkEntry.versionName, currentName) > 0
                 val latestLabel = formatVersionLabel(repoApkEntry.versionName)
@@ -193,8 +231,26 @@ class UpdateRepository {
                 )
             }
 
-            // 3. Repository reachable, no published releases yet
             val currentLabel = formatVersionLabel(currentName)
+            val errMsg = lastErrorMessage
+            if (errMsg != null) {
+                return@withContext UpdateInfo(
+                    currentVersionName = currentName,
+                    currentVersionCode = currentCode,
+                    latestVersionName = currentName,
+                    releaseTitle = "FAZA Player $currentLabel",
+                    releaseDate = CURRENT_RELEASE_DATE,
+                    releaseNotes = currentVersionHighlights.joinToString("\n") { "• ${it.title}: ${it.description}" },
+                    releaseUrl = OFFICIAL_GITHUB_LATEST_RELEASE,
+                    isUpdateAvailable = false,
+                    isError = true,
+                    statusMessage = errMsg,
+                    repositoryName = GITHUB_REPO_SLUG,
+                    lastCheckedMillis = checkedAt
+                )
+            }
+
+            // 3. Repository reachable, no published releases yet
             UpdateInfo(
                 currentVersionName = currentName,
                 currentVersionCode = currentCode,
@@ -209,6 +265,8 @@ class UpdateRepository {
                 repositoryName = GITHUB_REPO_SLUG,
                 lastCheckedMillis = checkedAt
             )
+        } catch (c: CancellationException) {
+            throw c
         } catch (e: Exception) {
             val currentLabel = formatVersionLabel(currentName)
             UpdateInfo(
@@ -221,11 +279,25 @@ class UpdateRepository {
                 releaseUrl = OFFICIAL_GITHUB_LATEST_RELEASE,
                 isUpdateAvailable = false,
                 isError = true,
-                statusMessage = "Could not reach GitHub right now. Check your internet connection and try again.",
+                statusMessage = mapNetworkError(e),
                 repositoryName = GITHUB_REPO_SLUG,
                 lastCheckedMillis = checkedAt
             )
         }
+    }
+
+    private fun mapHttpFailure(code: Int): String = when (code) {
+        403, 429 -> "GitHub API rate limit reached. Please wait a bit and try again."
+        in 500..599 -> "GitHub servers are temporarily unavailable (HTTP $code). Please retry shortly."
+        else -> "Could not check GitHub updates (HTTP $code)."
+    }
+
+    private fun mapNetworkError(error: Throwable): String = when (error) {
+        is SocketTimeoutException -> "Connection to GitHub timed out. Check your internet speed and try again."
+        is UnknownHostException -> "No internet connection or GitHub is unreachable."
+        is SSLException -> "Secure connection (SSL) to GitHub failed. Check device date/time or network."
+        is IOException -> "Network error while contacting GitHub. Check your connection and try again."
+        else -> "Could not reach GitHub right now. Check your internet connection and try again."
     }
 
     private fun buildGitHubRequest(url: String, currentName: String): Request {
@@ -237,30 +309,52 @@ class UpdateRepository {
             .build()
     }
 
-    private fun fetchGitHubReleases(currentName: String): List<GitHubReleaseEntry> {
+    private fun fetchGitHubReleases(currentName: String): GitHubFetchResult<List<GitHubReleaseEntry>> {
         val request = buildGitHubRequest(RELEASES_LIST_API, currentName)
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return emptyList()
-            val body = response.body?.string().orEmpty()
-            if (body.isBlank()) return emptyList()
-            val array = JSONArray(body)
-            val result = mutableListOf<GitHubReleaseEntry>()
-            for (i in 0 until array.length()) {
-                val obj = array.optJSONObject(i) ?: continue
-                if (obj.optBoolean("draft", false)) continue
-                parseReleaseObject(obj, currentName)?.let(result::add)
+        return try {
+            client.newCall(request).execute().use { response ->
+                when {
+                    response.code == 404 -> GitHubFetchResult.NotFound
+                    !response.isSuccessful -> GitHubFetchResult.Failed(mapHttpFailure(response.code))
+                    else -> {
+                        val body = response.body?.string().orEmpty()
+                        if (body.isBlank()) return GitHubFetchResult.NotFound
+                        val array = JSONArray(body)
+                        val result = mutableListOf<GitHubReleaseEntry>()
+                        for (i in 0 until array.length()) {
+                            val obj = array.optJSONObject(i) ?: continue
+                            if (obj.optBoolean("draft", false)) continue
+                            parseReleaseObject(obj, currentName)?.let(result::add)
+                        }
+                        GitHubFetchResult.Ok(result)
+                    }
+                }
             }
-            return result
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            GitHubFetchResult.Failed(mapNetworkError(e))
         }
     }
 
-    private fun fetchSingleLatestRelease(currentName: String): GitHubReleaseEntry? {
+    private fun fetchSingleLatestRelease(currentName: String): GitHubFetchResult<GitHubReleaseEntry?> {
         val request = buildGitHubRequest(LATEST_RELEASE_API, currentName)
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val body = response.body?.string().orEmpty()
-            if (body.isBlank()) return null
-            return parseReleaseObject(JSONObject(body), currentName)
+        return try {
+            client.newCall(request).execute().use { response ->
+                when {
+                    response.code == 404 -> GitHubFetchResult.NotFound
+                    !response.isSuccessful -> GitHubFetchResult.Failed(mapHttpFailure(response.code))
+                    else -> {
+                        val body = response.body?.string().orEmpty()
+                        if (body.isBlank()) return GitHubFetchResult.NotFound
+                        GitHubFetchResult.Ok(parseReleaseObject(JSONObject(body), currentName))
+                    }
+                }
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            GitHubFetchResult.Failed(mapNetworkError(e))
         }
     }
 
@@ -321,48 +415,59 @@ class UpdateRepository {
         )
     }
 
-    private fun fetchLatestApkFromRepoContents(currentName: String): GitHubReleaseEntry? {
+    private fun fetchLatestApkFromRepoContents(currentName: String): GitHubFetchResult<GitHubReleaseEntry?> {
         val request = buildGitHubRequest(REPO_CONTENTS_API, currentName)
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val body = response.body?.string().orEmpty()
-            if (body.isBlank()) return null
-            val items = JSONArray(body)
+        return try {
+            client.newCall(request).execute().use { response ->
+                when {
+                    response.code == 404 -> GitHubFetchResult.NotFound
+                    !response.isSuccessful -> GitHubFetchResult.Failed(mapHttpFailure(response.code))
+                    else -> {
+                        val body = response.body?.string().orEmpty()
+                        if (body.isBlank()) return GitHubFetchResult.NotFound
+                        val items = JSONArray(body)
 
-            var bestEntry: GitHubReleaseEntry? = null
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                if (item.optString("type") != "file") continue
-                val name = item.optString("name", "").trim()
-                if (!name.endsWith(".apk", ignoreCase = true) ||
-                    name.contains("debug", ignoreCase = true)
-                ) continue
+                        var bestEntry: GitHubReleaseEntry? = null
+                        for (i in 0 until items.length()) {
+                            val item = items.optJSONObject(i) ?: continue
+                            if (item.optString("type") != "file") continue
+                            val name = item.optString("name", "").trim()
+                            if (!name.endsWith(".apk", ignoreCase = true) ||
+                                name.contains("debug", ignoreCase = true)
+                            ) continue
 
-                val extractedVersion = extractVersionFromApkName(name) ?: continue
-                val htmlUrl = sanitizeGitHubUrl(item.optString("html_url", ""), OFFICIAL_GITHUB_REPO)
-                val rawDownloadUrl = item.optString("download_url", "").trim()
-                val safeDownloadUrl = if (isTrustedGitHubDownloadUrl(rawDownloadUrl)) rawDownloadUrl else htmlUrl
-                val sizeBytes = item.optLong("size", 0L)
+                            val extractedVersion = extractVersionFromApkName(name) ?: continue
+                            val htmlUrl = sanitizeGitHubUrl(item.optString("html_url", ""), OFFICIAL_GITHUB_REPO)
+                            val rawDownloadUrl = item.optString("download_url", "").trim()
+                            val safeDownloadUrl = if (isTrustedGitHubDownloadUrl(rawDownloadUrl)) rawDownloadUrl else htmlUrl
+                            val sizeBytes = item.optLong("size", 0L)
 
-                val candidate = GitHubReleaseEntry(
-                    versionName = extractedVersion,
-                    title = "FAZA Player v$extractedVersion (GitHub APK)",
-                    releaseDate = CURRENT_RELEASE_DATE,
-                    releaseNotes = "Official APK build published in the $GITHUB_REPO_SLUG GitHub repository.",
-                    releaseUrl = htmlUrl,
-                    apkAssetName = name,
-                    apkDownloadUrl = safeDownloadUrl,
-                    apkSizeBytes = sizeBytes,
-                    isPreRelease = false
-                )
+                            val candidate = GitHubReleaseEntry(
+                                versionName = extractedVersion,
+                                title = "FAZA Player v$extractedVersion (GitHub APK)",
+                                releaseDate = CURRENT_RELEASE_DATE,
+                                releaseNotes = "Official APK build published in the $GITHUB_REPO_SLUG GitHub repository.",
+                                releaseUrl = htmlUrl,
+                                apkAssetName = name,
+                                apkDownloadUrl = safeDownloadUrl,
+                                apkSizeBytes = sizeBytes,
+                                isPreRelease = false
+                            )
 
-                if (bestEntry == null ||
-                    compareSemanticVersions(candidate.versionName, bestEntry.versionName) > 0
-                ) {
-                    bestEntry = candidate
+                            if (bestEntry == null ||
+                                compareSemanticVersions(candidate.versionName, bestEntry.versionName) > 0
+                            ) {
+                                bestEntry = candidate
+                            }
+                        }
+                        GitHubFetchResult.Ok(bestEntry)
+                    }
                 }
             }
-            return bestEntry
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            GitHubFetchResult.Failed(mapNetworkError(e))
         }
     }
 

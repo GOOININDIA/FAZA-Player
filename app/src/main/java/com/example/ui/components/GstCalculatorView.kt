@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -205,259 +208,285 @@ fun GstCalculatorView(
         stringResource(R.string.gst_mode_inclusive)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // 1. Hero Summary & Donut Breakdown Card
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val shouldStack = metrics.isNarrowPhone || metrics.isLargeFont
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("gst_summary_card")
+                .fillMaxSize()
+                .widthIn(max = 680.dp)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
+            // 1. Hero Summary & Donut Breakdown Card
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .testTag("gst_summary_card")
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(
-                        text = if (mode == GstCalculationMode.EXCLUSIVE) {
-                            stringResource(R.string.gst_total_payable)
-                        } else {
-                            stringResource(R.string.gst_net_base_price)
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = primaryColor.copy(alpha = 0.14f)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = modeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            text = if (mode == GstCalculationMode.EXCLUSIVE) {
+                                stringResource(R.string.gst_total_payable)
+                            } else {
+                                stringResource(R.string.gst_net_base_price)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .padding(end = 8.dp)
                         )
-                    }
-                }
-
-                AnimatedContent(
-                    targetState = if (mode == GstCalculationMode.EXCLUSIVE) result.totalAmount else result.baseAmount,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "gst_hero_value"
-                ) { heroAmount ->
-                    Text(
-                        text = formatGstCurrency(currency, heroAmount),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryColor,
-                        modifier = Modifier.testTag("gst_hero_amount_text")
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Base vs GST Donut Ring
-                    Box(
-                        modifier = Modifier.size(104.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 14.dp.toPx()
-                            val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            drawArc(
-                                color = trackColor,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = stroke
-                            )
-                            val baseSweep = (result.baseShare * 360f).coerceIn(0f, 360f)
-                            val gstSweep = (360f - baseSweep).coerceAtLeast(0f)
-                            if (baseSweep > 0f) {
-                                drawArc(
-                                    color = primaryColor,
-                                    startAngle = -90f,
-                                    sweepAngle = baseSweep,
-                                    useCenter = false,
-                                    style = stroke
-                                )
-                            }
-                            if (gstSweep > 0f) {
-                                drawArc(
-                                    color = taxColor,
-                                    startAngle = -90f + baseSweep,
-                                    sweepAngle = gstSweep,
-                                    useCenter = false,
-                                    style = stroke
-                                )
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = primaryColor.copy(alpha = 0.14f),
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
                             Text(
-                                text = formatGstRate(result.ratePercent),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Text(
-                                text = "GST",
+                                text = modeLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryColor,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
-                    // Breakdown Legend
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GstLegendRow(
-                            dotColor = primaryColor,
-                            label = stringResource(R.string.gst_base_amount),
-                            value = formatGstCurrency(currency, result.baseAmount),
-                            testTag = "gst_base_amount_text"
+                    AnimatedContent(
+                        targetState = if (mode == GstCalculationMode.EXCLUSIVE) result.totalAmount else result.baseAmount,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "gst_hero_value"
+                    ) { heroAmount ->
+                        Text(
+                            text = formatGstCurrency(currency, heroAmount),
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryColor,
+                            modifier = Modifier.testTag("gst_hero_amount_text")
                         )
-                        GstLegendRow(
-                            dotColor = taxColor,
-                            label = "${stringResource(R.string.gst_tax_amount)} (${formatGstRate(result.ratePercent)})",
-                            value = formatGstCurrency(currency, result.gstAmount),
-                            testTag = "gst_tax_amount_text"
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    }
+
+                    val gstDonutRing: @Composable () -> Unit = {
+                        Box(
+                            modifier = Modifier.size(104.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = stringResource(R.string.gst_gross_total),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = formatGstCurrency(currency, result.totalAmount),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("gst_gross_total_text")
-                            )
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 14.dp.toPx()
+                                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                drawArc(
+                                    color = trackColor,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = stroke
+                                )
+                                val baseSweep = (result.baseShare * 360f).coerceIn(0f, 360f)
+                                val gstSweep = (360f - baseSweep).coerceAtLeast(0f)
+                                if (baseSweep > 0f) {
+                                    drawArc(
+                                        color = primaryColor,
+                                        startAngle = -90f,
+                                        sweepAngle = baseSweep,
+                                        useCenter = false,
+                                        style = stroke
+                                    )
+                                }
+                                if (gstSweep > 0f) {
+                                    drawArc(
+                                        color = taxColor,
+                                        startAngle = -90f + baseSweep,
+                                        sweepAngle = gstSweep,
+                                        useCenter = false,
+                                        style = stroke
+                                    )
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = formatGstRate(result.ratePercent),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "GST",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
-                }
 
-                // CGST/SGST vs IGST Tax Split Strip
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    val gstLegendColumn: @Composable (Modifier) -> Unit = { colMod ->
+                        Column(
+                            modifier = colMod,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = isIntraState,
-                                onClick = { isIntraState = true },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.gst_intra_state),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .testTag("gst_split_intra")
+                            GstLegendRow(
+                                dotColor = primaryColor,
+                                label = stringResource(R.string.gst_base_amount),
+                                value = formatGstCurrency(currency, result.baseAmount),
+                                testTag = "gst_base_amount_text"
                             )
-                            FilterChip(
-                                selected = !isIntraState,
-                                onClick = { isIntraState = false },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.gst_inter_state),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .testTag("gst_split_inter")
+                            GstLegendRow(
+                                dotColor = taxColor,
+                                label = "${stringResource(R.string.gst_tax_amount)} (${formatGstRate(result.ratePercent)})",
+                                value = formatGstCurrency(currency, result.gstAmount),
+                                testTag = "gst_tax_amount_text"
                             )
-                        }
-
-                        if (isIntraState) {
-                            val halfRate = formatGstRate(result.ratePercent / 2.0)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                GstSplitMetricPill(
-                                    label = "CGST ($halfRate)",
-                                    value = formatGstCurrency(currency, result.cgstAmount),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("gst_cgst_value")
+                                Text(
+                                    text = stringResource(R.string.gst_gross_total),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                GstSplitMetricPill(
-                                    label = "SGST ($halfRate)",
-                                    value = formatGstCurrency(currency, result.sgstAmount),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("gst_sgst_value")
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = formatGstCurrency(currency, result.totalAmount),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("gst_gross_total_text")
                                 )
                             }
-                        } else {
-                            GstSplitMetricPill(
-                                label = "IGST (${formatGstRate(result.ratePercent)})",
-                                value = formatGstCurrency(currency, result.igstAmount),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("gst_igst_value")
-                            )
+                        }
+                    }
+
+                    if (shouldStack) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            gstDonutRing()
+                            gstLegendColumn(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            gstDonutRing()
+                            gstLegendColumn(Modifier.weight(1f))
+                        }
+                    }
+
+                    // CGST/SGST vs IGST Tax Split Strip
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = isIntraState,
+                                    onClick = { isIntraState = true },
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.gst_intra_state),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .testTag("gst_split_intra")
+                                )
+                                FilterChip(
+                                    selected = !isIntraState,
+                                    onClick = { isIntraState = false },
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.gst_inter_state),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .testTag("gst_split_inter")
+                                )
+                            }
+
+                            if (isIntraState) {
+                                val halfRate = formatGstRate(result.ratePercent / 2.0)
+                                AdaptiveSplitOrStack(
+                                    shouldStack = shouldStack,
+                                    spacing = 10.dp,
+                                    first = { pillMod ->
+                                        GstSplitMetricPill(
+                                            label = "CGST ($halfRate)",
+                                            value = formatGstCurrency(currency, result.cgstAmount),
+                                            modifier = pillMod.testTag("gst_cgst_value")
+                                        )
+                                    },
+                                    second = { pillMod ->
+                                        GstSplitMetricPill(
+                                            label = "SGST ($halfRate)",
+                                            value = formatGstCurrency(currency, result.sgstAmount),
+                                            modifier = pillMod.testTag("gst_sgst_value")
+                                        )
+                                    }
+                                )
+                            } else {
+                                GstSplitMetricPill(
+                                    label = "IGST (${formatGstRate(result.ratePercent)})",
+                                    value = formatGstCurrency(currency, result.igstAmount),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("gst_igst_value")
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
         // 2. Mode & Inputs Card
         Surface(
@@ -495,35 +524,34 @@ fun GstCalculatorView(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 maxLines = 1,
-                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        GstModeOptionCard(
-                            title = stringResource(R.string.gst_mode_exclusive),
-                            subtitle = "+ Add GST",
-                            selected = mode == GstCalculationMode.EXCLUSIVE,
-                            onClick = { mode = GstCalculationMode.EXCLUSIVE },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("gst_mode_exclusive_button")
-                        )
-                        GstModeOptionCard(
-                            title = stringResource(R.string.gst_mode_inclusive),
-                            subtitle = "Extract GST",
-                            selected = mode == GstCalculationMode.INCLUSIVE,
-                            onClick = { mode = GstCalculationMode.INCLUSIVE },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("gst_mode_inclusive_button")
-                        )
-                    }
+                    AdaptiveSplitOrStack(
+                        shouldStack = shouldStack,
+                        spacing = 10.dp,
+                        first = { cardMod ->
+                            GstModeOptionCard(
+                                title = stringResource(R.string.gst_mode_exclusive),
+                                subtitle = "+ Add GST",
+                                selected = mode == GstCalculationMode.EXCLUSIVE,
+                                onClick = { mode = GstCalculationMode.EXCLUSIVE },
+                                modifier = cardMod.testTag("gst_mode_exclusive_button")
+                            )
+                        },
+                        second = { cardMod ->
+                            GstModeOptionCard(
+                                title = stringResource(R.string.gst_mode_inclusive),
+                                subtitle = "Extract GST",
+                                selected = mode == GstCalculationMode.INCLUSIVE,
+                                onClick = { mode = GstCalculationMode.INCLUSIVE },
+                                modifier = cardMod.testTag("gst_mode_inclusive_button")
+                            )
+                        }
+                    )
 
                     Text(
                         text = if (mode == GstCalculationMode.EXCLUSIVE) {
@@ -547,7 +575,7 @@ fun GstCalculatorView(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .align(Alignment.CenterVertically)
                             .padding(end = 4.dp)
@@ -561,7 +589,7 @@ fun GstCalculatorView(
                                     text = sym,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
                             modifier = Modifier
@@ -619,7 +647,7 @@ fun GstCalculatorView(
                                         text = "${slab.roundToInt()}%",
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
-                                        softWrap = false
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 modifier = Modifier
@@ -649,7 +677,7 @@ fun GstCalculatorView(
                         .fillMaxWidth()
                         .testTag("gst_rate_input")
                 )
-                Slider(
+                FazaSlider(
                     value = rateValue.toFloat().coerceIn(0f, 40f),
                     onValueChange = { raw ->
                         val snapped = (raw * 2f).roundToInt() / 2f
@@ -660,85 +688,91 @@ fun GstCalculatorView(
                         }
                     },
                     valueRange = 0f..40f,
-                    modifier = Modifier.testTag("gst_rate_slider")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("gst_rate_slider")
                 )
 
                 // Copy & Reset Actions
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FilledTonalButton(
-                        onClick = {
-                            val splitLine = if (isIntraState) {
-                                val half = formatGstRate(result.ratePercent / 2.0)
-                                "CGST ($half): ${formatGstCurrency(currency, result.cgstAmount)} | SGST ($half): ${formatGstCurrency(currency, result.sgstAmount)}"
-                            } else {
-                                "IGST (${formatGstRate(result.ratePercent)}): ${formatGstCurrency(currency, result.igstAmount)}"
-                            }
-                            val summary = buildString {
-                                appendLine("GST Calculation ($modeLabel • ${formatGstRate(result.ratePercent)})")
-                                appendLine("Base Amount: ${formatGstCurrency(currency, result.baseAmount)}")
-                                appendLine("Total GST: ${formatGstCurrency(currency, result.gstAmount)}")
-                                appendLine(splitLine)
-                                append("Gross Total: ${formatGstCurrency(currency, result.totalAmount)}")
-                            }
-                            clipboardManager.setText(AnnotatedString(summary))
-                            copiedRecently = true
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("gst_copy_button")
-                    ) {
-                        Icon(
-                            imageVector = if (copiedRecently) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (copiedRecently) {
-                                stringResource(R.string.gst_copied)
-                            } else {
-                                stringResource(R.string.gst_copy_summary)
-                            }
-                        )
+                AdaptiveSplitOrStack(
+                    shouldStack = shouldStack,
+                    spacing = 10.dp,
+                    first = { btnMod ->
+                        FilledTonalButton(
+                            onClick = {
+                                val splitLine = if (isIntraState) {
+                                    val half = formatGstRate(result.ratePercent / 2.0)
+                                    "CGST ($half): ${formatGstCurrency(currency, result.cgstAmount)} | SGST ($half): ${formatGstCurrency(currency, result.sgstAmount)}"
+                                } else {
+                                    "IGST (${formatGstRate(result.ratePercent)}): ${formatGstCurrency(currency, result.igstAmount)}"
+                                }
+                                val summary = buildString {
+                                    appendLine("GST Calculation ($modeLabel • ${formatGstRate(result.ratePercent)})")
+                                    appendLine("Base Amount: ${formatGstCurrency(currency, result.baseAmount)}")
+                                    appendLine("Total GST: ${formatGstCurrency(currency, result.gstAmount)}")
+                                    appendLine(splitLine)
+                                    append("Gross Total: ${formatGstCurrency(currency, result.totalAmount)}")
+                                }
+                                clipboardManager.setText(AnnotatedString(summary))
+                                copiedRecently = true
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = btnMod
+                                .heightIn(min = 48.dp)
+                                .testTag("gst_copy_button")
+                        ) {
+                            Icon(
+                                imageVector = if (copiedRecently) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (copiedRecently) {
+                                    stringResource(R.string.gst_copied)
+                                } else {
+                                    stringResource(R.string.gst_copy_summary)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    second = { btnMod ->
+                        OutlinedButton(
+                            onClick = {
+                                mode = GstCalculationMode.EXCLUSIVE
+                                amountText = "1000"
+                                gstRateText = "18"
+                                isIntraState = true
+                                copiedRecently = false
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = btnMod
+                                .heightIn(min = 48.dp)
+                                .testTag("gst_reset_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.gst_reset_defaults),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-
-                    OutlinedButton(
-                        onClick = {
-                            mode = GstCalculationMode.EXCLUSIVE
-                            amountText = "1000"
-                            gstRateText = "18"
-                            isIntraState = true
-                            copiedRecently = false
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("gst_reset_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.gst_reset_defaults),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        }
     }
 }
 
@@ -796,7 +830,10 @@ private fun GstModeOptionCard(
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    },
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (selected) {
@@ -847,7 +884,7 @@ private fun GstLegendRow(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag(testTag)
         )
     }

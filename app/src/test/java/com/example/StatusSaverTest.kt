@@ -90,4 +90,75 @@ class StatusSaverTest {
         assertEquals(0, bizOnly.imageCountForSource)
         assertEquals(1, bizOnly.videoCountForSource)
     }
+
+    @Test
+    fun whatsAppSources_exposeExactFolderPathsAndSeparateDedupeKeys() {
+        assertEquals(
+            "Internal Storage/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/",
+            WhatsAppSource.WHATSAPP.displayFolderPath
+        )
+        assertEquals(
+            "Internal Storage/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses/",
+            WhatsAppSource.WHATSAPP_BUSINESS.displayFolderPath
+        )
+
+        val waItem = StatusMediaItem(
+            id = "wa1",
+            uriString = "content://wa/same.jpg",
+            displayName = "same.jpg",
+            mimeType = "image/jpeg",
+            mediaType = StatusMediaType.IMAGE,
+            source = WhatsAppSource.WHATSAPP,
+            sizeBytes = 2048L,
+            lastModifiedMs = 1000L
+        )
+        val bizItem = waItem.copy(
+            id = "biz1",
+            uriString = "content://w4b/same.jpg",
+            source = WhatsAppSource.WHATSAPP_BUSINESS
+        )
+        assertTrue(waItem.dedupeKey != bizItem.dedupeKey)
+    }
+
+    @Test
+    fun uiState_tracksSeparatePermissionStatesPerSource() {
+        val state = StatusSaverUiState(
+            selectedSource = WhatsAppSource.WHATSAPP_BUSINESS,
+            selectedSourceTab = StatusSourceTab.WHATSAPP_BUSINESS,
+            connectedSources = setOf(WhatsAppSource.WHATSAPP),
+            revokedSources = setOf(WhatsAppSource.WHATSAPP_BUSINESS),
+            installedSources = setOf(WhatsAppSource.WHATSAPP, WhatsAppSource.WHATSAPP_BUSINESS)
+        )
+        assertEquals(
+            com.example.statussaver.StatusSourcePermissionState.GRANTED,
+            state.permissionStateFor(WhatsAppSource.WHATSAPP)
+        )
+        assertEquals(
+            com.example.statussaver.StatusSourcePermissionState.REVOKED,
+            state.permissionStateFor(WhatsAppSource.WHATSAPP_BUSINESS)
+        )
+        assertTrue(!state.hasAccessForSelectedSource)
+
+        val uninstalledState = StatusSaverUiState(
+            selectedSource = WhatsAppSource.WHATSAPP_BUSINESS,
+            selectedSourceTab = StatusSourceTab.WHATSAPP_BUSINESS,
+            connectedSources = setOf(WhatsAppSource.WHATSAPP),
+            installedSources = setOf(WhatsAppSource.WHATSAPP)
+        )
+        assertEquals(
+            com.example.statussaver.StatusSourcePermissionState.APP_NOT_INSTALLED,
+            uninstalledState.activeSourcePermissionState
+        )
+
+        val missingFolderState = StatusSaverUiState(
+            selectedSource = WhatsAppSource.WHATSAPP,
+            selectedSourceTab = StatusSourceTab.WHATSAPP,
+            missingFolderSources = setOf(WhatsAppSource.WHATSAPP),
+            installedSources = setOf(WhatsAppSource.WHATSAPP)
+        )
+        assertEquals(
+            com.example.statussaver.StatusSourcePermissionState.FOLDER_MISSING,
+            missingFolderState.activeSourcePermissionState
+        )
+    }
 }

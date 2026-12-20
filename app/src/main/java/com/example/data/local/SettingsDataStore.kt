@@ -45,11 +45,41 @@ import com.example.music.MusicSortOption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.Calendar
+import java.util.Locale
 
 data class LastMusicPlayback(
     val uriString: String,
     val positionMs: Long
 )
+
+data class DailyPlayTime(
+    val dateKey: String = currentLocalDateKey(),
+    val durationMs: Long = 0L
+)
+
+fun currentLocalDateKey(): String {
+    val cal = Calendar.getInstance()
+    return String.format(
+        Locale.US,
+        "%04d-%02d-%02d",
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH)
+    )
+}
+
+fun millisUntilNextMidnight(): Long {
+    val now = Calendar.getInstance()
+    val nextMidnight = (now.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_YEAR, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return (nextMidnight.timeInMillis - now.timeInMillis).coerceAtLeast(1_000L)
+}
 
 private val Context.fazaDataStore by preferencesDataStore(name = "faza_player_settings")
 
@@ -201,6 +231,20 @@ class SettingsDataStore(private val context: Context) {
         val SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
         val SOUND_EFFECTS_MUTE_SILENT_DND = booleanPreferencesKey("sound_effects_mute_silent_dnd")
         val SOUND_EFFECTS_VOLUME = floatPreferencesKey("sound_effects_volume")
+
+        // Daily Play Time Tracking (resets automatically at 12:00 AM local time)
+        val DAILY_PLAY_TIME_DATE = stringPreferencesKey("daily_play_time_date")
+        val DAILY_PLAY_TIME_MS = longPreferencesKey("daily_play_time_ms")
+    }
+
+    val dailyPlayTimeFlow: Flow<DailyPlayTime> = context.fazaDataStore.data.map { prefs ->
+        val today = currentLocalDateKey()
+        val storedDate = prefs[Keys.DAILY_PLAY_TIME_DATE] ?: today
+        val storedMs = (prefs[Keys.DAILY_PLAY_TIME_MS] ?: 0L).coerceAtLeast(0L)
+        DailyPlayTime(
+            dateKey = storedDate,
+            durationMs = if (storedDate == today) storedMs else 0L
+        )
     }
 
     val musicCrossfadeSecondsFlow: Flow<Int> = context.fazaDataStore.data.map { prefs ->
@@ -808,6 +852,32 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SOUND_EFFECTS_ENABLED] = true
             prefs[Keys.SOUND_EFFECTS_MUTE_SILENT_DND] = true
             prefs[Keys.SOUND_EFFECTS_VOLUME] = 1.0f
+        }
+    }
+
+    suspend fun addDailyPlayTime(deltaMs: Long) {
+        if (deltaMs <= 0L) return
+        val today = currentLocalDateKey()
+        context.fazaDataStore.edit { prefs ->
+            val storedDate = prefs[Keys.DAILY_PLAY_TIME_DATE]
+            val baseMs = if (storedDate == today) {
+                (prefs[Keys.DAILY_PLAY_TIME_MS] ?: 0L).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            prefs[Keys.DAILY_PLAY_TIME_DATE] = today
+            prefs[Keys.DAILY_PLAY_TIME_MS] = baseMs + deltaMs
+        }
+    }
+
+    suspend fun resetDailyPlayTimeIfNewDay() {
+        val today = currentLocalDateKey()
+        context.fazaDataStore.edit { prefs ->
+            val storedDate = prefs[Keys.DAILY_PLAY_TIME_DATE]
+            if (storedDate != today) {
+                prefs[Keys.DAILY_PLAY_TIME_DATE] = today
+                prefs[Keys.DAILY_PLAY_TIME_MS] = 0L
+            }
         }
     }
 }

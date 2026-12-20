@@ -109,14 +109,14 @@ fun MediaQuickSearchBar(
                 contentAlignment = Alignment.CenterStart
             ) {
                 if (query.isEmpty()) {
-                    Text(
+                    AutoFitText(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = InstrumentSansFamily
                         ),
                         color = cs.onSurfaceVariant.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 8.5.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 BasicTextField(
@@ -147,9 +147,10 @@ fun MediaQuickSearchBar(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = cs.primaryContainer.copy(alpha = 0.72f)
+                    color = cs.primaryContainer.copy(alpha = 0.72f),
+                    modifier = Modifier.padding(end = 2.dp)
                 ) {
-                    Text(
+                    AutoFitText(
                         text = "${matchCount ?: 0}/${totalCount ?: 0}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = SplineSansMonoFamily,
@@ -157,9 +158,8 @@ fun MediaQuickSearchBar(
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = cs.onPrimaryContainer,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        minVisualSizeDp = 7.5.dp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }

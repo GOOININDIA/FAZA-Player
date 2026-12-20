@@ -24,9 +24,39 @@ app/build/**
 .gradle/
 .kotlin/
 
-# Local environment & machine-specific files
+# Local environment, secrets & machine-specific files
 local.properties
 .env
+.env.*
+!.env.example
+secrets.properties
+*.secret
+*.secrets
+
+# Signing keystores, private keys & certificates
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+debug.keystore
+debug.keystore.base64
+release.keystore
+my-upload-key.jks
+keystore.properties
+signing.properties
+
+# Firebase config, service accounts & credential files
+google-services.json
+**/google-services.json
+service-account*.json
+*credentials*.json
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+
+# IDE & OS files
 .idea/
 *.iml
 .DS_Store

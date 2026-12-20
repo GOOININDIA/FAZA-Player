@@ -7,6 +7,7 @@
     <string name="buy_me_coffee_message">Your support helps us continue improving FAZA Player, bringing new features, regular updates and faster support.</string>
     <string name="buy_me_coffee_cta">Buy Me A Coffee</string>
     <string name="nav_home">Home</string>
+    <string name="nav_work">Work</string>
     <string name="nav_me">Me</string>
     <string name="nav_setting">Setting</string>
     <string name="welcome_title">Welcome to FAZA Player</string>
@@ -36,7 +37,7 @@
     <string name="player_extra_volume_close">Close Extra Volume</string>
     <string name="player_extra_volume_off_badge">Off</string>
     <string name="player_extra_volume_toggle_label">Boost Audio Output</string>
-    <string name="player_extra_volume_toggle_desc">Amplify quiet videos up to 200% and unlock 200% swipe</string>
+    <string name="player_extra_volume_toggle_desc" formatted="false">Amplify quiet videos up to 200% and unlock 200% swipe</string>
     <string name="player_extra_volume_boost_level">Volume Boost</string>
     <string name="player_extra_volume_caution">High boost above 150% may distort on some speakers</string>
     <string name="player_mini_enter">Picture-in-Picture Mini-Player</string>
@@ -51,7 +52,7 @@
     <string name="gesture_tutorial_start_watching">Start Watching</string>
     <string name="gesture_tutorial_next">Next</string>
     <string name="gesture_tutorial_settings_title">Interactive Gesture Guide</string>
-    <string name="gesture_tutorial_settings_subtitle">Practice brightness, volume, seek, double-tap, pinch zoom (100%–300%) &amp; 2× speed</string>
+    <string name="gesture_tutorial_settings_subtitle" formatted="false">Practice brightness, volume, seek, double-tap, pinch zoom (100%–300%) &amp; 2× speed</string>
     <string name="gesture_tutorial_settings_cta">Practice</string>
     <string name="channel_font_style_title">Font Style</string>
     <string name="channel_colour_options_title">Channel Name Colour</string>
@@ -82,8 +83,8 @@
     <string name="emi_irr_active_subtitle">Active — Annual Interest Rate is off &amp; replaced by IRR</string>
     <string name="emi_irr_mode_badge">IRR Mode</string>
     <string name="emi_irr_disbursed_short">Disbursed</string>
-    <string name="emi_irr_rate_label">Internal Rate of Return (% p.a.)</string>
-    <string name="emi_irr_processing_fee_pct">Processing Fee (% optional)</string>
+    <string name="emi_irr_rate_label" formatted="false">Internal Rate of Return (% p.a.)</string>
+    <string name="emi_irr_processing_fee_pct" formatted="false">Processing Fee (% optional)</string>
     <string name="emi_irr_processing_fee_amt">Processing Fee (%1$s optional)</string>
     <string name="emi_irr_effective_short">IRR</string>
     <string name="emi_irr_nominal_annual">Flat Rate</string>
@@ -265,31 +266,8 @@
     <string name="github_update_retry_download">Retry Download</string>
     <string name="github_update_started_toast">Downloading FAZA Player update…</string>
     <string name="github_update_complete_toast">Update downloaded to Downloads. Tap to install.</string>
-    <string name="slide_bar_bookmarks_title">Video Bookmarks</string>
-    <string name="slide_bar_bookmarks_subtitle">Jump directly to saved timestamps across your videos</string>
     <string name="slide_bar_private_vault_title">Private Vault</string>
     <string name="slide_bar_private_vault_subtitle">PIN-locked encrypted videos, audio &amp; files</string>
-    <string name="bookmark_title">Video Bookmarks</string>
-    <string name="bookmark_quick_add_desc">Bookmark current timestamp</string>
-    <string name="bookmark_open_list_desc">Open video bookmarks</string>
-    <string name="bookmark_save_current">Save Current Moment</string>
-    <string name="bookmark_note_placeholder">Add a note or chapter label (optional)</string>
-    <string name="bookmark_save_action">Save</string>
-    <string name="bookmark_saved_toast">Bookmarked at %1$s</string>
-    <string name="bookmark_jumped_toast">Jumped to %1$s</string>
-    <string name="bookmark_empty_player_title">No bookmarks yet for this video</string>
-    <string name="bookmark_empty_player_desc">Save favorite scenes, study notes, or timestamps to jump back anytime.</string>
-    <string name="bookmark_empty_library_title">No saved bookmarks yet</string>
-    <string name="bookmark_empty_library_desc">While watching any video, tap the bookmark icon in the player to save timestamps here.</string>
-    <string name="bookmark_edit_title">Edit Bookmark Note</string>
-    <string name="bookmark_edit_desc">Edit bookmark note</string>
-    <string name="bookmark_delete_desc">Delete bookmark</string>
-    <string name="bookmark_prev_button">Prev Mark</string>
-    <string name="bookmark_next_button">Next Mark</string>
-    <string name="bookmark_search_hint">Search bookmarks or video titles…</string>
-    <string name="bookmark_default_label">Saved moment</string>
-    <string name="bookmark_cancel">Cancel</string>
-    <string name="bookmark_update_action">Update</string>
     <string name="video_eq_title">Audio Equalizer</string>
     <string name="video_eq_open_desc">Open Audio Equalizer</string>
     <string name="video_eq_close_desc">Close Audio Equalizer</string>
@@ -329,7 +307,7 @@
     <string name="upi_support_card_title">Support Updates via UPI</string>
     <string name="upi_support_card_subtitle">Help bring new updates &amp; scan QR</string>
     <string name="upi_support_hero_title">Help Bring New Updates</string>
-    <string name="upi_support_hero_desc">Your voluntary UPI contribution helps keep FAZA Player 100% ad-free and supports faster new features and updates.</string>
+    <string name="upi_support_hero_desc" formatted="false">Your voluntary UPI contribution helps keep FAZA Player 100% ad-free and supports faster new features and updates.</string>
     <string name="upi_qr_heading">Scan with Any UPI App</string>
     <string name="upi_qr_content_desc">UPI QR Code for Rajbir Singh (rajbirsinghrx-1@okaxis)</string>
     <string name="upi_id_label">Official UPI ID (Rajbir Singh)</string>
@@ -388,8 +366,6 @@
     <string name="player_top_show_less">Show Less</string>
     <string name="player_top_show_more_desc">Show more top options</string>
     <string name="player_top_show_less_desc">Show less top options</string>
-    <string name="player_top_option_add_mark">Add Mark</string>
-    <string name="player_top_option_marks">Marks</string>
     <string name="player_top_option_mini_player">Mini Player</string>
     <string name="player_top_option_auto_rotate">Auto-Rotate</string>
     <string name="player_top_option_equalizer">Equalizer</string>
@@ -437,10 +413,6 @@
     <string name="player_speed_gesture_subtitle">Tap then swipe (or hold &amp; swipe) to adjust playback speed between 0.5x and 5x</string>
     <string name="player_speed_gesture_hud_hint">Swipe ← / → or ↑ / ↓ to adjust</string>
     <string name="player_speed_boost_slide_hint">2x Speed · Swipe to adjust</string>
-    <string name="slide_bar_faza_transfer_title">FAZA TRANSFER</string>
-    <string name="slide_bar_faza_transfer_subtitle">Google Quick Share for videos, photos, apps &amp; files</string>
-    <string name="faza_transfer_title">FAZA TRANSFER</string>
-    <string name="faza_transfer_subtitle">Powered by Google Quick Share • Fast offline transfer</string>
     <string name="player_quick_restart_label">Restart</string>
     <string name="player_quick_restart_desc">Restart playback from 00:00:00</string>
     <string name="player_quick_restart_feedback">Restarted from 00:00:00</string>
@@ -515,13 +487,44 @@
     <string name="app_setting_system_info_title">App Permissions &amp; Info</string>
     <string name="app_setting_system_info_subtitle">Manage storage, media &amp; system permissions in Android Settings</string>
     <string name="app_setting_notifications_title">Notification Settings</string>
-    <string name="app_setting_notifications_subtitle">Configure playback, break &amp; transfer notification channels</string>
+    <string name="app_setting_notifications_subtitle">Configure playback &amp; break notification channels</string>
     <string name="app_setting_language_title">App Language</string>
-    <string name="app_setting_language_subtitle">Change preferred app language in system settings</string>
+    <string name="app_setting_language_subtitle">English, हिंदी, বাংলা or System Default</string>
+    <string name="app_setting_language_dialog_title">App Language</string>
+    <string name="app_setting_language_dialog_subtitle">Choose your preferred language across FAZA Player</string>
+    <string name="app_setting_language_system">System Default</string>
+    <string name="app_setting_language_system_desc">Follow your Android device language</string>
+    <string name="app_setting_language_english">English</string>
+    <string name="app_setting_language_english_desc">English</string>
+    <string name="app_setting_language_hindi">हिंदी</string>
+    <string name="app_setting_language_hindi_desc">Hindi</string>
+    <string name="app_setting_language_bengali">বাংলা</string>
+    <string name="app_setting_language_bengali_desc">Bengali</string>
+    <string name="app_setting_language_system_settings">System Settings</string>
+    <string name="app_setting_language_close">Close</string>
+    <string name="app_setting_language_current_format">Selected: %1$s</string>
+    <string name="app_setting_language_auto_badge">Auto</string>
+    <string name="settings_screen_title">Settings</string>
+    <string name="settings_screen_subtitle">Customize appearance, engine &amp; playback</string>
+    <string name="settings_about_title">About &amp; Updates</string>
+    <string name="settings_about_subtitle">FAZA Player %1$s • Releases &amp; license</string>
+    <string name="settings_section_appearance_playback">Appearance &amp; Playback</string>
+    <string name="settings_look_and_feel_title">Look &amp; feel</string>
+    <string name="settings_look_and_feel_subtitle">Theme, accent &amp; dark mode</string>
+    <string name="settings_hw_engine_title">HW Engine</string>
+    <string name="settings_hw_engine_subtitle">MediaCodec hardware decoder</string>
+    <string name="settings_player_title">Player</string>
+    <string name="settings_player_subtitle">Gestures, controls &amp; subtitles</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_off">Off</string>
+    <string name="common_muted">Muted</string>
+    <string name="common_empty">Empty</string>
     <string name="app_setting_reset_title">Reset App Preferences</string>
     <string name="app_setting_reset_subtitle">Restore startup, NEW tag period &amp; playback defaults</string>
     <string name="app_setting_reset_confirm_title">Reset App Preferences?</string>
-    <string name="app_setting_reset_confirm_body">This restores startup, NEW tag period, sounds, and continue-playback preferences to defaults. Your media, bookmarks, playlists, and Private Vault stay untouched.</string>
+    <string name="app_setting_reset_confirm_body">This restores startup, NEW tag period, sounds, and continue-playback preferences to defaults. Your media, playlists, and Private Vault stay untouched.</string>
     <string name="app_setting_reset_toast">App preferences restored to defaults</string>
     <string name="app_setting_section_audio">Audio &amp; Feedback</string>
     <string name="app_setting_sounds_title">Sounds</string>
@@ -577,6 +580,25 @@
     <string name="status_saver_revoked_desc">Permission for %1$s was revoked or removed. Reconnect to resume automatic scanning.</string>
     <string name="status_saver_reconnect">Reconnect</string>
     <string name="status_saver_new_badge">NEW</string>
+    <string name="status_saver_source_label">Status Source</string>
+    <string name="status_saver_source_subtitle">Switch anytime • Separate folder access</string>
+    <string name="status_saver_perm_connected">Connected</string>
+    <string name="status_saver_perm_needed">Access Needed</string>
+    <string name="status_saver_perm_revoked">Access Expired</string>
+    <string name="status_saver_perm_missing">Folder Missing</string>
+    <string name="status_saver_perm_not_installed">Not Installed</string>
+    <string name="status_saver_source_connect_title">Grant %1$s Folder Access</string>
+    <string name="status_saver_source_connect_desc">Allow access to the %1$s .Statuses folder using Android\'s folder picker so FAZA Player can load photos and videos automatically.</string>
+    <string name="status_saver_source_folder_missing_title">%1$s Status Folder Not Found</string>
+    <string name="status_saver_source_folder_missing_desc">The default .Statuses folder does not exist yet or was removed. View a status in %1$s first, or select the folder manually.</string>
+    <string name="status_saver_source_not_installed_title">%1$s Not Installed</string>
+    <string name="status_saver_source_not_installed_desc">%1$s was not detected on this device. You can still select a folder manually if you have saved statuses stored locally.</string>
+    <string name="status_saver_grant_source_action">Grant %1$s Access</string>
+    <string name="status_saver_select_folder_manually">Select Folder Manually</string>
+    <string name="status_saver_folder_path_label">Default folder</string>
+    <string name="status_saver_manage_action">Manage</string>
+    <string name="status_saver_empty_source_title">No %1$s Statuses Available</string>
+    <string name="status_saver_saved_preserved_note">Saved statuses stay safely in your gallery when you switch sources.</string>
 
     <!-- FAZA CRAZY Profile Photo -->
     <string name="profile_faza_crazy_label">FAZA CRAZY</string>
@@ -779,4 +801,38 @@
     <string name="folder_search_no_video_folders_desc">No folders or video files match \"%1$s\".</string>
     <string name="folder_search_no_audio_title">No Matching Audio Files</string>
     <string name="folder_search_no_audio_desc">No audio files in this folder match \"%1$s\".</string>
+
+    <!-- Work Tab -->
+    <string name="work_tab_title">Work</string>
+    <string name="work_tab_subtitle">Scanner, photo resizer, vault &amp; smart utilities</string>
+    <string name="work_section_featured">Document &amp; Photo Studio</string>
+    <string name="work_section_media_tools">Media &amp; Privacy Tools</string>
+    <string name="work_section_utilities">Smart Utilities</string>
+    <string name="work_docs_count_format">%1$d saved document(s) • Scan, PDF &amp; crop</string>
+    <string name="work_docs_empty_subtitle">Scan documents, ID cards &amp; export clean PDFs</string>
+    <string name="work_resize_photo_subtitle">Custom W×H, 480p–4K, KB/MB target &amp; offline share</string>
+    <string name="work_photos_count_format">%1$d device photo(s) • Browse albums &amp; zoom</string>
+    <string name="work_status_count_format">%1$d saved status item(s) • View &amp; keep</string>
+    <string name="work_pin_widget_label">Widget</string>
+    <string name="work_faza_editor_subtitle">Lightroom grading, curves, presets &amp; export</string>
+    <string name="work_faza_editor_projects_format">%1$d saved edit(s) • Curves, HSL, presets &amp; masks</string>
+
+    <!-- FAZA EDITOR Photo Studio -->
+    <string name="faza_editor_title">FAZA EDITOR</string>
+    <string name="faza_editor_gallery_subtitle">Pro photo studio, Lightroom color &amp; presets</string>
+    <string name="faza_editor_search_desc">Search photos</string>
+    <string name="faza_editor_refresh_desc">Refresh gallery</string>
+    <string name="faza_editor_import_photo">Import Photo</string>
+    <string name="faza_editor_import_short">Import</string>
+    <string name="faza_editor_search_hint">Search photos, albums or projects…</string>
+    <string name="faza_editor_perm_title">Access All Device Photos</string>
+    <string name="faza_editor_perm_desc">Allow gallery access to browse folders, or import individual photos cleanly.</string>
+    <string name="profile_play_time_title">Play Time</string>
+    <string name="profile_play_time_subtitle">Today • Resets at 12:00 AM</string>
+
+    <!-- FAZA Train -->
+    <string name="work_faza_train_title">FAZA Train</string>
+    <string name="work_faza_train_subtitle">Indian Railways • Live status &amp; offline schedules</string>
+    <string name="train_notif_channel_name">FAZA Train Alerts</string>
+    <string name="train_notif_channel_desc">Live updates for train delays, platform changes, and station arrivals</string>
 </resources>

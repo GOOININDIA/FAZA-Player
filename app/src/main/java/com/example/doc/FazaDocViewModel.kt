@@ -145,6 +145,68 @@ class FazaDocViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun savePageAndOpenCrop(
+        docId: String,
+        pageIndex: Int,
+        filter: DocFilterPreset,
+        enhancement: Float,
+        darkness: Float,
+        shadowRemoval: Float,
+        rotationDegrees: Int
+    ) {
+        val doc = _uiState.value.documents.firstOrNull { it.id == docId } ?: return
+        val page = doc.pages.getOrNull(pageIndex) ?: return
+        val normalizedRot = ((rotationDegrees % 360) + 360) % 360
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, busyMessage = "Preparing crop...") }
+            val updatedPage = withContext(Dispatchers.IO) {
+                val procFile = File(page.processedPath)
+                val sizeBytes = FazaDocImageEngine.processPageToFile(
+                    originalPath = page.originalPath,
+                    outputFile = procFile,
+                    rotationDegrees = normalizedRot,
+                    cropQuad = page.cropQuad,
+                    filter = filter,
+                    enhancement = enhancement,
+                    darkness = darkness,
+                    shadowRemoval = shadowRemoval
+                )
+                page.copy(
+                    filter = filter,
+                    enhancement = enhancement,
+                    darkness = darkness,
+                    shadowRemoval = shadowRemoval,
+                    rotationDegrees = normalizedRot,
+                    sizeBytes = sizeBytes,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            }
+            _uiState.update { state ->
+                val docs = state.documents.map { d ->
+                    if (d.id != docId) d else {
+                        val pages = d.pages.toMutableList()
+                        if (pageIndex in pages.indices) pages[pageIndex] = updatedPage
+                        d.copy(pages = pages, updatedAtMillis = System.currentTimeMillis())
+                    }
+                }
+                state.copy(
+                    documents = docs,
+                    activeDocId = docId,
+                    activePageIndex = pageIndex,
+                    pendingCapturePath = updatedPage.originalPath,
+                    pendingCaptureDocName = doc.title,
+                    pendingCropQuad = if (updatedPage.cropQuad.isFullFrame()) DocCropQuad.DEFAULT_MARGIN else updatedPage.cropQuad,
+                    pendingFilter = updatedPage.filter,
+                    pendingRotation = updatedPage.rotationDegrees,
+                    isBusy = false,
+                    busyMessage = null,
+                    activeRoute = FazaDocRoute.CROP_ADJUST
+                )
+            }
+            saveIndexAsync()
+        }
+    }
+
     fun onPhotoCaptured(rawFilePath: String) {
         val state = _uiState.value
         val activeFilter = when (state.scanMode) {
@@ -816,6 +878,26 @@ class FazaDocViewModel(application: Application) : AndroidViewModel(application)
             }
             _uiState.update { it.copy(isBusy = false, busyMessage = null) }
             if (exported != null) {
+                onReady(exported.first, exported.second)
+            } else {
+                _uiState.update { it.copy(statusToast = "Export failed — please try again") }
+            }
+        }
+    }
+
+    fun exportFilesAndRun(
+        docId: String,
+        options: DocShareOptions,
+        onReady: (List<File>, String) -> Unit
+    ) {
+        val doc = _uiState.value.documents.firstOrNull { it.id == docId } ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, busyMessage = "Preparing ${options.format.label}...") }
+            val exported = withContext(Dispatchers.IO) {
+                FazaDocPdfExporter.exportDocumentFiles(appContext, doc, options)
+            }
+            _uiState.update { it.copy(isBusy = false, busyMessage = null) }
+            if (exported != null && exported.first.isNotEmpty()) {
                 onReady(exported.first, exported.second)
             } else {
                 _uiState.update { it.copy(statusToast = "Export failed — please try again") }

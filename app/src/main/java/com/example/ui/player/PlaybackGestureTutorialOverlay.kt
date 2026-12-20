@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,8 +45,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -88,6 +93,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -98,6 +104,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.AdaptiveSplitOrStack
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,35 +118,35 @@ private enum class GestureTutorialStep(
 ) {
     BRIGHTNESS(
         title = "Slide Left for Brightness",
-        subtitle = "Swipe up or down on the left side of the screen to adjust screen brightness smoothly.",
+        subtitle = "Swipe up or down on the left half to adjust screen brightness smoothly (0%–100%).",
         hintAction = "Try sliding up or down on the left zone",
         icon = Icons.Rounded.BrightnessHigh,
         accentColor = Color(0xFFFFB74D)
     ),
     VOLUME(
         title = "Slide Right for Volume",
-        subtitle = "Swipe up or down on the right side to control volume — and boost past 100% when Extra Volume is on.",
+        subtitle = "Swipe up or down on the right half for volume — up to 200% boost when Extra Volume is enabled.",
         hintAction = "Try sliding up or down on the right zone",
         icon = Icons.AutoMirrored.Rounded.VolumeUp,
         accentColor = Color(0xFF4FC3F7)
     ),
     HORIZONTAL_SEEK(
         title = "Swipe Horizontally to Seek",
-        subtitle = "Drag left or right anywhere across the video to scrub through the timeline with precision.",
+        subtitle = "Drag left or right anywhere across the video to scrub the timeline with live time preview.",
         hintAction = "Try dragging left or right anywhere",
         icon = Icons.Rounded.SwapHoriz,
         accentColor = Color(0xFF81C784)
     ),
     DOUBLE_TAP(
-        title = "Single-Tap Hide & Double-Tap Seek",
-        subtitle = "Single-tap to show or hide Playing UI (optional in Player Studio). Double-tap sides for ±10s seek or center to play/pause.",
+        title = "Single-Tap Playing UI & Double-Tap",
+        subtitle = "Single-tap shows or hides controls (use Show More / Less, Lock, Rotate, Aspect & 5s Restart). Double-tap sides for ±10s or center to Play/Pause.",
         hintAction = "Try double-tapping left, center, or right",
         icon = Icons.Rounded.TouchApp,
         accentColor = Color(0xFFCE93D8)
     ),
     SPEED_AND_ZOOM(
         title = "Speed Swipe & Pinch Zoom (100%–300%)",
-        subtitle = "Tap then swipe (or hold & swipe) for 0.5×–5× speed, or pinch with two fingers to zoom 100%–300% with live percentage.",
+        subtitle = "Tap & swipe (or hold & swipe) for 0.5×–5× speed. Pinch with two fingers to zoom 100%–300% with live % HUD; double-tap center to reset.",
         hintAction = "Try holding for 2× speed or pinching 100%–300%",
         icon = Icons.Rounded.Speed,
         accentColor = Color(0xFFFF7043)
@@ -151,6 +158,7 @@ private enum class GestureTutorialStep(
  * playback gesture live (brightness, volume, timeline scrubbing, tap/double-tap seek,
  * hold/swipe speed, and continuous 100%-300% pinch-to-zoom) with instant feedback.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaybackGestureTutorialOverlay(
     onFinish: () -> Unit,
@@ -228,6 +236,9 @@ fun PlaybackGestureTutorialOverlay(
             .testTag("gesture_tutorial_overlay")
     ) {
         val isLandscape = maxWidth > maxHeight
+        val isCompactHeight = maxHeight < 460.dp
+        val fontScale = LocalDensity.current.fontScale
+        val isNarrowOrLargeFont = maxWidth < 360.dp || fontScale >= 1.35f
         val accent = currentStep.accentColor
 
         // Ambient radial cinema glow tailored to the active gesture zone
@@ -437,7 +448,8 @@ fun PlaybackGestureTutorialOverlay(
                             accentColor = step.accentColor,
                             icon = Icons.Rounded.BrightnessHigh,
                             pulseProgress = pulseProgress,
-                            isMastered = isCurrentMastered
+                            isMastered = isCurrentMastered,
+                            compactHeight = isCompactHeight || isLandscape
                         )
                     }
 
@@ -451,7 +463,8 @@ fun PlaybackGestureTutorialOverlay(
                             accentColor = if (isBoosted) Color(0xFFFF9800) else step.accentColor,
                             icon = Icons.AutoMirrored.Rounded.VolumeUp,
                             pulseProgress = pulseProgress,
-                            isMastered = isCurrentMastered
+                            isMastered = isCurrentMastered,
+                            compactHeight = isCompactHeight || isLandscape
                         )
                     }
 
@@ -502,19 +515,20 @@ fun PlaybackGestureTutorialOverlay(
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 18.dp, vertical = if (isLandscape) 10.dp else 16.dp),
+                .padding(horizontal = 14.dp, vertical = if (isLandscape) 8.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = Color(0xFF121824).copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.TouchApp,
@@ -532,21 +546,23 @@ fun PlaybackGestureTutorialOverlay(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        softWrap = false
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             // Interactive step pills (tap any dot to inspect that gesture)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
             ) {
+                Spacer(modifier = Modifier.weight(1f))
                 steps.forEachIndexed { idx, step ->
                     val isSelected = idx == currentStepIndex
                     val isDone = step in completedSteps
                     val dotWidth by animateFloatAsState(
-                        targetValue = if (isSelected) 24f else 8f,
+                        targetValue = if (isSelected) 22f else 8f,
                         animationSpec = spring(stiffness = 500f),
                         label = "dot_width"
                     )
@@ -565,23 +581,27 @@ fun PlaybackGestureTutorialOverlay(
                             .clickable { currentStepIndex = idx }
                     )
                 }
+                Spacer(modifier = Modifier.weight(1f))
             }
 
             TextButton(
                 onClick = onSkip,
-                modifier = Modifier.testTag("gesture_tutorial_skip_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("gesture_tutorial_skip_button")
             ) {
                 Text(
                     text = stringResource(R.string.gesture_tutorial_skip),
                     color = Color.White.copy(alpha = 0.82f),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
         // Bottom Frosted Cinema Instruction Card + Navigation Controls
+        val bottomCardMaxHeight = (maxHeight * if (isLandscape) 0.58f else 0.50f).coerceAtLeast(180.dp)
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = Color(0xFF101520).copy(alpha = 0.92f),
@@ -595,15 +615,18 @@ fun PlaybackGestureTutorialOverlay(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 16.dp, vertical = if (isLandscape) 10.dp else 18.dp)
+                .padding(horizontal = 16.dp, vertical = if (isLandscape) 10.dp else 16.dp)
                 .widthIn(max = 560.dp)
+                .heightIn(max = bottomCardMaxHeight)
                 .fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(
-                    horizontal = 18.dp,
-                    vertical = if (isLandscape) 12.dp else 16.dp
-                ),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = 18.dp,
+                        vertical = if (isLandscape) 12.dp else 16.dp
+                    ),
                 verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp)
             ) {
                 Row(
@@ -627,16 +650,15 @@ fun PlaybackGestureTutorialOverlay(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = currentStep.title,
                                 color = Color.White,
                                 style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f, fill = false)
+                                fontWeight = FontWeight.Bold
                             )
                             AnimatedVisibility(
                                 visible = isCurrentMastered,
@@ -665,7 +687,7 @@ fun PlaybackGestureTutorialOverlay(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
-                                            softWrap = false
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -675,103 +697,179 @@ fun PlaybackGestureTutorialOverlay(
                         Text(
                             text = currentStep.subtitle,
                             color = Color.White.copy(alpha = 0.78f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = if (isLandscape) 2 else 3
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
 
                 // Bottom action row: Back, interactive status hint, Next / Start Watching
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (currentStepIndex > 0) {
-                        OutlinedButton(
-                            onClick = { currentStepIndex -= 1 },
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            modifier = Modifier
-                                .height(44.dp)
-                                .testTag("gesture_tutorial_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.gesture_tutorial_back),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = if (isCurrentMastered) {
-                                stringResource(R.string.gesture_tutorial_nice_work)
-                            } else {
-                                currentStep.hintAction
-                            },
-                            color = if (isCurrentMastered) Color(0xFF4ADE80) else accent.copy(alpha = 0.92f),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    if (currentStepIndex > 0) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-
-                    val isLastStep = currentStepIndex == steps.lastIndex
-                    Button(
-                        onClick = {
-                            if (isLastStep) {
-                                onFinish()
-                            } else {
-                                currentStepIndex += 1
+                val isLastStep = currentStepIndex == steps.lastIndex
+                if (isNarrowOrLargeFont && currentStepIndex > 0) {
+                    AdaptiveSplitOrStack(
+                        shouldStack = true,
+                        spacing = 8.dp,
+                        first = { btnMod ->
+                            OutlinedButton(
+                                onClick = { currentStepIndex -= 1 },
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = btnMod
+                                    .heightIn(min = 48.dp)
+                                    .testTag("gesture_tutorial_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.gesture_tutorial_back),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isCurrentMastered || isLastStep) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                accent
-                            },
-                            contentColor = if (isCurrentMastered || isLastStep) {
-                                Color.White
-                            } else {
-                                Color(0xFF0A0D14)
+                        second = { btnMod ->
+                            Button(
+                                onClick = {
+                                    if (isLastStep) {
+                                        onFinish()
+                                    } else {
+                                        currentStepIndex += 1
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isCurrentMastered || isLastStep) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        accent
+                                    },
+                                    contentColor = if (isCurrentMastered || isLastStep) {
+                                        Color.White
+                                    } else {
+                                        Color(0xFF0A0D14)
+                                    }
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = btnMod
+                                    .heightIn(min = 48.dp)
+                                    .testTag(
+                                        if (isLastStep) "gesture_tutorial_finish_button"
+                                        else "gesture_tutorial_next_button"
+                                    )
+                            ) {
+                                Text(
+                                    text = if (isLastStep) {
+                                        stringResource(R.string.gesture_tutorial_start_watching)
+                                    } else {
+                                        stringResource(R.string.gesture_tutorial_next)
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!isLastStep) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .height(44.dp)
-                            .testTag(
-                                if (isLastStep) "gesture_tutorial_finish_button"
-                                else "gesture_tutorial_next_button"
-                            )
+                        }
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = if (isLastStep) {
-                                stringResource(R.string.gesture_tutorial_start_watching)
-                            } else {
-                                stringResource(R.string.gesture_tutorial_next)
-                            },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (!isLastStep) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                        if (currentStepIndex > 0) {
+                            OutlinedButton(
+                                onClick = { currentStepIndex -= 1 },
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("gesture_tutorial_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.gesture_tutorial_back),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = if (isCurrentMastered) {
+                                    stringResource(R.string.gesture_tutorial_nice_work)
+                                } else {
+                                    currentStep.hintAction
+                                },
+                                color = if (isCurrentMastered) Color(0xFF4ADE80) else accent.copy(alpha = 0.92f),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.weight(1f)
                             )
+                        }
+
+                        if (currentStepIndex > 0) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        Button(
+                            onClick = {
+                                if (isLastStep) {
+                                    onFinish()
+                                } else {
+                                    currentStepIndex += 1
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isCurrentMastered || isLastStep) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    accent
+                                },
+                                contentColor = if (isCurrentMastered || isLastStep) {
+                                    Color.White
+                                } else {
+                                    Color(0xFF0A0D14)
+                                }
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag(
+                                    if (isLastStep) "gesture_tutorial_finish_button"
+                                    else "gesture_tutorial_next_button"
+                                )
+                        ) {
+                            Text(
+                                text = if (isLastStep) {
+                                    stringResource(R.string.gesture_tutorial_start_watching)
+                                } else {
+                                    stringResource(R.string.gesture_tutorial_next)
+                                },
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!isLastStep) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -789,7 +887,8 @@ private fun VerticalEdgePracticeStage(
     accentColor: Color,
     icon: ImageVector,
     pulseProgress: Float,
-    isMastered: Boolean
+    isMastered: Boolean,
+    compactHeight: Boolean = false
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         if (!isLeft) {
@@ -838,7 +937,7 @@ private fun VerticalEdgePracticeStage(
                         Box(
                             modifier = Modifier
                                 .width(10.dp)
-                                .height(116.dp)
+                                .height(if (compactHeight) 68.dp else 116.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(Color.White.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.BottomCenter
@@ -1190,8 +1289,8 @@ private fun SpeedAndZoomPracticeStage(
                         color = if (isSpeedBoostActive) Color(0xFF0A0D14) else Color.White,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +83,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.example.R
 import com.example.data.model.SubtitleStylePreset
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.TabPopUpContent
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.OutfitFontFamily
@@ -306,6 +310,7 @@ internal fun applySubtitleStyle(
     subtitleView.setStyle(captionStyle)
 }
 
+@kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TrackSelectionOverlay(
     activeTab: TrackOverlayTab?,
@@ -413,8 +418,9 @@ internal fun TrackSelectionOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 TrackTabPill(
@@ -435,7 +441,9 @@ internal fun TrackSelectionOverlay(
 
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.testTag("player_track_close_button")
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_track_close_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
@@ -512,13 +520,12 @@ internal fun TrackSelectionOverlay(
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 // Optional Subtitle Style Selector (Transparent background + optional styles)
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
@@ -527,8 +534,7 @@ internal fun TrackSelectionOverlay(
                                             style = MaterialTheme.typography.labelMedium,
                                             fontFamily = OutfitFontFamily,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f, fill = false)
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
@@ -545,11 +551,12 @@ internal fun TrackSelectionOverlay(
                                             )
                                         }
                                     }
-                                    Text(
+                                    AutoFitText(
                                         text = selectedSubtitleStyle.label,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        minVisualSizeDp = 7.5.dp
                                     )
                                 }
 
@@ -678,11 +685,11 @@ private fun TrackTabPill(
         },
         modifier = Modifier
             .tabPopScale(selected = selected)
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -696,7 +703,7 @@ private fun TrackTabPill(
                 },
                 modifier = Modifier.size(16.dp)
             )
-            Text(
+            AutoFitText(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = OutfitFontFamily,
@@ -706,9 +713,7 @@ private fun TrackTabPill(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                minVisualSizeDp = 8.dp
             )
         }
     }
@@ -843,6 +848,7 @@ private fun SubtitleStyleOptionCard(
         ),
         modifier = Modifier
             .widthIn(min = 82.dp)
+            .heightIn(min = 48.dp)
             .testTag("subtitle_style_${preset.name.lowercase(Locale.US)}")
     ) {
         Column(
@@ -885,13 +891,16 @@ private fun SubtitleStyleOptionCard(
                     )
                 }
             }
-            Text(
+            AutoFitText(
                 text = preset.label,
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = OutfitFontFamily,
                 fontSize = 10.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                minVisualSizeDp = 7.dp,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

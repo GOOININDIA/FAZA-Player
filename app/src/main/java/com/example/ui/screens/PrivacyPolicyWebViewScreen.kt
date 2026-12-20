@@ -4,10 +4,13 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -19,15 +22,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -74,12 +82,14 @@ fun PrivacyPolicyWebViewScreen(
     var loadProgress by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var hasLoadError by remember { mutableStateOf(false) }
+    var loadErrorDetail by remember { mutableStateOf<String?>(null) }
     var rendererCrashed by remember { mutableStateOf(false) }
     var webViewInstanceKey by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     fun recreateWebView() {
         hasLoadError = false
+        loadErrorDetail = null
         rendererCrashed = false
         isLoading = true
         loadProgress = 0
@@ -105,6 +115,7 @@ fun PrivacyPolicyWebViewScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
             .testTag("privacy_policy_webview_screen")
     ) {
         Row(
@@ -143,6 +154,7 @@ fun PrivacyPolicyWebViewScreen(
                         recreateWebView()
                     } else {
                         hasLoadError = false
+                        loadErrorDetail = null
                         isLoading = true
                         runCatching { webViewRef?.reload() }.onFailure { recreateWebView() }
                     }
@@ -220,6 +232,7 @@ fun PrivacyPolicyWebViewScreen(
                                     ) {
                                         isLoading = true
                                         hasLoadError = false
+                                        loadErrorDetail = null
                                     }
 
                                     override fun onPageFinished(view: WebView?, pageUrl: String?) {
@@ -271,7 +284,40 @@ fun PrivacyPolicyWebViewScreen(
                                         if (request?.isForMainFrame == true) {
                                             isLoading = false
                                             hasLoadError = true
+                                            loadErrorDetail = when (error?.errorCode) {
+                                                WebViewClient.ERROR_HOST_LOOKUP,
+                                                WebViewClient.ERROR_CONNECT ->
+                                                    "No internet connection or the Privacy Policy page is unreachable."
+                                                WebViewClient.ERROR_TIMEOUT ->
+                                                    "Connection timed out while loading the Privacy Policy page."
+                                                else -> null
+                                            }
                                         }
+                                    }
+
+                                    override fun onReceivedHttpError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        errorResponse: WebResourceResponse?
+                                    ) {
+                                        val code = errorResponse?.statusCode ?: 0
+                                        if (request?.isForMainFrame == true && code >= 400) {
+                                            isLoading = false
+                                            hasLoadError = true
+                                            loadErrorDetail = "Server returned HTTP $code while loading the Privacy Policy page."
+                                        }
+                                    }
+
+                                    override fun onReceivedSslError(
+                                        view: WebView?,
+                                        handler: SslErrorHandler?,
+                                        error: SslError?
+                                    ) {
+                                        // Always cancel untrusted TLS connections and show an error overlay.
+                                        handler?.cancel()
+                                        isLoading = false
+                                        hasLoadError = true
+                                        loadErrorDetail = "Secure connection (SSL) verification failed. Check device date/time or network."
                                     }
 
                                     override fun onRenderProcessGone(
@@ -285,6 +331,7 @@ fun PrivacyPolicyWebViewScreen(
                                         isLoading = false
                                         rendererCrashed = true
                                         hasLoadError = true
+                                        loadErrorDetail = "The embedded web viewer stopped unexpectedly. Tap Try Again to reload."
                                         if (webViewRef === view) {
                                             webViewRef = null
                                         }
@@ -296,7 +343,13 @@ fun PrivacyPolicyWebViewScreen(
                                     }
                                 }
                                 webViewRef = this
-                                loadUrl(url)
+                                if (url.startsWith("https://", ignoreCase = true)) {
+                                    loadUrl(url)
+                                } else {
+                                    isLoading = false
+                                    hasLoadError = true
+                                    loadErrorDetail = "Only secure HTTPS pages can be opened in this viewer."
+                                }
                             }
                         },
                         onRelease = { view ->
@@ -321,7 +374,8 @@ fun PrivacyPolicyWebViewScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
-                        .padding(24.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -331,7 +385,9 @@ fun PrivacyPolicyWebViewScreen(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -353,7 +409,7 @@ fun PrivacyPolicyWebViewScreen(
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = stringResource(R.string.privacy_policy_load_error_subtitle),
+                                text = loadErrorDetail ?: stringResource(R.string.privacy_policy_load_error_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -363,7 +419,7 @@ fun PrivacyPolicyWebViewScreen(
                                 onClick = { recreateWebView() },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("privacy_webview_retry_button"),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
@@ -373,13 +429,18 @@ fun PrivacyPolicyWebViewScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.privacy_policy_retry))
+                                Text(
+                                    text = stringResource(R.string.privacy_policy_retry),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             OutlinedButton(
                                 onClick = { openExternalUrl(context, url) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("privacy_webview_fallback_browser_button"),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
@@ -389,7 +450,12 @@ fun PrivacyPolicyWebViewScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.privacy_policy_open_browser))
+                                Text(
+                                    text = stringResource(R.string.privacy_policy_open_browser),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }

@@ -1,7 +1,9 @@
 package com.example.data.model
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.example.R
 import com.example.calendar.CalendarFilterType
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentAmberLight
@@ -18,10 +20,11 @@ import com.example.ui.theme.FazaCrimsonContainerDark
 import com.example.ui.theme.FazaCrimsonContainerLight
 import com.example.ui.theme.FazaCrimsonLight
 
-enum class MainTab(val label: String) {
-    HOME("Home"),
-    ME("Me"),
-    SETTING("Setting")
+enum class MainTab(val label: String, @StringRes val labelRes: Int) {
+    HOME("Home", R.string.nav_home),
+    WORK("Work", R.string.nav_work),
+    ME("Me", R.string.nav_me),
+    SETTING("Setting", R.string.nav_setting)
 }
 
 enum class ThemeMode(val label: String) {

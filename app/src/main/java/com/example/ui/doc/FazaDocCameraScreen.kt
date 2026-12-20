@@ -41,20 +41,27 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -81,6 +88,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +106,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.rememberAdaptiveMetrics
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -275,14 +285,23 @@ fun FazaDocCameraScreen(
         label = "live_dot_alpha"
     )
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(FazaDocStudioColors.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .displayCutoutPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+    val isCompactH = metrics.isCompactHeight
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 760.dp)
+            .padding(horizontal = metrics.horizontalPadding, vertical = if (isCompactH) 4.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isCompactH) 6.dp else 12.dp)
     ) {
         // 1. Floating Top Studio Control Pill Bar (Back | Flash | Grid | Flip | Exposure | Settings)
         Surface(
@@ -294,7 +313,8 @@ fun FazaDocCameraScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -307,7 +327,7 @@ fun FazaDocCameraScreen(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (metrics.isNarrowPhone) 4.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StudioCircleAction(
@@ -526,7 +546,7 @@ fun FazaDocCameraScreen(
                     border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 14.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -550,7 +570,9 @@ fun FazaDocCameraScreen(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -562,7 +584,7 @@ fun FazaDocCameraScreen(
                     exit = fadeOut() + scaleOut(targetScale = 0.92f),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 56.dp)
+                        .padding(top = 56.dp, start = 12.dp, end = 12.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -574,6 +596,8 @@ fun FazaDocCameraScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
@@ -601,6 +625,8 @@ fun FazaDocCameraScreen(
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp,
                         color = FazaDocStudioColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -649,10 +675,14 @@ fun FazaDocCameraScreen(
                         shape = RoundedCornerShape(22.dp),
                         color = FazaDocStudioColors.DockSurface.copy(alpha = 0.94f),
                         border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong),
-                        modifier = Modifier.padding(24.dp)
+                        modifier = Modifier
+                            .padding(20.dp)
+                            .widthIn(max = 420.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(22.dp),
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -665,7 +695,8 @@ fun FazaDocCameraScreen(
                             Button(
                                 onClick = onImportGallery,
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FazaDocStudioColors.Cobalt)
+                                colors = ButtonDefaults.buttonColors(containerColor = FazaDocStudioColors.Cobalt),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("Import from Gallery")
                             }
@@ -674,14 +705,18 @@ fun FazaDocCameraScreen(
                 }
             } else {
                 // Premium Camera Permission Empty State
+                @OptIn(ExperimentalLayoutApi::class)
                 Column(
-                    modifier = Modifier.padding(28.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(if (isCompactH) 16.dp else 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(76.dp)
+                            .size(if (isCompactH) 60.dp else 76.dp)
                             .clip(CircleShape)
                             .background(FazaDocStudioColors.Cobalt.copy(alpha = 0.16f))
                             .border(1.5.dp, FazaDocStudioColors.CobaltBright.copy(alpha = 0.45f), CircleShape),
@@ -691,7 +726,7 @@ fun FazaDocCameraScreen(
                             imageVector = Icons.Rounded.PhotoCamera,
                             contentDescription = null,
                             tint = FazaDocStudioColors.CobaltGlow,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(if (isCompactH) 28.dp else 34.dp)
                         )
                     }
                     Text(
@@ -708,19 +743,24 @@ fun FazaDocCameraScreen(
                         color = FazaDocStudioColors.TextMuted,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Button(
                             onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = FazaDocStudioColors.Cobalt)
+                            colors = ButtonDefaults.buttonColors(containerColor = FazaDocStudioColors.Cobalt),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Allow Camera", fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(
                             onClick = onImportGallery,
                             shape = RoundedCornerShape(999.dp),
-                            border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong)
+                            border = BorderStroke(1.dp, FazaDocStudioColors.BorderStrong),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Gallery", color = Color.White, fontFamily = OutfitFontFamily)
                         }
@@ -740,7 +780,7 @@ fun FazaDocCameraScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -758,10 +798,11 @@ fun FazaDocCameraScreen(
                     )
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(999.dp))
                             .background(pillColor)
                             .clickable(role = Role.Tab) { onSelectScanMode(mode) }
-                            .padding(horizontal = 15.dp, vertical = 8.dp)
+                            .padding(horizontal = 15.dp, vertical = 10.dp)
                             .testTag("faza_doc_mode_${mode.name.lowercase()}"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -771,7 +812,8 @@ fun FazaDocCameraScreen(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             fontSize = 13.sp,
                             color = textColor,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -785,10 +827,15 @@ fun FazaDocCameraScreen(
             border = BorderStroke(1.dp, FazaDocStudioColors.Border),
             modifier = Modifier.fillMaxWidth()
         ) {
+            val shutterOuterSize = if (isCompactH) 64.dp else 78.dp
+            val shutterInnerSize = if (isCompactH) 48.dp else 58.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .padding(
+                        horizontal = if (metrics.isNarrowPhone) 12.dp else 24.dp,
+                        vertical = if (isCompactH) 8.dp else 14.dp
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -812,7 +859,7 @@ fun FazaDocCameraScreen(
 
                 Box(
                     modifier = Modifier
-                        .size(78.dp)
+                        .size(shutterOuterSize)
                         .scale(shutterScale)
                         .clip(CircleShape)
                         .background(FazaDocStudioColors.Cobalt.copy(alpha = 0.22f))
@@ -827,7 +874,7 @@ fun FazaDocCameraScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(shutterInnerSize)
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
@@ -850,7 +897,7 @@ fun FazaDocCameraScreen(
                                 imageVector = Icons.Rounded.PhotoCamera,
                                 contentDescription = "Capture document",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(if (isCompactH) 22.dp else 26.dp)
                             )
                         }
                     }
@@ -866,6 +913,7 @@ fun FazaDocCameraScreen(
                 )
             }
         }
+    }
     }
 
     if (showScannerSettings) {
@@ -883,7 +931,10 @@ fun FazaDocCameraScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = palette.surfaceElevated,
@@ -1004,6 +1055,7 @@ private fun StudioCircleAction(
     )
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(44.dp)
             .clip(CircleShape)
             .background(bgColor)
@@ -1037,6 +1089,7 @@ private fun DockSideAction(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(16.dp))
             .background(if (active) FazaDocStudioColors.PillActive.copy(alpha = 0.65f) else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1055,7 +1108,9 @@ private fun DockSideAction(
             fontSize = 11.sp,
             letterSpacing = 0.8.sp,
             fontWeight = FontWeight.SemiBold,
-            color = tint
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -9,7 +9,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,12 +20,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Compare
@@ -69,6 +76,8 @@ import com.example.photos.PhotoResizeEngine
 import com.example.photos.PhotoSourceInfo
 import com.example.photos.ResizedPreviewResult
 import com.example.photos.SavedResizedPhotoResult
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 import kotlin.math.roundToInt
@@ -84,6 +93,7 @@ enum class ShareImageChoice {
     ORIGINAL
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoPreviewComparisonCard(
     source: PhotoSourceInfo,
@@ -105,6 +115,15 @@ fun PhotoPreviewComparisonCard(
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
         modifier = modifier.fillMaxWidth()
     ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackStats = metrics.isNarrowPhone || metrics.isLargeFont
+        val previewHeight = when {
+            metrics.isTabletOrFoldable -> 290.dp
+            metrics.isNarrowPhone -> 200.dp
+            else -> 236.dp
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -112,39 +131,80 @@ fun PhotoPreviewComparisonCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Segmented Preview Mode Selector
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val tabs = listOf(
-                    ResizePreviewTab.RESIZED to stringResource(R.string.photo_resize_tab_resized),
-                    ResizePreviewTab.ORIGINAL to stringResource(R.string.photo_resize_tab_original),
-                    ResizePreviewTab.COMPARE to stringResource(R.string.photo_resize_tab_compare)
-                )
-                tabs.forEach { (tab, label) ->
-                    val selected = activeTab == tab
-                    Surface(
-                        onClick = { onSelectTab(tab) },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) cs.primary else cs.surfaceContainerLow,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 40.dp)
-                            .testTag("photo_resize_preview_tab_${tab.name.lowercase()}")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+            val tabs = listOf(
+                ResizePreviewTab.RESIZED to stringResource(R.string.photo_resize_tab_resized),
+                ResizePreviewTab.ORIGINAL to stringResource(R.string.photo_resize_tab_original),
+                ResizePreviewTab.COMPARE to stringResource(R.string.photo_resize_tab_compare)
+            )
+            if (stackStats) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEach { (tab, label) ->
+                        val selected = activeTab == tab
+                        Surface(
+                            onClick = { onSelectTab(tab) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) cs.primary else cs.surfaceContainerLow,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("photo_resize_preview_tab_${tab.name.lowercase()}")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEach { (tab, label) ->
+                        val selected = activeTab == tab
+                        Surface(
+                            onClick = { onSelectTab(tab) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) cs.primary else cs.surfaceContainerLow,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("photo_resize_preview_tab_${tab.name.lowercase()}")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -154,7 +214,7 @@ fun PhotoPreviewComparisonCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(236.dp)
+                    .height(previewHeight)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF0E0B0C)),
                 contentAlignment = Alignment.Center
@@ -301,44 +361,47 @@ fun PhotoPreviewComparisonCard(
             }
 
             // Original vs Estimated Resized Stats Strip
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                DimensionStatTile(
-                    label = stringResource(R.string.photo_resize_original_label),
-                    dimensions = "${source.originalWidth} × ${source.originalHeight}",
-                    sizeText = "${PhotoResizeEngine.formatReadableBytes(source.originalSizeBytes)} • ${source.detectedFormat.label}",
-                    deltaBadge = null,
-                    highlighted = false,
-                    modifier = Modifier.weight(1f)
-                )
-
-                val estimatedBytes = preview?.estimatedSizeBytes ?: 0L
-                val deltaBadge = remember(source.originalSizeBytes, estimatedBytes) {
-                    if (source.originalSizeBytes > 0L && estimatedBytes > 0L) {
-                        val diffPct = (((estimatedBytes - source.originalSizeBytes).toDouble() / source.originalSizeBytes.toDouble()) * 100.0).roundToInt()
-                        when {
-                            diffPct < 0 -> "${diffPct}%"
-                            diffPct > 0 -> "+${diffPct}%"
-                            else -> "0%"
-                        }
-                    } else null
-                }
-                val isSmaller = source.originalSizeBytes > 0L && estimatedBytes in 1L..source.originalSizeBytes
-
-                val effectiveWidth = preview?.width ?: targetWidth
-                val effectiveHeight = preview?.height ?: targetHeight
-                DimensionStatTile(
-                    label = stringResource(R.string.photo_resize_estimated_size_label),
-                    dimensions = "$effectiveWidth × $effectiveHeight",
-                    sizeText = "${if (estimatedBytes > 0L) PhotoResizeEngine.formatReadableBytes(estimatedBytes) else "…"} • ${outputFormat.label}",
-                    deltaBadge = deltaBadge,
-                    isSmaller = isSmaller,
-                    highlighted = true,
-                    modifier = Modifier.weight(1f)
-                )
+            val estimatedBytes = preview?.estimatedSizeBytes ?: 0L
+            val deltaBadge = remember(source.originalSizeBytes, estimatedBytes) {
+                if (source.originalSizeBytes > 0L && estimatedBytes > 0L) {
+                    val diffPct = (((estimatedBytes - source.originalSizeBytes).toDouble() / source.originalSizeBytes.toDouble()) * 100.0).roundToInt()
+                    when {
+                        diffPct < 0 -> "${diffPct}%"
+                        diffPct > 0 -> "+${diffPct}%"
+                        else -> "0%"
+                    }
+                } else null
             }
+            val isSmaller = source.originalSizeBytes > 0L && estimatedBytes in 1L..source.originalSizeBytes
+            val effectiveWidth = preview?.width ?: targetWidth
+            val effectiveHeight = preview?.height ?: targetHeight
+
+            AdaptiveSplitOrStack(
+                shouldStack = stackStats,
+                spacing = 10.dp,
+                first = { tileMod ->
+                    DimensionStatTile(
+                        label = stringResource(R.string.photo_resize_original_label),
+                        dimensions = "${source.originalWidth} × ${source.originalHeight}",
+                        sizeText = "${PhotoResizeEngine.formatReadableBytes(source.originalSizeBytes)} • ${source.detectedFormat.label}",
+                        deltaBadge = null,
+                        highlighted = false,
+                        modifier = tileMod
+                    )
+                },
+                second = { tileMod ->
+                    DimensionStatTile(
+                        label = stringResource(R.string.photo_resize_estimated_size_label),
+                        dimensions = "$effectiveWidth × $effectiveHeight",
+                        sizeText = "${if (estimatedBytes > 0L) PhotoResizeEngine.formatReadableBytes(estimatedBytes) else "…"} • ${outputFormat.label}",
+                        deltaBadge = deltaBadge,
+                        isSmaller = isSmaller,
+                        highlighted = true,
+                        modifier = tileMod
+                    )
+                }
+            )
+        }
         }
     }
 }
@@ -470,14 +533,22 @@ fun PhotoShareOptionsSheet(
         containerColor = cs.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 580.dp)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = metrics.horizontalPadding)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -549,7 +620,7 @@ fun PhotoShareOptionsSheet(
                 shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("photo_resize_confirm_share_button")
             ) {
                 if (isPreparingShare) {
@@ -559,7 +630,12 @@ fun PhotoShareOptionsSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.photo_resize_preparing_share), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = stringResource(R.string.photo_resize_preparing_share),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Share,
@@ -567,9 +643,15 @@ fun PhotoShareOptionsSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.photo_resize_share_cta), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = stringResource(R.string.photo_resize_share_cta),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
+        }
         }
     }
 }
@@ -625,7 +707,8 @@ private fun ShareChoiceCard(
                     fontFamily = JetBrainsMonoFamily,
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -650,14 +733,22 @@ fun PhotoSavedSuccessSheet(
         containerColor = cs.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val stackButtons = metrics.isNarrowPhone || metrics.isLargeFont
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 580.dp)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = metrics.horizontalPadding)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -732,37 +823,49 @@ fun PhotoSavedSuccessSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onDone,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("photo_resize_saved_done_button")
-                ) {
-                    Text(stringResource(R.string.photo_resize_saved_done), fontWeight = FontWeight.SemiBold)
+            AdaptiveSplitOrStack(
+                shouldStack = stackButtons,
+                spacing = 10.dp,
+                first = { btnMod ->
+                    OutlinedButton(
+                        onClick = onDone,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("photo_resize_saved_done_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.photo_resize_saved_done),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                second = { btnMod ->
+                    Button(
+                        onClick = onShareNow,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = btnMod
+                            .heightIn(min = 48.dp)
+                            .testTag("photo_resize_saved_share_now_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.photo_resize_saved_share_now),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                Button(
-                    onClick = onShareNow,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .height(50.dp)
-                        .testTag("photo_resize_saved_share_now_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.photo_resize_saved_share_now), fontWeight = FontWeight.SemiBold)
-                }
-            }
+            )
+        }
         }
     }
 }

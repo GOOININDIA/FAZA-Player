@@ -4,9 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -38,10 +43,12 @@ import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveAmbientHeaderBackdrop
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.StaggeredEntrance
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.FazaCrimsonContainer
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -52,10 +59,12 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+
         ExpressiveAmbientHeaderBackdrop(
             tone = BentoTone.LAVENDER,
             modifier = Modifier.align(Alignment.TopCenter)
@@ -64,14 +73,15 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .displayCutoutPadding(),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 24.dp,
+                start = metrics.horizontalPadding,
+                end = metrics.horizontalPadding,
+                top = 12.dp,
                 bottom = bottomContentPadding.calculateBottomPadding()
             ),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Fresh & Clean Screen Header
             item(key = "settings_title") {
@@ -80,15 +90,18 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Settings",
+                        text = stringResource(R.string.settings_screen_title),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Customize appearance, engine & playback",
+                        text = stringResource(R.string.settings_screen_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -99,8 +112,8 @@ fun SettingsScreen(
                     FreshActionCard(
                         tone = BentoTone.SKY_BLUE,
                         icon = Icons.Rounded.RocketLaunch,
-                        title = "About & Updates",
-                        subtitle = "FAZA Player ${BuildConfig.VERSION_NAME} • Releases & license",
+                        title = stringResource(R.string.settings_about_title),
+                        subtitle = stringResource(R.string.settings_about_subtitle, BuildConfig.VERSION_NAME),
                         circularIconBadge = true,
                         showStatusDot = true,
                         statusDotColor = MaterialTheme.colorScheme.primary,
@@ -115,10 +128,10 @@ fun SettingsScreen(
                 StaggeredEntrance(index = 1) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Appearance & Playback",
+                            text = stringResource(R.string.settings_section_appearance_playback),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -129,17 +142,17 @@ fun SettingsScreen(
                         FreshActionCard(
                             tone = BentoTone.LAVENDER,
                             icon = Icons.Rounded.Palette,
-                            title = "Look & feel",
-                            subtitle = "Theme, accent & dark mode",
+                            title = stringResource(R.string.settings_look_and_feel_title),
+                            subtitle = stringResource(R.string.settings_look_and_feel_subtitle),
                             circularIconBadge = false,
                             onClick = onOpenLookAndFeel,
                             testTag = "settings_group_appearance"
                         ) { palette ->
-                            Row(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 56.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .padding(start = if (metrics.isNarrowPhone) 0.dp else 56.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 val swatchEntries = listOf(
@@ -173,8 +186,8 @@ fun SettingsScreen(
                         FreshActionCard(
                             tone = BentoTone.ICE_CYAN,
                             icon = Icons.Rounded.Bolt,
-                            title = "HW Engine",
-                            subtitle = "MediaCodec hardware decoder",
+                            title = stringResource(R.string.settings_hw_engine_title),
+                            subtitle = stringResource(R.string.settings_hw_engine_subtitle),
                             circularIconBadge = true,
                             onClick = onOpenHwEngine,
                             testTag = "settings_group_hw_settings"
@@ -184,8 +197,8 @@ fun SettingsScreen(
                         FreshActionCard(
                             tone = BentoTone.WARM_PEACH,
                             icon = Icons.Rounded.Tune,
-                            title = "Player",
-                            subtitle = "Gestures, controls & subtitles",
+                            title = stringResource(R.string.settings_player_title),
+                            subtitle = stringResource(R.string.settings_player_subtitle),
                             circularIconBadge = false,
                             onClick = onOpenPlayerUiSettings,
                             testTag = "open_player_ui_settings_row"

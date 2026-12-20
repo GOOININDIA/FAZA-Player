@@ -16,10 +16,12 @@ android {
     applicationId = "apk.faza.go"
     minSdk = 24
     targetSdk = 36
-    versionCode = 90
-    versionName = "v1.6 (BETA)"
+    versionCode = 91
+    versionName = "v1.7 (BETA)"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("String", "FAZA_TRAIN_API_BASE_URL", "\"https://irctc1.p.rapidapi.com\"")
+    buildConfigField("String", "FAZA_TRAIN_API_HOST", "\"irctc1.p.rapidapi.com\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

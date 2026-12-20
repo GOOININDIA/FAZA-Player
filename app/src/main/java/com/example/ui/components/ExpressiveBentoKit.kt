@@ -31,13 +31,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -604,7 +607,7 @@ fun ExpressiveBentoCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(
+                    AutoFitText(
                         text = title,
                         fontFamily = OutfitFontFamily,
                         fontSize = 18.sp,
@@ -612,8 +615,8 @@ fun ExpressiveBentoCard(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp,
                         color = palette.onContainer,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        minVisualSizeDp = 10.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
@@ -621,7 +624,9 @@ fun ExpressiveBentoCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.subtitle,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = true,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     if (extraBottomContent != null) {
@@ -739,13 +744,12 @@ fun FreshActionCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
+                            AutoFitText(
                                 text = title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.onContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                minVisualSizeDp = 10.dp,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (showStatusDot) {
@@ -762,7 +766,9 @@ fun FreshActionCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.subtitle,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = true,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -771,13 +777,12 @@ fun FreshActionCard(
                             shape = RoundedCornerShape(999.dp),
                             color = palette.pillBg
                         ) {
-                            Text(
+                            AutoFitText(
                                 text = trailingBadgeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.pillText,
-                                maxLines = 1,
-                                softWrap = false,
+                                minVisualSizeDp = 7.5.dp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -827,7 +832,7 @@ fun FreshMonoBadge(
         ),
         modifier = modifier
     ) {
-        Text(
+        AutoFitText(
             text = text,
             fontFamily = SplineSansMonoFamily,
             fontSize = 12.sp,
@@ -837,9 +842,8 @@ fun FreshMonoBadge(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            minVisualSizeDp = 7.5.dp,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
         )
     }
 }
@@ -852,12 +856,15 @@ fun FreshSectionLabel(
     title: String,
     modifier: Modifier = Modifier
 ) {
-    Text(
+    AutoFitText(
         text = title,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 4.dp)
+        minVisualSizeDp = 8.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
     )
 }
 
@@ -917,9 +924,9 @@ fun FreshSubScreenHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             shape = CircleShape,
@@ -933,7 +940,7 @@ fun FreshSubScreenHeader(
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .then(if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier)
             ) {
                 Icon(
@@ -949,27 +956,32 @@ fun FreshSubScreenHeader(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
+            AutoFitText(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                minVisualSizeDp = 11.dp,
+                modifier = Modifier.fillMaxWidth()
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
         if (!badgeText.isNullOrBlank()) {
-            FreshMonoBadge(text = badgeText)
+            FreshMonoBadge(
+                text = badgeText,
+                modifier = Modifier.widthIn(max = 110.dp)
+            )
         }
 
         if (trailingContent != null) {
@@ -1101,11 +1113,12 @@ fun ExpressiveEmptyStateCard(
                         color = palette.badgeBg,
                         border = BorderStroke(1.dp, palette.border)
                     ) {
-                        Text(
+                        AutoFitText(
                             text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.onContainer,
+                            minVisualSizeDp = 8.dp,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
                         )
                     }
@@ -1113,14 +1126,16 @@ fun ExpressiveEmptyStateCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
+                AutoFitText(
                     text = title,
                     fontFamily = OutfitFontFamily,
                     fontSize = 22.sp,
                     lineHeight = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.onContainer,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    minVisualSizeDp = 11.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

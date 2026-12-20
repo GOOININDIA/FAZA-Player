@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -60,14 +61,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.BookmarkAdded
-import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
 import androidx.compose.material.icons.rounded.Coffee
@@ -151,7 +152,6 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.local.VideoBookmarkEntity
 import com.example.data.model.BreakSettings
 import com.example.data.model.BreakTriggerMode
 import com.example.data.model.CustomAudioCodecProfile
@@ -165,6 +165,8 @@ import com.example.data.model.SubtitleStylePreset
 import com.example.data.model.VideoEqPreset
 import com.example.data.model.VideoEqualizerSettings
 import com.example.data.model.VideoItem
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.AutoFitText
 import com.example.ui.components.ChannelWatermarkLayout
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
@@ -220,14 +222,11 @@ fun VideoPlayerScreen(
     onSetMiniPlayer: (Boolean) -> Unit = {},
     gestureTutorialCompleted: Boolean = true,
     onCompleteGestureTutorial: () -> Unit = {},
-    videoBookmarks: List<VideoBookmarkEntity> = emptyList(),
-    onAddBookmark: (VideoItem, Long, Long, String) -> Unit = { _, _, _, _ -> },
-    onRenameBookmark: (Long, String) -> Unit = { _, _ -> },
-    onDeleteBookmark: (Long) -> Unit = {},
     videoEqualizer: VideoEqualizerSettings = VideoEqualizerSettings(),
     onUpdateVideoEqualizer: (VideoEqualizerSettings) -> Unit = {},
     continueVideoPlaying: Boolean = true,
-    continueVideoDuringCall: Boolean = false
+    continueVideoDuringCall: Boolean = false,
+    onAddPlayTime: (Long) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -236,7 +235,31 @@ fun VideoPlayerScreen(
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val latestIsMiniPlayer by rememberUpdatedState(isMiniPlayer)
     val latestOnRecordProgress by rememberUpdatedState(onRecordProgress)
+    val latestOnAddPlayTime by rememberUpdatedState(onAddPlayTime)
     val latestContinueVideoDuringCall by rememberUpdatedState(continueVideoDuringCall)
+    var pendingPlayTimeMs by remember(session) { mutableLongStateOf(0L) }
+    var lastPlayTimeSampleElapsedMs by remember(session) { mutableLongStateOf(0L) }
+
+    fun samplePlayTimeDelta(stillPlaying: Boolean) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val prev = lastPlayTimeSampleElapsedMs
+        if (prev > 0L) {
+            val delta = (nowElapsed - prev).coerceIn(0L, 5_000L)
+            if (delta > 0L) {
+                pendingPlayTimeMs += delta
+            }
+        }
+        lastPlayTimeSampleElapsedMs = if (stillPlaying) nowElapsed else 0L
+    }
+
+    fun flushPendingPlayTime(stillPlaying: Boolean) {
+        samplePlayTimeDelta(stillPlaying)
+        val toFlush = pendingPlayTimeMs
+        if (toFlush > 0L) {
+            pendingPlayTimeMs = 0L
+            latestOnAddPlayTime(toFlush)
+        }
+    }
     val videoAudioAttributes = remember {
         AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -277,16 +300,10 @@ fun VideoPlayerScreen(
         }
     }
     var activeTrackOverlayTab by remember { mutableStateOf<TrackOverlayTab?>(null) }
-    var showBookmarksOverlay by remember { mutableStateOf(false) }
     var showEqualizerOverlay by remember { mutableStateOf(false) }
     var activeEqSettings by remember { mutableStateOf(videoEqualizer) }
     LaunchedEffect(videoEqualizer) {
         activeEqSettings = videoEqualizer
-    }
-    val currentVideoBookmarks = remember(videoBookmarks, currentVideo?.uriString) {
-        val uri = currentVideo?.uriString
-        if (uri.isNullOrBlank()) emptyList()
-        else videoBookmarks.filter { it.uriString == uri }.sortedBy { it.positionMs }
     }
     var showGestureTutorial by remember { mutableStateOf(false) }
     var tutorialAutoTriggered by remember { mutableStateOf(false) }
@@ -786,6 +803,7 @@ fun VideoPlayerScreen(
                     if (exoPlayer.isPlaying && !keepPlayingForCall) {
                         exoPlayer.pause()
                     }
+                    flushPendingPlayTime(stillPlaying = exoPlayer.isPlaying)
                     val active = session.playlist.getOrNull(currentIndex)
                     if (active != null) {
                         latestOnRecordProgress(active, exoPlayer.currentPosition, exoPlayer.duration.coerceAtLeast(active.durationMs))
@@ -805,6 +823,11 @@ fun VideoPlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                if (playing) {
+                    samplePlayTimeDelta(stillPlaying = true)
+                } else {
+                    flushPendingPlayTime(stillPlaying = false)
+                }
             }
 
             override fun onPlayWhenReadyChanged(isReadyToPlay: Boolean, reason: Int) {
@@ -823,6 +846,7 @@ fun VideoPlayerScreen(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                flushPendingPlayTime(stillPlaying = exoPlayer.isPlaying)
                 val prevVideo = session.playlist.getOrNull(currentIndex)
                 if (prevVideo != null) {
                     latestOnRecordProgress(prevVideo, lastPolledPositionMs, durationMs)
@@ -894,6 +918,7 @@ fun VideoPlayerScreen(
         }
 
         onDispose {
+            runCatching { flushPendingPlayTime(stillPlaying = false) }
             runCatching {
                 val active = session.playlist.getOrNull(currentIndex)
                 if (active != null) {
@@ -957,7 +982,16 @@ fun VideoPlayerScreen(
                 if (dur > 0L && durationMs != dur) durationMs = dur
 
                 val videoId = currentVideo?.id
-                if (videoId != null && exoPlayer.isPlaying && breakSettings.enabled && latestIsLandscape) {
+                val isActuallyPlaying = runCatching { exoPlayer.isPlaying }.getOrDefault(false)
+                if (isActuallyPlaying) {
+                    samplePlayTimeDelta(stillPlaying = true)
+                    if (pendingPlayTimeMs >= 5_000L) {
+                        flushPendingPlayTime(stillPlaying = true)
+                    }
+                } else if (lastPlayTimeSampleElapsedMs > 0L || pendingPlayTimeMs > 0L) {
+                    flushPendingPlayTime(stillPlaying = false)
+                }
+                if (videoId != null && isActuallyPlaying && breakSettings.enabled && latestIsLandscape) {
                     if (breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL) {
                         accumulatedWatchMs += pollStepMs
                         val targetIntervalMs = if (snoozeNextBreakIntervalMs > 0L) {
@@ -975,7 +1009,6 @@ fun VideoPlayerScreen(
                             showSpeedOverlay = false
                             showExtraVolumeOverlay = false
                             activeTrackOverlayTab = null
-                            showBookmarksOverlay = false
                             showEqualizerOverlay = false
                             isBreakActive = true
                             BreakTimerNotificationManager.showBreakPausedNotification(
@@ -1004,7 +1037,6 @@ fun VideoPlayerScreen(
                             showSpeedOverlay = false
                             showExtraVolumeOverlay = false
                             activeTrackOverlayTab = null
-                            showBookmarksOverlay = false
                             showEqualizerOverlay = false
                             isBreakActive = true
                             BreakTimerNotificationManager.showBreakPausedNotification(
@@ -1050,7 +1082,6 @@ fun VideoPlayerScreen(
         showSpeedOverlay,
         showExtraVolumeOverlay,
         activeTrackOverlayTab,
-        showBookmarksOverlay,
         showEqualizerOverlay,
         isHorizontalScrubbing,
         isGestureInProgress,
@@ -1064,7 +1095,6 @@ fun VideoPlayerScreen(
             !showSpeedOverlay &&
             !showExtraVolumeOverlay &&
             activeTrackOverlayTab == null &&
-            !showBookmarksOverlay &&
             !showEqualizerOverlay &&
             !isHorizontalScrubbing &&
             !isGestureInProgress
@@ -1130,7 +1160,6 @@ fun VideoPlayerScreen(
         showSpeedOverlay = false
         showExtraVolumeOverlay = false
         activeTrackOverlayTab = null
-        showBookmarksOverlay = false
         showEqualizerOverlay = false
         wasPlayingBeforeTutorial = exoPlayer.isPlaying || exoPlayer.playWhenReady
         if (exoPlayer.isPlaying) {
@@ -1156,9 +1185,6 @@ fun VideoPlayerScreen(
             }
             showEqualizerOverlay -> {
                 showEqualizerOverlay = false
-            }
-            showBookmarksOverlay -> {
-                showBookmarksOverlay = false
             }
             activeTrackOverlayTab != null -> {
                 activeTrackOverlayTab = null
@@ -1493,7 +1519,6 @@ fun VideoPlayerScreen(
                             val locked = latestControlsLocked
                             val breakActive = latestIsBreakActive
                             val hasOpenOverlay = showEqualizerOverlay ||
-                                showBookmarksOverlay ||
                                 activeTrackOverlayTab != null ||
                                 showSpeedOverlay ||
                                 showExtraVolumeOverlay
@@ -1830,7 +1855,6 @@ fun VideoPlayerScreen(
                                         lastSingleTapTimeMs = 0L
                                         when {
                                             showEqualizerOverlay -> showEqualizerOverlay = false
-                                            showBookmarksOverlay -> showBookmarksOverlay = false
                                             activeTrackOverlayTab != null -> activeTrackOverlayTab = null
                                             showSpeedOverlay -> showSpeedOverlay = false
                                             showExtraVolumeOverlay -> showExtraVolumeOverlay = false
@@ -2205,10 +2229,11 @@ fun VideoPlayerScreen(
                                 fontSize = (nextTextSizeSp * 0.85f).coerceIn(8f, 22f).sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
+                            AutoFitText(
                                 text = nextVideo.displayName,
                                 color = Color.White.copy(alpha = 0.92f),
                                 fontSize = nextTextSizeSp.sp,
+                                minVisualSizeDp = 7.5.dp,
                                 modifier = Modifier.widthIn(max = effectiveNextVideoMaxWidth)
                             )
                         }
@@ -2266,8 +2291,6 @@ fun VideoPlayerScreen(
             hasSubtitles = subtitleTracks.isNotEmpty(),
             activeTrackOverlayTab = activeTrackOverlayTab,
             activeResizeMode = activeResizeMode,
-            bookmarkPositionsMs = currentVideoBookmarks.map { it.positionMs },
-            showBookmarksOverlay = showBookmarksOverlay,
             equalizerEnabled = activeEqSettings.enabled,
             equalizerPresetLabel = activeEqSettings.preset.shortLabel,
             showEqualizerOverlay = showEqualizerOverlay,
@@ -2279,7 +2302,6 @@ fun VideoPlayerScreen(
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
                 activeTrackOverlayTab = null
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 controlsLocked = true
             },
@@ -2304,31 +2326,10 @@ fun VideoPlayerScreen(
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
                 activeTrackOverlayTab = null
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 onSetMiniPlayer(true)
             },
             onOpenGestureTutorial = openGestureTutorialManually,
-            onQuickAddBookmark = {
-                currentVideo?.let { video ->
-                    val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                    val dur = exoPlayer.duration.takeIf { it > 0L } ?: durationMs
-                    onAddBookmark(video, pos, dur, "")
-                    val ts = formatDuration(pos, dur >= 3_600_000L)
-                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                        label = context.getString(R.string.bookmark_saved_toast, ts),
-                        icon = Icons.Rounded.BookmarkAdded
-                    )
-                    gestureFeedbackToken++
-                }
-            },
-            onToggleBookmarksOverlay = {
-                showSpeedOverlay = false
-                showExtraVolumeOverlay = false
-                activeTrackOverlayTab = null
-                showEqualizerOverlay = false
-                showBookmarksOverlay = !showBookmarksOverlay
-            },
             onToggleOrientation = {
                 val target = if (metrics.isLandscape) {
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -2393,7 +2394,6 @@ fun VideoPlayerScreen(
             onToggleSpeedOverlay = {
                 activeTrackOverlayTab = null
                 showExtraVolumeOverlay = false
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 showSpeedOverlay = !showSpeedOverlay
             },
@@ -2401,20 +2401,17 @@ fun VideoPlayerScreen(
                 activeTrackOverlayTab = null
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
-                showBookmarksOverlay = false
                 showEqualizerOverlay = !showEqualizerOverlay
             },
             onToggleExtraVolumeOverlay = {
                 activeTrackOverlayTab = null
                 showSpeedOverlay = false
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 showExtraVolumeOverlay = !showExtraVolumeOverlay
             },
             onOpenSubtitlesOverlay = {
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 activeTrackOverlayTab = if (activeTrackOverlayTab == TrackOverlayTab.SUBTITLES) {
                     null
@@ -2425,7 +2422,6 @@ fun VideoPlayerScreen(
             onOpenAudioOverlay = {
                 showSpeedOverlay = false
                 showExtraVolumeOverlay = false
-                showBookmarksOverlay = false
                 showEqualizerOverlay = false
                 activeTrackOverlayTab = if (activeTrackOverlayTab == TrackOverlayTab.AUDIO) {
                     null
@@ -2452,7 +2448,6 @@ fun VideoPlayerScreen(
         val hasBlockingOverlay = showSpeedOverlay ||
             showExtraVolumeOverlay ||
             activeTrackOverlayTab != null ||
-            showBookmarksOverlay ||
             showEqualizerOverlay
         val restartBottomOffset by animateDpAsState(
             targetValue = if (controlsVisible && playerUi.showOnScreenControls && !controlsLocked) {
@@ -2497,10 +2492,12 @@ fun VideoPlayerScreen(
                 color = Color(0xFF10151F).copy(alpha = 0.88f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                 shadowElevation = 8.dp,
-                modifier = Modifier.testTag("player_quick_restart_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("player_quick_restart_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -2652,42 +2649,6 @@ fun VideoPlayerScreen(
             onDismiss = { activeTrackOverlayTab = null }
         )
 
-        // 6D. VIDEO TIMESTAMP BOOKMARKS OVERLAY (Save, Jump, Rename, Delete)
-        VideoBookmarksOverlay(
-            visible = showBookmarksOverlay && !controlsLocked && !isBreakActive,
-            bookmarks = currentVideoBookmarks,
-            currentPositionMs = currentPositionMs,
-            durationMs = durationMs,
-            onAddBookmark = { posMs, label ->
-                currentVideo?.let { video ->
-                    val dur = exoPlayer.duration.takeIf { it > 0L } ?: durationMs
-                    onAddBookmark(video, posMs, dur, label)
-                    val ts = formatDuration(posMs, dur >= 3_600_000L)
-                    gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                        label = context.getString(R.string.bookmark_saved_toast, ts),
-                        icon = Icons.Rounded.BookmarkAdded
-                    )
-                    gestureFeedbackToken++
-                }
-            },
-            onJumpToBookmark = { bookmark ->
-                val target = bookmark.positionMs.coerceIn(0L, durationMs.coerceAtLeast(bookmark.positionMs))
-                currentPositionMs = target
-                lastPolledPositionMs = target
-                exoPlayer.seekTo(target)
-                showBookmarksOverlay = false
-                val ts = formatDuration(target, durationMs >= 3_600_000L)
-                gestureFeedback = PlayerGestureFeedback.StatusBadge(
-                    label = context.getString(R.string.bookmark_jumped_toast, ts),
-                    icon = Icons.Rounded.Bookmarks
-                )
-                gestureFeedbackToken++
-            },
-            onRenameBookmark = onRenameBookmark,
-            onDeleteBookmark = onDeleteBookmark,
-            onDismiss = { showBookmarksOverlay = false }
-        )
-
         // 6E. VIDEO AUDIO EQUALIZER OVERLAY (Presets, 5-Band Faders, Bass Boost)
         VideoEqualizerOverlay(
             visible = showEqualizerOverlay && !controlsLocked && !isBreakActive,
@@ -2804,21 +2765,27 @@ fun VideoPlayerScreen(
 
         // 8. Playback Error Card (Unsupported format / codec)
         if (playerErrorMessage != null) {
+            val isLargeFont = LocalDensity.current.fontScale >= 1.35f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.85f))
-                    .padding(24.dp),
+                    .displayCutoutPadding()
+                    .padding(20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                    modifier = Modifier.widthIn(max = metrics.errorCardMaxWidth)
+                    modifier = Modifier
+                        .widthIn(max = metrics.errorCardMaxWidth)
+                        .fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(22.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
@@ -2830,7 +2797,8 @@ fun VideoPlayerScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "Playback Issue",
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -2840,18 +2808,39 @@ fun VideoPlayerScreen(
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (nextVideo != null) {
-                                Button(onClick = {
-                                    playerErrorMessage = null
-                                    exoPlayer.seekToNextMediaItem()
-                                    exoPlayer.prepare()
-                                    exoPlayer.play()
-                                }) {
-                                    Text("Next Video")
+                        if (nextVideo != null) {
+                            AdaptiveSplitOrStack(
+                                shouldStack = metrics.isNarrowWidth || isLargeFont,
+                                spacing = 10.dp,
+                                first = { btnMod ->
+                                    Button(
+                                        onClick = {
+                                            playerErrorMessage = null
+                                            exoPlayer.seekToNextMediaItem()
+                                            exoPlayer.prepare()
+                                            exoPlayer.play()
+                                        },
+                                        modifier = btnMod.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Next Video")
+                                    }
+                                },
+                                second = { btnMod ->
+                                    OutlinedButton(
+                                        onClick = onClose,
+                                        modifier = btnMod.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Close Player")
+                                    }
                                 }
-                            }
-                            OutlinedButton(onClick = onClose) {
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick = onClose,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
                                 Text("Close Player")
                             }
                         }
@@ -3008,6 +2997,7 @@ private fun AutomaticBreakOverlay(
     ) {
         val isCompactLandscape = maxHeight < 440.dp && maxWidth > maxHeight
         val isTablet = minOf(maxWidth, maxHeight) >= 600.dp
+        val isLargeFont = LocalDensity.current.fontScale >= 1.35f
         val ringSize = when {
             isCompactLandscape -> 114.dp
             isTablet -> 152.dp
@@ -3026,10 +3016,13 @@ private fun AutomaticBreakOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = if (isCompactLandscape) 540.dp else if (isTablet) 410.dp else 348.dp)
+                .heightIn(max = (maxHeight - 24.dp).coerceAtLeast(200.dp))
         ) {
             if (isCompactLandscape) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
@@ -3111,15 +3104,48 @@ private fun AutomaticBreakOverlay(
                             color = Color.White.copy(alpha = 0.72f)
                         )
                         Spacer(modifier = Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        if (isRecurring) {
+                            AdaptiveSplitOrStack(
+                                shouldStack = isLargeFont,
+                                spacing = 8.dp,
+                                first = { btnMod ->
+                                    Button(
+                                        onClick = onSkipBreak,
+                                        modifier = btnMod
+                                            .heightIn(min = 48.dp)
+                                            .testTag("skip_break_button"),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text(
+                                            text = primaryButtonText,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                },
+                                second = { btnMod ->
+                                    OutlinedButton(
+                                        onClick = onSnoozeBreak,
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                        modifier = btnMod
+                                            .heightIn(min = 48.dp)
+                                            .testTag("snooze_break_button"),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.break_notif_action_snooze),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+                                }
+                            )
+                        } else {
                             Button(
                                 onClick = onSkipBreak,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("skip_break_button"),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
@@ -3129,28 +3155,14 @@ private fun AutomaticBreakOverlay(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            if (isRecurring) {
-                                OutlinedButton(
-                                    onClick = onSnoozeBreak,
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("snooze_break_button"),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.break_notif_action_snooze),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             } else {
                 Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3242,7 +3254,7 @@ private fun AutomaticBreakOverlay(
                         onClick = onSkipBreak,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("skip_break_button"),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -3260,7 +3272,7 @@ private fun AutomaticBreakOverlay(
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("snooze_break_button"),
                             shape = RoundedCornerShape(16.dp)
                         ) {

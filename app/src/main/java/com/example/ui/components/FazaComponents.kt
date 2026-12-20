@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.Toast
 import java.io.File
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -40,15 +41,20 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -78,6 +84,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -258,17 +265,23 @@ fun FloatingBottomNavBar(
     }
     val shellBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.72f else 0.55f)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
+        val isCompactBarWidth = maxWidth < 360.dp
+        val isExtraLargeFont = density.fontScale >= 1.5f
+        val barHorizontalPadding = if (isCompactBarWidth) 4.dp else 6.dp
+        val tabSpacing = if (isCompactBarWidth) 2.dp else 4.dp
+
         Surface(
             modifier = Modifier
                 .wrapContentWidth()
-                .height(60.dp)
+                .widthIn(max = 560.dp)
+                .height(androidx.compose.ui.unit.Dp.Unspecified)
                 .testTag("floating_bottom_nav_bar"),
             shape = RoundedCornerShape(999.dp),
             color = shellBgColor,
@@ -278,7 +291,8 @@ fun FloatingBottomNavBar(
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = barHorizontalPadding, vertical = 6.dp)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -309,7 +323,7 @@ fun FloatingBottomNavBar(
                             }
                         )
                     },
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(tabSpacing),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -317,11 +331,13 @@ fun FloatingBottomNavBar(
 
                     val activeIcon = when (tab) {
                         MainTab.HOME -> Icons.Rounded.Home
+                        MainTab.WORK -> Icons.Rounded.Work
                         MainTab.ME -> Icons.Rounded.Person
                         MainTab.SETTING -> Icons.Rounded.Settings
                     }
                     val inactiveIcon = when (tab) {
                         MainTab.HOME -> Icons.Outlined.Home
+                        MainTab.WORK -> Icons.Outlined.WorkOutline
                         MainTab.ME -> Icons.Outlined.Person
                         MainTab.SETTING -> Icons.Outlined.Settings
                     }
@@ -352,10 +368,11 @@ fun FloatingBottomNavBar(
 
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
-                            .widthIn(min = 48.dp)
-                            .tabPopScale(selected = isActive)
+                            .then(
+                                Modifier.widthIn(min = 48.dp)
+                            )
                             .clip(RoundedCornerShape(999.dp))
+                            .tabPopScale(selected = isActive)
                             .background(pillBg)
                             .semantics { selected = isActive }
                             .clickable(
@@ -365,14 +382,23 @@ fun FloatingBottomNavBar(
                                     onSelectTab(tab)
                                 }
                             )
-                            .padding(horizontal = if (isActive) 18.dp else 14.dp)
+                            .padding(
+                                horizontal = when {
+                                    isActive && isCompactBarWidth && isExtraLargeFont -> 11.dp
+                                    isActive && (isExtraLargeFont || isCompactBarWidth) -> 13.dp
+                                    isActive -> 16.dp
+                                    else -> 13.dp
+                                },
+                                vertical = 14.dp
+                            )
                             .testTag("nav_tab_${tab.name.lowercase()}"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
+                        val tabLabel = stringResource(tab.labelRes)
                         Icon(
                             imageVector = if (isActive) activeIcon else inactiveIcon,
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel,
                             tint = contentColor,
                             modifier = Modifier.size(20.dp)
                         )
@@ -393,14 +419,16 @@ fun FloatingBottomNavBar(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = tab.label,
+                                val activeLabelMaxWidth = (this@BoxWithConstraints.maxWidth - 208.dp)
+                                    .coerceAtLeast(48.dp)
+                                AutoFitText(
+                                    text = tabLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = contentColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    minVisualSizeDp = 8.dp,
+                                    allowWrapFallback = false,
+                                    modifier = Modifier.widthIn(max = activeLabelMaxWidth)
                                 )
                             }
                         }
@@ -447,18 +475,23 @@ fun SettingsToggleRow(
             Spacer(modifier = Modifier.width(14.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            AutoFitText(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = cs.onSurface
+                color = cs.onSurface,
+                minVisualSizeDp = 9.5.dp,
+                modifier = Modifier.fillMaxWidth()
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant
+                    color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -566,11 +599,20 @@ fun formatFileSize(bytes: Long): String {
 }
 
 fun openExternalUrl(context: Context, url: String) {
+    val trimmed = url.trim()
+    val parsed = Uri.parse(trimmed)
+    val scheme = parsed.scheme?.lowercase(Locale.US).orEmpty()
+    if (scheme != "https" && scheme != "http") {
+        Toast.makeText(context, "Invalid link address.", Toast.LENGTH_SHORT).show()
+        return
+    }
     runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "No browser app found to open this link.", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -581,5 +623,7 @@ fun openEmailIntent(context: Context, email: String, subject: String) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "No email app found on this device.", Toast.LENGTH_SHORT).show()
     }
 }

@@ -22,26 +22,32 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,6 +94,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,11 +114,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.doc.DocExportFormat
 import com.example.doc.DocScanMode
 import com.example.doc.DocShareOptions
@@ -197,6 +206,8 @@ fun FazaDocScreen(
             galleryPickerLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
+        }.onFailure {
+            Toast.makeText(context, "Unable to open photo picker", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -204,6 +215,8 @@ fun FazaDocScreen(
         pendingImportAppendDocId = appendToDocId
         runCatching {
             pdfImportLauncher.launch(arrayOf("application/pdf"))
+        }.onFailure {
+            Toast.makeText(context, "Unable to open PDF picker", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -212,6 +225,9 @@ fun FazaDocScreen(
         val fileName = "${FazaDocPdfExporter.sanitizeFileName(doc.title)}.pdf"
         runCatching {
             cloudExportLauncher.launch(fileName)
+        }.onFailure {
+            pendingCloudExportDocId = null
+            Toast.makeText(context, "Unable to open file save dialog", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -387,8 +403,32 @@ fun FazaDocScreen(
                                     shadowRemoval = shadow
                                 )
                             },
-                            onOpenCrop = { viewModel.openCropForExistingPage(doc.id, pageIdx) },
-                            onOpenRearrange = { rearrangeDocId = doc.id },
+                            onOpenCrop = { filter, enhancement, darkness, shadow, rot ->
+                                viewModel.savePageAndOpenCrop(
+                                    docId = doc.id,
+                                    pageIndex = pageIdx,
+                                    filter = filter,
+                                    enhancement = enhancement,
+                                    darkness = darkness,
+                                    shadowRemoval = shadow,
+                                    rotationDegrees = rot
+                                )
+                            },
+                            onOpenRearrange = { filter, enhancement, darkness, shadow, rot ->
+                                if (page != null) {
+                                    viewModel.reprocessExistingPage(
+                                        docId = doc.id,
+                                        pageIndex = pageIdx,
+                                        cropQuad = page.cropQuad,
+                                        filter = filter,
+                                        rotationDegrees = rot,
+                                        enhancement = enhancement,
+                                        darkness = darkness,
+                                        shadowRemoval = shadow
+                                    )
+                                }
+                                rearrangeDocId = doc.id
+                            },
                             onDone = { viewModel.openDocument(doc.id) },
                             onBack = { viewModel.openDocument(doc.id) }
                         )
@@ -505,8 +545,8 @@ fun FazaDocScreen(
                 onShare = { opts ->
                     shareOptionsState = opts
                     shareSheetDocId = null
-                    viewModel.exportAndRun(shareDoc.id, opts) { file, mime ->
-                        FazaDocPdfExporter.launchShareIntent(context, file, mime, shareDoc.title)
+                    viewModel.exportFilesAndRun(shareDoc.id, opts) { files, mime ->
+                        FazaDocPdfExporter.launchShareIntent(context, files, mime, shareDoc.title)
                     }
                 }
             )
@@ -531,8 +571,8 @@ fun FazaDocScreen(
                     val updatedOpts = shareOptionsState.copy(qualityLevel = quality, highCompression = highComp)
                     shareOptionsState = updatedOpts
                     compressDocId = null
-                    viewModel.exportAndRun(compressDoc.id, updatedOpts) { file, mime ->
-                        FazaDocPdfExporter.launchShareIntent(context, file, mime, compressDoc.title)
+                    viewModel.exportFilesAndRun(compressDoc.id, updatedOpts) { files, mime ->
+                        FazaDocPdfExporter.launchShareIntent(context, files, mime, compressDoc.title)
                     }
                 }
             )
@@ -738,11 +778,25 @@ private fun FazaDocLibraryHome(
         exitSelectionMode()
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.canvas)
+            .displayCutoutPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val gridCols = metrics.adaptiveGridColumns(
+            minCellWidth = 154.dp,
+            minCols = if (metrics.isNarrowPhone && metrics.isExtraLargeFont) 1 else 2,
+            maxCols = 4
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 880.dp)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -769,9 +823,9 @@ private fun FazaDocLibraryHome(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FazaDocHeaderIconPill(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -800,7 +854,8 @@ private fun FazaDocLibraryHome(
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary,
-                            maxLines = 1,
+                            maxLines = 2,
+                            softWrap = true,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -934,7 +989,7 @@ private fun FazaDocLibraryHome(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = metrics.horizontalPadding)
                         .padding(bottom = 10.dp)
                         .testTag("faza_doc_search_input")
                 )
@@ -952,7 +1007,7 @@ private fun FazaDocLibraryHome(
                     onScanIdCard = { onOpenCameraWithMode(DocScanMode.ID_CARD) },
                     onImportGallery = onImportGallery,
                     onImportPdf = onImportPdf,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
                 )
             }
 
@@ -961,7 +1016,7 @@ private fun FazaDocLibraryHome(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -987,10 +1042,12 @@ private fun FazaDocLibraryHome(
                         color = bgColor,
                         shadowElevation = if (selected || palette.isDark) 0.dp else 1.dp,
                         border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier.tabPopScale(selected)
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .tabPopScale(selected)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -999,7 +1056,9 @@ private fun FazaDocLibraryHome(
                                 fontFamily = OutfitFontFamily,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) Color.White else palette.textPrimary
+                                color = if (selected) Color.White else palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (count > 0) {
                                 Text(
@@ -1019,10 +1078,12 @@ private fun FazaDocLibraryHome(
                     shape = RoundedCornerShape(999.dp),
                     color = palette.accentContainer.copy(alpha = if (palette.isDark) 0.55f else 0.7f),
                     border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
-                    modifier = Modifier.testTag("faza_doc_add_folder_chip")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("faza_doc_add_folder_chip")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -1048,7 +1109,7 @@ private fun FazaDocLibraryHome(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                        .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1058,7 +1119,12 @@ private fun FazaDocLibraryHome(
                         fontSize = 11.sp,
                         letterSpacing = 0.8.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = palette.textMuted
+                        color = palette.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
                     )
 
                     Surface(
@@ -1073,10 +1139,12 @@ private fun FazaDocLibraryHome(
                         shape = RoundedCornerShape(999.dp),
                         color = palette.surface,
                         border = BorderStroke(1.dp, palette.hairline),
-                        modifier = Modifier.testTag("faza_doc_cycle_view_mode")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("faza_doc_cycle_view_mode")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -1099,7 +1167,9 @@ private fun FazaDocLibraryHome(
                                 fontFamily = OutfitFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1112,7 +1182,8 @@ private fun FazaDocLibraryHome(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 18.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp)
                         .padding(bottom = 86.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1130,9 +1201,9 @@ private fun FazaDocLibraryHome(
                 when (viewMode) {
                     DocViewMode.GRID -> {
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Fixed(gridCols),
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 112.dp),
+                            contentPadding = PaddingValues(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 8.dp, bottom = 112.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -1164,7 +1235,7 @@ private fun FazaDocLibraryHome(
                     DocViewMode.LIST, DocViewMode.COMPACT -> {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 112.dp),
+                            contentPadding = PaddingValues(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 8.dp, bottom = 112.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(filteredDocs, key = { it.id }) { doc ->
@@ -1343,6 +1414,7 @@ private fun FazaDocLibraryHome(
             includeNavigationBarsPadding = true,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+        }
     }
 
     if (showBatchMoveDialog && selectedDocIds.isNotEmpty()) {
@@ -1366,7 +1438,10 @@ private fun FazaDocLibraryHome(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     folders.forEach { folderName ->
                         Surface(
                             onClick = {
@@ -1434,14 +1509,19 @@ private fun FazaDocLibraryHome(
                 )
             },
             text = {
-                Text(
-                    text = "Permanently remove ${selectedDocIds.size} selected document(s) and all their pages? This cannot be undone.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Permanently remove ${selectedDocIds.size} selected document(s) and all their pages? This cannot be undone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDeleteDialog = false }) {
+                TextButton(
+                    onClick = { showBatchDeleteDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel", color = palette.textSecondary)
                 }
             },
@@ -1457,7 +1537,8 @@ private fun FazaDocLibraryHome(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.danger,
                         contentColor = Color.White
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Delete", fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold)
                 }
@@ -1526,7 +1607,7 @@ private fun DocumentListCard(
             ) {
                 if (document.coverPath != null) {
                     AsyncImage(
-                        model = File(document.coverPath!!),
+                        model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
                         contentDescription = document.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1582,7 +1663,8 @@ private fun DocumentListCard(
                     text = "${formatRelativeDocTime(document.updatedAtMillis)}  ·  ${document.folderName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -1697,7 +1779,7 @@ private fun DocumentGridCard(
             ) {
                 if (document.coverPath != null) {
                     AsyncImage(
-                        model = File(document.coverPath!!),
+                        model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
                         contentDescription = document.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1767,8 +1849,9 @@ private fun DocumentGridCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(34.dp)
+                            .padding(2.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(Color(0xA60E131D))
                             .clickable(onClick = onMoreClick),
@@ -1868,13 +1951,22 @@ private fun FazaDocDetailScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 880.dp)
+        ) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (isPageSelectionMode) {
                 FreshSelectionTopBar(
@@ -1897,7 +1989,7 @@ private fun FazaDocDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1948,47 +2040,62 @@ private fun FazaDocDetailScreen(
                             )
                         }
 
-                        if (indexedPages.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .then(
+                                    if (metrics.availableWidth < 460.dp) {
+                                        Modifier
+                                            .widthIn(max = (metrics.availableWidth * 0.44f).coerceAtLeast(156.dp))
+                                            .horizontalScroll(rememberScrollState())
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (indexedPages.isNotEmpty()) {
+                                FazaDocHeaderIconPill(
+                                    icon = Icons.Rounded.Checklist,
+                                    contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                    palette = palette,
+                                    onClick = {
+                                        isPageSelectionMode = true
+                                        selectedPageIds = emptySet()
+                                    },
+                                    modifier = Modifier.testTag("faza_doc_detail_select_mode")
+                                )
+                            }
+
                             FazaDocHeaderIconPill(
-                                icon = Icons.Rounded.Checklist,
-                                contentDescription = stringResource(R.string.multi_select_enter_desc),
+                                icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = "Search pages",
                                 palette = palette,
+                                active = searchExpanded,
                                 onClick = {
-                                    isPageSelectionMode = true
-                                    selectedPageIds = emptySet()
+                                    searchExpanded = !searchExpanded
+                                    if (!searchExpanded) pageFilterQuery = ""
                                 },
-                                modifier = Modifier.testTag("faza_doc_detail_select_mode")
+                                modifier = Modifier.testTag("faza_doc_detail_search")
+                            )
+
+                            FazaDocHeaderIconPill(
+                                icon = Icons.Rounded.PictureAsPdf,
+                                contentDescription = "Open PDF",
+                                palette = palette,
+                                tint = palette.accentSoft,
+                                onClick = onOpenPdf,
+                                modifier = Modifier.testTag("faza_doc_detail_pdf")
+                            )
+
+                            FazaDocHeaderIconPill(
+                                icon = Icons.Rounded.MoreVert,
+                                contentDescription = "Document actions",
+                                palette = palette,
+                                onClick = onOpenDocActions,
+                                modifier = Modifier.testTag("faza_doc_detail_menu")
                             )
                         }
-
-                        FazaDocHeaderIconPill(
-                            icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = "Search pages",
-                            palette = palette,
-                            active = searchExpanded,
-                            onClick = {
-                                searchExpanded = !searchExpanded
-                                if (!searchExpanded) pageFilterQuery = ""
-                            },
-                            modifier = Modifier.testTag("faza_doc_detail_search")
-                        )
-
-                        FazaDocHeaderIconPill(
-                            icon = Icons.Rounded.PictureAsPdf,
-                            contentDescription = "Open PDF",
-                            palette = palette,
-                            tint = palette.accentSoft,
-                            onClick = onOpenPdf,
-                            modifier = Modifier.testTag("faza_doc_detail_pdf")
-                        )
-
-                        FazaDocHeaderIconPill(
-                            icon = Icons.Rounded.MoreVert,
-                            contentDescription = "Document actions",
-                            palette = palette,
-                            onClick = onOpenDocActions,
-                            modifier = Modifier.testTag("faza_doc_detail_menu")
-                        )
                     }
 
                     AnimatedVisibility(
@@ -2017,7 +2124,7 @@ private fun FazaDocDetailScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = metrics.horizontalPadding)
                                 .padding(bottom = 10.dp)
                         )
                     }
@@ -2030,8 +2137,8 @@ private fun FazaDocDetailScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = 18.dp,
-                    end = 18.dp,
+                    start = metrics.horizontalPadding,
+                    end = metrics.horizontalPadding,
                     top = 6.dp,
                     bottom = if (isPageSelectionMode) 104.dp else 12.dp
                 ),
@@ -2072,7 +2179,7 @@ private fun FazaDocDetailScreen(
                     palette = palette,
                     onCameraClick = onScanCamera,
                     onGalleryClick = onImportGallery,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding, vertical = 12.dp)
                 )
             }
         }
@@ -2104,6 +2211,7 @@ private fun FazaDocDetailScreen(
             includeNavigationBarsPadding = false,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+        }
     }
 
     if (showDeletePagesDialog && selectedPageIds.isNotEmpty()) {
@@ -2127,14 +2235,19 @@ private fun FazaDocDetailScreen(
                 )
             },
             text = {
-                Text(
-                    text = "Remove ${selectedPageIds.size} selected page(s) from \"${document.title}\"?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
+                Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Remove ${selectedPageIds.size} selected page(s) from \"${document.title}\"?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDeletePagesDialog = false }) {
+                TextButton(
+                    onClick = { showDeletePagesDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel", color = palette.textSecondary)
                 }
             },
@@ -2150,7 +2263,8 @@ private fun FazaDocDetailScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.danger,
                         contentColor = Color.White
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Delete", fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold)
                 }
@@ -2219,7 +2333,7 @@ private fun DocPageRowCard(
                 modifier = Modifier.size(width = 66.dp, height = 86.dp)
             ) {
                 AsyncImage(
-                    model = File(page.processedPath),
+                    model = rememberDocFileImageRequest(page.processedPath, page.updatedAtMillis),
                     contentDescription = "Page ${pageIndex + 1}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +47,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.AutoFitText
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -69,6 +70,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +123,8 @@ fun VideoEqualizerOverlay(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val isNarrowOrLargeFont = maxWidth < 360.dp || fontScale >= 1.35f
             val isCompactHeight = maxHeight < 470.dp
             val cardMaxWidth = if (maxWidth > 620.dp) 520.dp else 440.dp
             val scrollState = rememberScrollState()
@@ -185,14 +189,14 @@ fun VideoEqualizerOverlay(
                         Spacer(modifier = Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AutoFitText(
                                 text = stringResource(R.string.video_eq_title),
                                 color = Color.White,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                minVisualSizeDp = 9.5.dp,
+                                modifier = Modifier.fillMaxWidth()
                             )
                             val subtitleText = if (settings.enabled) {
                                 val bassSuffix = if (settings.bassBoostPercent > 0) {
@@ -204,13 +208,13 @@ fun VideoEqualizerOverlay(
                             } else {
                                 stringResource(R.string.video_eq_off_label)
                             }
-                            Text(
+                            AutoFitText(
                                 text = subtitleText,
                                 color = if (settings.enabled) accentColor else Color.White.copy(alpha = 0.56f),
                                 fontFamily = JetBrainsMonoFamily,
                                 style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                minVisualSizeDp = 7.5.dp,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
 
@@ -221,7 +225,7 @@ fun VideoEqualizerOverlay(
                             IconButton(
                                 onClick = onResetFlat,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .testTag("video_eq_reset_button")
                             ) {
                                 Icon(
@@ -246,12 +250,10 @@ fun VideoEqualizerOverlay(
                             modifier = Modifier.testTag("video_eq_master_switch")
                         )
 
-                        Spacer(modifier = Modifier.width(4.dp))
-
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("video_eq_close_button")
                         ) {
                             Icon(
@@ -295,22 +297,28 @@ fun VideoEqualizerOverlay(
                                             Color.White.copy(alpha = 0.14f)
                                         }
                                     ),
-                                    modifier = Modifier.testTag("video_eq_preset_${preset.name.lowercase()}")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("video_eq_preset_${preset.name.lowercase()}")
                                 ) {
-                                    Text(
-                                        text = preset.label,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            Color.White.copy(alpha = 0.88f)
-                                        },
-                                        fontFamily = OutfitFontFamily,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = preset.label,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                Color.White.copy(alpha = 0.88f)
+                                            },
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -331,8 +339,16 @@ fun VideoEqualizerOverlay(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (isNarrowOrLargeFont) Modifier.horizontalScroll(rememberScrollState())
+                                else Modifier
+                            )
                             .alpha(if (settings.enabled) 1f else 0.56f),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = if (isNarrowOrLargeFont) {
+                            Arrangement.spacedBy(8.dp)
+                        } else {
+                            Arrangement.SpaceEvenly
+                        },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         DEFAULT_VIDEO_EQ_BANDS.forEachIndexed { idx, spec ->
@@ -346,7 +362,10 @@ fun VideoEqualizerOverlay(
                                 faderHeight = if (isCompactHeight) 104.dp else 132.dp,
                                 onGainChange = { newDb -> onBandLevelChange(idx, newDb) },
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .then(
+                                        if (isNarrowOrLargeFont) Modifier.widthIn(min = 64.dp)
+                                        else Modifier.weight(1f)
+                                    )
                                     .testTag("video_eq_band_$idx")
                             )
                         }
@@ -355,67 +374,137 @@ fun VideoEqualizerOverlay(
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
                     // 5. Dedicated Bass Boost Hardware Slider (0% - 100%)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .alpha(if (settings.enabled) 1f else 0.56f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            tint = if (settings.enabled && settings.bassBoostPercent > 0) {
-                                secondaryColor
-                            } else {
-                                Color.White.copy(alpha = 0.68f)
-                            },
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.video_eq_bass_boost_label),
-                            color = Color.White,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Slider(
-                            value = settings.bassBoostPercent.toFloat(),
-                            onValueChange = { onBassBoostChange(it.roundToInt().coerceIn(0, 100)) },
-                            valueRange = 0f..100f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = secondaryColor,
-                                activeTrackColor = secondaryColor,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.18f)
-                            ),
+                    if (isNarrowOrLargeFont) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("video_eq_bass_slider")
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (settings.enabled && settings.bassBoostPercent > 0) {
-                                secondaryColor.copy(alpha = 0.22f)
-                            } else {
-                                Color.White.copy(alpha = 0.08f)
-                            }
+                                .fillMaxWidth()
+                                .alpha(if (settings.enabled) 1f else 0.56f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = "${settings.bassBoostPercent}%",
-                                color = if (settings.enabled && settings.bassBoostPercent > 0) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = null,
+                                        tint = if (settings.enabled && settings.bassBoostPercent > 0) {
+                                            secondaryColor
+                                        } else {
+                                            Color.White.copy(alpha = 0.68f)
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    AutoFitText(
+                                        text = stringResource(R.string.video_eq_bass_boost_label),
+                                        color = Color.White,
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        minVisualSizeDp = 8.dp
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (settings.enabled && settings.bassBoostPercent > 0) {
+                                        secondaryColor.copy(alpha = 0.22f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.08f)
+                                    }
+                                ) {
+                                    Text(
+                                        text = "${settings.bassBoostPercent}%",
+                                        color = if (settings.enabled && settings.bassBoostPercent > 0) {
+                                            secondaryColor
+                                        } else {
+                                            Color.White.copy(alpha = 0.72f)
+                                        },
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            FazaSlider(
+                                value = settings.bassBoostPercent.toFloat(),
+                                onValueChange = { onBassBoostChange(it.roundToInt().coerceIn(0, 100)) },
+                                valueRange = 0f..100f,
+                                activeTrackColor = secondaryColor,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("video_eq_bass_slider")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (settings.enabled) 1f else 0.56f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = if (settings.enabled && settings.bassBoostPercent > 0) {
                                     secondaryColor
                                 } else {
-                                    Color.White.copy(alpha = 0.72f)
+                                    Color.White.copy(alpha = 0.68f)
                                 },
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                modifier = Modifier.size(18.dp)
                             )
+                            Text(
+                                text = stringResource(R.string.video_eq_bass_boost_label),
+                                color = Color.White,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            FazaSlider(
+                                value = settings.bassBoostPercent.toFloat(),
+                                onValueChange = { onBassBoostChange(it.roundToInt().coerceIn(0, 100)) },
+                                valueRange = 0f..100f,
+                                activeTrackColor = secondaryColor,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("video_eq_bass_slider")
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (settings.enabled && settings.bassBoostPercent > 0) {
+                                    secondaryColor.copy(alpha = 0.22f)
+                                } else {
+                                    Color.White.copy(alpha = 0.08f)
+                                }
+                            ) {
+                                Text(
+                                    text = "${settings.bassBoostPercent}%",
+                                    color = if (settings.enabled && settings.bassBoostPercent > 0) {
+                                        secondaryColor
+                                    } else {
+                                        Color.White.copy(alpha = 0.72f)
+                                    },
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -607,7 +696,7 @@ private fun VideoEqBandSliderColumn(
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxHeight().width(28.dp)) {
-                val trackW = 5.dp.toPx()
+                val trackW = 6.5.dp.toPx()
                 val padY = 10.dp.toPx()
                 val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
                 val centerX = size.width / 2f
@@ -643,22 +732,17 @@ private fun VideoEqBandSliderColumn(
                     )
                 }
 
-                // Thumb glow + crisp cap
-                if (enabled) {
-                    drawCircle(
-                        color = accentColor.copy(alpha = 0.28f),
-                        radius = 11.dp.toPx(),
-                        center = Offset(centerX, thumbY)
-                    )
-                }
+                // Crisp light thumb with colored ring (unified FAZA slider style)
+                val outerRadiusPx = 9.5.dp.toPx()
+                val innerRadiusPx = (outerRadiusPx - 2.6.dp.toPx()).coerceAtLeast(2.dp.toPx())
                 drawCircle(
                     color = if (enabled) accentColor else Color.White.copy(alpha = 0.55f),
-                    radius = 7.dp.toPx(),
+                    radius = outerRadiusPx,
                     center = Offset(centerX, thumbY)
                 )
                 drawCircle(
-                    color = Color.White,
-                    radius = 3.dp.toPx(),
+                    color = Color(0xFFF4F2F6),
+                    radius = innerRadiusPx,
                     center = Offset(centerX, thumbY)
                 )
             }

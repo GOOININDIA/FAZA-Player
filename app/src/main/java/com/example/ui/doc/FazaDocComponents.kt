@@ -13,12 +13,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -60,8 +64,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.AdaptiveSplitOrStack
+import com.example.ui.components.AutoFitText
+import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
 
@@ -86,7 +94,7 @@ internal fun FazaDocHeaderIconPill(
     ) {
         IconButton(
             onClick = onClick,
-            modifier = modifier.size(42.dp)
+            modifier = modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -162,7 +170,8 @@ private fun QuickActionTile(
         shape = RoundedCornerShape(18.dp),
         color = palette.surface,
         border = BorderStroke(1.dp, palette.hairline),
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp
+        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
@@ -183,17 +192,19 @@ private fun QuickActionTile(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Text(
+            AutoFitText(
                 text = label,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
-                color = palette.textPrimary
+                color = palette.textPrimary,
+                minVisualSizeDp = 8.dp
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FazaDocEmptyLibraryState(
     isSearchEmpty: Boolean,
@@ -214,177 +225,187 @@ internal fun FazaDocEmptyLibraryState(
             .fillMaxWidth()
             .widthIn(max = 520.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isSearchEmpty) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(palette.accentContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SearchOff,
-                        contentDescription = null,
-                        tint = palette.accentSoft,
-                        modifier = Modifier.size(38.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val illustrationSize = if (metrics.isNarrowPhone) 108.dp else 132.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (metrics.isNarrowPhone) 16.dp else 24.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (isSearchEmpty) {
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(palette.accentContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SearchOff,
+                            contentDescription = null,
+                            tint = palette.accentSoft,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+                } else {
+                    FazaDocScannerIllustration(
+                        palette = palette,
+                        modifier = Modifier.size(illustrationSize)
                     )
                 }
-            } else {
-                FazaDocScannerIllustration(
-                    palette = palette,
-                    modifier = Modifier.size(132.dp)
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = when {
+                        isSearchEmpty -> "No matching documents"
+                        folderName != "All Documents" -> "Nothing in $folderName yet"
+                        else -> "Your smart scanner is ready"
+                    },
+                    fontFamily = OutfitFontFamily,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    textAlign = TextAlign.Center
                 )
-            }
 
-            Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = when {
-                    isSearchEmpty -> "No matching documents"
-                    folderName != "All Documents" -> "Nothing in $folderName yet"
-                    else -> "Your smart scanner is ready"
-                },
-                fontFamily = OutfitFontFamily,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = when {
-                    isSearchEmpty -> "Try a different keyword or scan a fresh document right now."
-                    folderName != "All Documents" -> "Scan a new page or move existing documents into this folder."
-                    else -> "Capture crisp 300 DPI PDFs, receipts, ID cards & notes with auto edge detection and studio filters."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp
-            )
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            if (isSearchEmpty) {
-                Button(
-                    onClick = onClearSearch,
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accent,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Text(
-                        text = "Clear Search",
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
-                }
-            } else {
-                // Primary Cobalt Scan CTA
-                Button(
-                    onClick = onScanClick,
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accent,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("faza_doc_banner_camera")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CameraAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = "Scan Document",
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Secondary Gallery & PDF Import Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onGalleryClick,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, palette.hairlineStrong),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("faza_doc_banner_gallery")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = "Gallery",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onImportPdfClick,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, palette.hairlineStrong),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PictureAsPdf,
-                            contentDescription = null,
-                            tint = palette.danger,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = "Import PDF",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary
-                        )
-                    }
-                }
+                Text(
+                    text = when {
+                        isSearchEmpty -> "Try a different keyword or scan a fresh document right now."
+                        folderName != "All Documents" -> "Scan a new page or move existing documents into this folder."
+                        else -> "Capture crisp 300 DPI PDFs, receipts, ID cards & notes with auto edge detection and studio filters."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Feature capability pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                ) {
-                    FeatureBadgePill(Icons.Rounded.CropFree, "Auto Crop", palette)
-                    FeatureBadgePill(Icons.Rounded.PictureAsPdf, "300 DPI PDF", palette)
-                    FeatureBadgePill(Icons.Rounded.AutoAwesome, "HD Filters", palette)
+                if (isSearchEmpty) {
+                    Button(
+                        onClick = onClearSearch,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                    ) {
+                        AutoFitText(
+                            text = "Clear Search",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.5.dp
+                        )
+                    }
+                } else {
+                    // Primary Cobalt Scan CTA
+                    Button(
+                        onClick = onScanClick,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("faza_doc_banner_camera")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CameraAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        AutoFitText(
+                            text = "Scan Document",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.5.dp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Secondary Gallery & PDF Import Row (stacks cleanly when narrow + scaled font)
+                    AdaptiveSplitOrStack(
+                        shouldStack = metrics.shouldStackDenseControls || metrics.isExtraLargeFont,
+                        spacing = 10.dp,
+                        first = { mod ->
+                            OutlinedButton(
+                                onClick = onGalleryClick,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, palette.hairlineStrong),
+                                modifier = mod
+                                    .heightIn(min = 48.dp)
+                                    .testTag("faza_doc_banner_gallery")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                AutoFitText(
+                                    text = "Gallery",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.textPrimary,
+                                    minVisualSizeDp = 8.dp
+                                )
+                            }
+                        },
+                        second = { mod ->
+                            OutlinedButton(
+                                onClick = onImportPdfClick,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, palette.hairlineStrong),
+                                modifier = mod.heightIn(min = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = palette.danger,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                AutoFitText(
+                                    text = "Import PDF",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.textPrimary,
+                                    minVisualSizeDp = 8.dp
+                                )
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // Feature capability pills
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FeatureBadgePill(Icons.Rounded.CropFree, "Auto Crop", palette)
+                        FeatureBadgePill(Icons.Rounded.PictureAsPdf, "300 DPI PDF", palette)
+                        FeatureBadgePill(Icons.Rounded.AutoAwesome, "HD Filters", palette)
+                    }
                 }
             }
         }
@@ -585,63 +606,71 @@ internal fun FazaDocDetailAddBar(
         shadowElevation = if (palette.isDark) 0.dp else 4.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = onCameraClick,
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent,
-                    contentColor = Color.White
-                ),
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+            val shouldStack = metrics.isNarrowPhone && metrics.isExtraLargeFont
+            AdaptiveSplitOrStack(
+                shouldStack = shouldStack,
+                spacing = 10.dp,
                 modifier = Modifier
-                    .weight(1.25f)
-                    .height(48.dp)
-                    .testTag("faza_doc_banner_camera")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CameraAlt,
-                    contentDescription = "Scan page with camera",
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = "Scan Page",
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp
-                )
-            }
-
-            OutlinedButton(
-                onClick = onGalleryClick,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, palette.hairlineStrong),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .testTag("faza_doc_banner_gallery")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PhotoLibrary,
-                    contentDescription = "Import page from gallery",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.size(7.dp))
-                Text(
-                    text = "Gallery",
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = palette.textPrimary
-                )
-            }
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                first = { mod ->
+                    Button(
+                        onClick = onCameraClick,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = Color.White
+                        ),
+                        modifier = mod
+                            .heightIn(min = 48.dp)
+                            .testTag("faza_doc_banner_camera")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CameraAlt,
+                            contentDescription = "Scan page with camera",
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        AutoFitText(
+                            text = "Scan Page",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.dp
+                        )
+                    }
+                },
+                second = { mod ->
+                    OutlinedButton(
+                        onClick = onGalleryClick,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.hairlineStrong),
+                        modifier = mod
+                            .heightIn(min = 48.dp)
+                            .testTag("faza_doc_banner_gallery")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoLibrary,
+                            contentDescription = "Import page from gallery",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(7.dp))
+                        AutoFitText(
+                            text = "Gallery",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = palette.textPrimary,
+                            textAlign = TextAlign.Center,
+                            minVisualSizeDp = 8.dp
+                        )
+                    }
+                }
+            )
         }
     }
 }

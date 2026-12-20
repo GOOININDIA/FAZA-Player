@@ -13,14 +13,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,12 +37,12 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +60,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -83,6 +88,7 @@ private val hueRainbowStops: List<Color> = listOf(
     Color(0xFFFF0000)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DynamicColorThemePicker(
     accentPreset: AccentPreset,
@@ -145,9 +151,9 @@ fun DynamicColorThemePicker(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -357,6 +363,7 @@ fun DynamicColorThemePicker(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
+                            .widthIn(min = 56.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 showCustomStudio = true
@@ -398,8 +405,10 @@ fun DynamicColorThemePicker(
                             fontWeight = if (isCustomActive) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCustomActive) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 72.dp)
                         )
                     }
                 }
@@ -409,6 +418,7 @@ fun DynamicColorThemePicker(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
+                            .widthIn(min = 56.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 showCustomStudio = false
@@ -446,8 +456,10 @@ fun DynamicColorThemePicker(
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 72.dp)
                         )
                     }
                 }
@@ -487,9 +499,9 @@ fun DynamicColorThemePicker(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
@@ -516,7 +528,9 @@ fun DynamicColorThemePicker(
                                 onSelectPreset(AccentPreset.FAZA_CRIMSON)
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("custom_accent_reset_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("custom_accent_reset_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.RestartAlt,
@@ -604,15 +618,17 @@ fun DynamicColorThemePicker(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             quickCustomShadeSwatches.forEach { (label, argb) ->
                                 val swatchColor = Color(argb.toInt() or 0xFF000000.toInt())
                                 val isCurrent = isCustomActive && (customAccentArgb and 0xFFFFFFL) == (argb and 0xFFFFFFL)
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(swatchColor)
@@ -659,13 +675,14 @@ private fun ColorGradientSliderRow(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = valueLabel,
@@ -685,19 +702,16 @@ private fun ColorGradientSliderRow(
                     .clip(RoundedCornerShape(999.dp))
                     .background(Brush.horizontalGradient(gradientColors))
             )
-            Slider(
+            FazaSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
+                showTrack = false,
+                thumbRingColor = thumbColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(testTag),
-                colors = SliderDefaults.colors(
-                    thumbColor = thumbColor,
-                    activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent
-                )
+                    .testTag(testTag)
             )
         }
     }
