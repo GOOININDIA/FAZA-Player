@@ -3,7 +3,6 @@ package com.example.util
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.example.music.MusicPlaybackService
 
 /**
  * Handles Resume Now and Snooze +5m actions tapped directly from the Automatic Break Timer notification.
@@ -24,9 +23,6 @@ class BreakTimerActionReceiver : BroadcastReceiver() {
 
         BreakTimerNotificationManager.cancelBreakNotification(context)
 
-        if (source == BreakTimerSource.MUSIC) {
-            MusicPlaybackService.handleBreakCommand(commandType)
-        }
         BreakTimerCommandBus.emit(BreakTimerCommand(source = source, type = commandType))
     }
 }

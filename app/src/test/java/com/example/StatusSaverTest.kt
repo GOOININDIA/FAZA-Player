@@ -161,4 +161,48 @@ class StatusSaverTest {
             missingFolderState.activeSourcePermissionState
         )
     }
+
+    @Test
+    fun uiState_mergesSavedTabAndAppliesMediaFilters() {
+        val recentSavedImg = StatusMediaItem(
+            id = "wa_saved",
+            uriString = "content://wa/1.jpg",
+            displayName = "1.jpg",
+            mimeType = "image/jpeg",
+            mediaType = StatusMediaType.IMAGE,
+            source = WhatsAppSource.WHATSAPP,
+            sizeBytes = 1024L,
+            lastModifiedMs = 5000L,
+            isSaved = true
+        )
+        val galleryDuplicateImg = recentSavedImg.copy(
+            id = "saved_img_1",
+            uriString = "content://media/external/images/1",
+            source = WhatsAppSource.CUSTOM
+        )
+        val galleryOnlyVideo = StatusMediaItem(
+            id = "saved_vid_2",
+            uriString = "content://media/external/video/2",
+            displayName = "2.mp4",
+            mimeType = "video/mp4",
+            mediaType = StatusMediaType.VIDEO,
+            source = WhatsAppSource.CUSTOM,
+            sizeBytes = 4096L,
+            lastModifiedMs = 6000L,
+            durationMs = 9000L,
+            isSaved = true
+        )
+        val state = StatusSaverUiState(
+            items = listOf(recentSavedImg),
+            savedGalleryItems = listOf(galleryOnlyVideo, galleryDuplicateImg),
+            selectedMainTab = com.example.statussaver.StatusMainTab.SAVED,
+            selectedMediaFilter = StatusMediaFilter.ALL
+        )
+
+        assertEquals(2, state.allSavedItems.size)
+        assertEquals(2, state.activeFilterAllCount)
+        assertEquals(1, state.activeFilterImageCount)
+        assertEquals(1, state.activeFilterVideoCount)
+        assertEquals(listOf(galleryOnlyVideo), state.copy(selectedMediaFilter = StatusMediaFilter.VIDEOS).displayedSavedItems)
+    }
 }

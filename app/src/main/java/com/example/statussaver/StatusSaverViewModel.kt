@@ -25,14 +25,8 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
 
     private val repository = StatusSaverRepository(application.applicationContext)
 
-    private val initialSource = repository.getSelectedStatusSource()
     private val _uiState = MutableStateFlow(
-        StatusSaverUiState(
-            selectedSource = initialSource,
-            selectedSourceTab = tabForSource(initialSource),
-            installedSources = repository.detectInstalledSources(),
-            autoScanEnabled = repository.isAutoScanEnabled()
-        )
+        StatusSaverUiState(isDisclaimerAccepted = repository.isDisclaimerAccepted())
     )
     val uiState: StateFlow<StatusSaverUiState> = _uiState.asStateFlow()
 
@@ -70,10 +64,23 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     init {
-        registerMediaObservers()
-        if (_uiState.value.autoScanEnabled) {
-            // Automatic background scan on app launch so statuses are ready immediately
-            refreshStatuses(silent = true, markNew = false)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val savedSource = repository.getSelectedStatusSource()
+            val sources = repository.detectInstalledSources()
+            val autoScan = repository.isAutoScanEnabled()
+            _uiState.update {
+                it.copy(
+                    selectedSource = savedSource,
+                    selectedSourceTab = tabForSource(savedSource),
+                    installedSources = sources,
+                    autoScanEnabled = autoScan
+                )
+            }
+            registerMediaObservers()
+            if (autoScan) {
+                delay(400L)
+                refreshStatuses(silent = true, markNew = false)
+            }
         }
     }
 
@@ -225,6 +232,15 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(selectedMediaFilter = filter) }
     }
 
+    fun selectMainTab(tab: StatusMainTab) {
+        _uiState.update { it.copy(selectedMainTab = tab) }
+    }
+
+    fun acceptDisclaimer() {
+        repository.setDisclaimerAccepted(true)
+        _uiState.update { it.copy(isDisclaimerAccepted = true) }
+    }
+
     fun clearStatusMessage() {
         _uiState.update { it.copy(statusMessage = null) }
     }
@@ -267,6 +283,7 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 state.copy(
                     items = result.items,
+                    savedGalleryItems = result.savedGalleryItems,
                     connectedSources = result.connectedSources,
                     revokedSources = result.revokedSources,
                     missingFolderSources = result.missingFolderSources,
@@ -401,6 +418,11 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             _uiState.update { it.copy(savingItemIds = it.savingItemIds + item.id) }
             val result = repository.saveStatusItem(item)
+            val refreshedSaved = if (result is StatusSaveResult.Saved || result is StatusSaveResult.AlreadySaved) {
+                repository.loadSavedGalleryItems()
+            } else {
+                _uiState.value.savedGalleryItems
+            }
             _uiState.update { state ->
                 val updatedItems = when (result) {
                     is StatusSaveResult.Saved,
@@ -416,6 +438,7 @@ class StatusSaverViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 state.copy(
                     items = updatedItems,
+                    savedGalleryItems = refreshedSaved,
                     savingItemIds = state.savingItemIds - item.id,
                     statusMessage = message
                 )

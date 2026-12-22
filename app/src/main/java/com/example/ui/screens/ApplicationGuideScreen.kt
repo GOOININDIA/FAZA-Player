@@ -38,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ClosedCaption
@@ -49,13 +48,14 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Pinch
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -65,7 +65,6 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,7 +105,6 @@ private enum class GuideCategory(val label: String) {
     DOCUMENTS("FAZA Doc"),
     PRIVATE_VAULT("Private Vault"),
     AUDIO_EQ("Audio & EQ"),
-    MUSIC("Music"),
     TOOLS("Tools & Widgets"),
     SETTINGS("Settings")
 }
@@ -178,7 +176,7 @@ private val APP_GUIDE_TOPICS = listOf(
             "Pinch anywhere on the video with two fingers to smoothly zoom between 100% and 300% and pan around with live percentage HUD feedback; double-tap center or tap Reset to return to 100%.",
             "Single-tap reveals controls; enable optional Tap to Hide Playing UI in Player UI Studio to dismiss transparent controls immediately (with an optional toggle to hide landscape overlays too).",
             "Double-tap left/right thirds for stackable ±10s seek, double-tap center to Play/Pause, tap then swipe (or long-press & swipe) for 0.5x–5.0x speed, and tap the 5s Restart pill when resuming to jump to 00:00:00.",
-            "Use Show More / Show Less in the transparent top bar to access Aspect Mode (Fit / Fill / Zoom), PiP, Rotate, Screen Lock, Audio Tracks, Subtitles (CC), and the 5-band Equalizer."
+            "Use Show More / Show Less in the transparent top bar to access Aspect Mode (Fit / Fill / Zoom), PiP, Rotate, Screen Lock, Audio Tracks, Subtitles (CC), and the Video Equalizer."
         ),
         proTip = "Practice every gesture live inside Setting -> Player UI & Break Studio -> Controls -> Interactive Gesture Guide."
     ),
@@ -209,20 +207,6 @@ private val APP_GUIDE_TOPICS = listOf(
             "Save directly to Pictures/FAZA Player/Resized Photos (keeping the original untouched), or share instantly via Android Share Sheet."
         ),
         proTip = "Custom File Size mode automatically optimizes compression quality and dimensions so your photo fits under strict KB/MB upload limits."
-    ),
-    GuideTopic(
-        id = "faza_editor",
-        title = "FAZA Editor — Offline Photo Editing Studio",
-        summary = "Non-destructive adjustments, filters, undo/redo, compare view, auto enhance & export",
-        category = GuideCategory.PHOTOS,
-        icon = Icons.Rounded.AutoFixHigh,
-        steps = listOf(
-            "Open the Work tab -> FAZA Editor to browse device albums or import any image directly via Android Photo Picker.",
-            "Apply fine-tuned color/light adjustments, creative filters, or one-tap Auto Enhance with full Undo/Redo and instant Reset.",
-            "Hold or tap Compare to inspect your original photo side-by-side against edits before exporting.",
-            "Export clean high-resolution copies locally or share them directly through Android's Share Sheet using scoped FileProvider URIs."
-        ),
-        proTip = "All FAZA Editor processing stays 100% offline on your device without uploading photos anywhere."
     ),
     GuideTopic(
         id = "status_saver",
@@ -267,18 +251,32 @@ private val APP_GUIDE_TOPICS = listOf(
         proTip = "Private Vault has no cloud backup—always restore your locked files back to device storage before uninstalling FAZA Player or clearing app data."
     ),
     GuideTopic(
+        id = "faza_music_player",
+        title = "FAZA Music — Offline, Open Stream & Mini-Player",
+        summary = "Play offline & online Open Stream songs, YouTube Music Safe Mode & clear (X) mini-player",
+        category = GuideCategory.AUDIO_EQ,
+        icon = Icons.Rounded.MusicNote,
+        steps = listOf(
+            "Switch to the Music tab to browse Offline Music (Home, Album, Artist, Folder) or discover Online Music using native ExoPlayer Open Stream by default.",
+            "Optional YouTube Music WebView includes automatic Safe Mode on devices without hardware GPU rendering, with quick buttons to switch back to Open Stream or open the official YouTube Music app.",
+            "Use the persistent mini-player bar at the bottom to Play/Pause, skip Next, reopen Now Playing, or tap the Close (X) button to cleanly stop playback and dismiss the bar without deleting your songs.",
+            "All music controls stay integrated with notifications, Bluetooth/headset buttons, queue management, and Sleep Timer."
+        ),
+        proTip = "Open FAZA Music Settings -> Equalizer to shape both Offline and Online Open Stream playback with the 10-band Audio Equalizer."
+    ),
+    GuideTopic(
         id = "audio_equalizer",
-        title = "Video Audio Equalizer & Optional Extra Volume",
-        summary = "Shape sound with Bass Boost, Vocal, Cinema presets, and optional 200% volume boost",
+        title = "Audio Equalizer (10-Band Music & 5-Band Video)",
+        summary = "31 Hz–16 kHz Music EQ, 12 presets, Bass Boost, 3D Surround, Preamp & Balance",
         category = GuideCategory.AUDIO_EQ,
         icon = Icons.Rounded.Equalizer,
         steps = listOf(
-            "While watching a video, tap the Equalizer icon in the player controls to open the live 5-band Audio Equalizer overlay.",
-            "Pick an instant sound profile: Flat, Bass Boost, Vocal, Cinema, Night Mode, or Crisp Treble.",
-            "Drag any of the 5 vertical frequency bands (60Hz to 14kHz) to create your own Custom sound curve, and adjust the Bass Boost slider (0%–100%).",
+            "In FAZA Music Settings -> Equalizer, tune 10 vertical frequency sliders (31 Hz to 16 kHz, -12 dB to +12 dB) with 12 presets including Normal, Bass Boost, Vocal, Rock, Pop, Jazz, Classical, Dance, Hip-Hop, Acoustic & Custom.",
+            "Fine-tune Bass Boost, Virtualizer / 3D Surround, Preamp (-12 dB to +12 dB), and Left/Right Stereo Balance — Stereo Balance and Preamp run directly inside ExoPlayer across Offline and Open Stream tracks.",
+            "While watching a video, tap the Equalizer icon in the player controls to open the live 5-band Video Equalizer (60Hz–14kHz) and optional Bass Boost slider.",
             "Enable Extra Volume optionally inside Setting -> Player UI & Break Studio -> Extra Volume to unlock the Extra Vol control and up to 200% swipe volume boost."
         ),
-        proTip = "Your chosen Video Equalizer profile, custom band levels, and Extra Volume preference are saved automatically across sessions."
+        proTip = "Adjusting any frequency slider automatically switches the active preset to Custom, and Reset restores all bands and effects cleanly."
     ),
     GuideTopic(
         id = "subtitles_tracks",
@@ -319,35 +317,21 @@ private val APP_GUIDE_TOPICS = listOf(
             "Set your preferred break countdown duration and decide whether playback auto-resumes when the timer finishes.",
             "Enable Break Notification Alerts to get Resume Now and Snooze +5m controls right in Android notifications."
         ),
-        proTip = "You can also apply the same recurring break timer to background Local Music playback."
+        proTip = "Customize break intervals, countdown duration, and notification actions anytime."
     ),
     GuideTopic(
-        id = "local_online_music",
-        title = "Offline Music Player, Quick Search & Restart",
-        summary = "Play device audio offline with folder search, 5-band EQ, crossfade, sleep timer & 5s Restart",
-        category = GuideCategory.MUSIC,
-        icon = Icons.Rounded.LibraryMusic,
-        steps = listOf(
-            "Open More Options -> Music Player to launch the 100% offline Local Music Player for your device storage.",
-            "Browse by Songs, Albums, Folders, Playlists, or Recent tracks, and use the built-in Quick Search bar inside Music Folders and Album/Folder track lists.",
-            "When opening a playing track past the start, tap the 5-second Restart pill in the Audio Playing UI to jump straight back to 00:00:00.",
-            "Open Music Settings inside Music Player to adjust the 5-band Music Equalizer, Bass Boost, Crossfade (0–12s), Skip Silence, and Sleep Timer."
-        ),
-        proTip = "Local Music continues playing cleanly in the background with lock-screen media notification controls and a Home Screen Widget."
-    ),
-    GuideTopic(
-        id = "faza_train",
-        title = "FAZA Train — Indian Railways Lookup",
-        summary = "Search trains by number or between stations, view live routes, favorites & offline cache",
+        id = "faza_browser_default",
+        title = "FAZA Browser & Optional Default Browser",
+        summary = "Browse with ad/tracker blocking and choose Use FAZA Browser or Use Other Browser anytime",
         category = GuideCategory.TOOLS,
-        icon = Icons.Rounded.Train,
+        icon = Icons.Rounded.Public,
         steps = listOf(
-            "Open the Work tab -> FAZA Train to search by train number/name or find trains between any two stations (with instant station swap).",
-            "Open a train dashboard to view route map stops, live status when online and configured, and share trip details.",
-            "Save favorite trains, keep routes available offline, and toggle train alerts with notification support.",
-            "The connectivity indicator clearly shows LIVE or OFFLINE status so you always know when cached data is being displayed."
+            "Open FAZA Browser from the app tools or tap any supported http/https link inside FAZA Player (such as Privacy Policy or QR web links).",
+            "Go to FAZA Browser Settings -> Default Browser to see whether FAZA Browser is currently your Android default browser — status refreshes automatically whenever you return from System Settings.",
+            "Choose Use FAZA Browser to prefer the built-in browser for in-app links, or Use Other Browser to always hand links off to your external default browser.",
+            "Tap Set as Default Browser (or Already Default • Manage) to open Android's official system browser picker — FAZA Player never changes your default browser without your permission."
         ),
-        proTip = "Live status requests require internet and a configured FAZA_TRAIN_API_KEY secret in developer builds; favorites and catalogs stay available offline."
+        proTip = "FAZA Browser also includes built-in ad/tracker/popup blocking, custom block rules, Bookmarks, History, Downloads, and automatic WebView Safe Mode crash protection."
     ),
     GuideTopic(
         id = "tools_utilities",

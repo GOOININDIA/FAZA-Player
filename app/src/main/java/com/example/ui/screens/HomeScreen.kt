@@ -56,10 +56,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -84,6 +81,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -158,12 +156,9 @@ fun HomeScreen(
     onPlaySelectedVideos: (List<VideoItem>) -> Unit = {},
     onRemoveSafFolders: (Collection<String>) -> Unit = { uris -> uris.forEach(onRemoveSafFolder) },
     onPickSingleVideo: (Uri) -> Unit,
-    onOpenLocalMusic: () -> Unit,
     onOpenPhotos: (() -> Unit)? = null,
     onOpenPrivateVault: (() -> Unit)? = null,
-    musicCount: Int = 0,
     photoCount: Int = 0,
-    isMusicPlaying: Boolean = false,
     hasActiveVideoSession: Boolean = false,
     continueVideoPlaying: Boolean = true,
     onContinuePlaying: () -> Unit = {},
@@ -316,32 +311,35 @@ fun HomeScreen(
                     includeStatusBarsPadding = false
                 )
             } else {
-                // Top Header: Official FAZA Player Icon + Name + Slide Bar Menu
+                // Top Header: Official FAZA Player Icon + Name + Compact Music Shortcut
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = contentHorizontalPadding, vertical = 10.dp),
+                        .padding(horizontal = contentHorizontalPadding, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FazaLogoBadge(size = 42.dp, withCardBackdrop = true)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                    FazaLogoBadge(size = 36.dp, withCardBackdrop = true)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             AutoFitText(
                                 text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 minVisualSizeDp = 11.dp,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            if (hasActiveVideoSession || isMusicPlaying) {
+                            if (hasActiveVideoSession) {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(7.dp)
                                         .clip(CircleShape)
                                         .background(LiveStatusGreen)
                                 )
@@ -350,63 +348,13 @@ fun HomeScreen(
                         val totalVideos = remember(folders) { folders.sumOf { it.videoCount } }
                         Text(
                             text = if (folders.isEmpty()) "Local Video Library" else "${folders.size} folders • $totalVideos videos",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             softWrap = true,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
-
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            onClick = onOpenLocalMusic,
-                            shape = CircleShape,
-                            color = if (isMusicPlaying) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLowest
-                            },
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (isMusicPlaying) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                                }
-                            ),
-                            shadowElevation = 1.dp,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("home_music_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isMusicPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.LibraryMusic,
-                                    contentDescription = stringResource(R.string.home_music_button_desc),
-                                    tint = if (isMusicPlaying) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        if (isMusicPlaying) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 6.dp, end = 6.dp)
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(LiveStatusGreen)
-                            )
-                        }
                     }
                 }
             }
@@ -506,24 +454,26 @@ fun HomeScreen(
                 }
             }
 
-            // Folders Header + Rescan + Quick Pick Video
+            // Folders Header + Rescan + Quick Pick Video (compact single-strip controls)
             item(key = "folders_header") {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = "Video Folders",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier
                             .align(Alignment.CenterVertically)
-                            .padding(end = 8.dp)
+                            .padding(end = 6.dp)
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Surface(
@@ -536,24 +486,25 @@ fun HomeScreen(
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .align(Alignment.CenterVertically)
+                                .minimumInteractiveComponentSize()
                                 .testTag("home_pick_video_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.VideoFile,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 AutoFitText(
                                     text = "Open File",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     minVisualSizeDp = 8.dp
                                 )
@@ -569,7 +520,7 @@ fun HomeScreen(
                                 imageVector = Icons.Rounded.CreateNewFolder,
                                 contentDescription = stringResource(R.string.slide_bar_add_folder_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                         if (folders.isNotEmpty() && !isFolderSelectionMode) {
@@ -586,7 +537,7 @@ fun HomeScreen(
                                     imageVector = Icons.Rounded.Checklist,
                                     contentDescription = stringResource(R.string.multi_select_enter_desc),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -601,7 +552,7 @@ fun HomeScreen(
                         ) {
                             if (isScanning) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(17.dp),
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -609,7 +560,7 @@ fun HomeScreen(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Rescan Device Videos",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }

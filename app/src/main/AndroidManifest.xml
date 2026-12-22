@@ -11,8 +11,6 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature
         android:name="android.hardware.camera"
@@ -26,6 +24,11 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
@@ -74,18 +77,15 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="video/*" />
-                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".music.MusicPlaybackService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
 
         <receiver
             android:name=".widget.ToolsUtilitiesWidgetProvider"
@@ -100,22 +100,11 @@
         </receiver>
 
         <receiver
-            android:name=".widget.LocalMusicWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_music_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.widget.ACTION_MUSIC_PLAY_PAUSE" />
-                <action android:name="com.example.widget.ACTION_MUSIC_NEXT" />
-                <action android:name="com.example.widget.ACTION_MUSIC_PREVIOUS" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_local_music_info" />
-        </receiver>
+            android:name=".util.BreakTimerActionReceiver"
+            android:exported="false" />
 
         <receiver
-            android:name=".util.BreakTimerActionReceiver"
+            android:name=".music.playback.FazaMusicActionReceiver"
             android:exported="false" />
 
         <provider

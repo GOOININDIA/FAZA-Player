@@ -7,23 +7,40 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+import com.example.browser.data.BrowserAdBlockRuleDao
+import com.example.browser.data.BrowserAdBlockRuleEntity
+import com.example.browser.data.BrowserBookmarkDao
+import com.example.browser.data.BrowserBookmarkEntity
+import com.example.browser.data.BrowserDownloadDao
+import com.example.browser.data.BrowserDownloadEntity
+import com.example.browser.data.BrowserHistoryDao
+import com.example.browser.data.BrowserHistoryEntity
+import com.example.editz.data.EditzProjectDao
+import com.example.editz.data.EditzProjectEntity
+import com.example.qr.data.QrHistoryDao
+import com.example.qr.data.QrHistoryEntity
+
 @Database(
     entities = [
         PlaybackHistoryEntity::class,
-        MusicRecentEntity::class,
-        MusicPlaylistEntity::class,
-        MusicPlaylistItemEntity::class,
-        TrainScheduleEntity::class,
-        TrainLiveCacheEntity::class,
-        TrainSearchHistoryEntity::class
+        EditzProjectEntity::class,
+        QrHistoryEntity::class,
+        BrowserBookmarkEntity::class,
+        BrowserHistoryEntity::class,
+        BrowserDownloadEntity::class,
+        BrowserAdBlockRuleEntity::class
     ],
-    version = 5,
+    version = 11,
     exportSchema = false
 )
 abstract class FazaDatabase : RoomDatabase() {
     abstract fun playbackHistoryDao(): PlaybackHistoryDao
-    abstract fun musicLibraryDao(): MusicLibraryDao
-    abstract fun fazaTrainDao(): FazaTrainDao
+    abstract fun editzProjectDao(): EditzProjectDao
+    abstract fun qrHistoryDao(): QrHistoryDao
+    abstract fun browserBookmarkDao(): BrowserBookmarkDao
+    abstract fun browserHistoryDao(): BrowserHistoryDao
+    abstract fun browserDownloadDao(): BrowserDownloadDao
+    abstract fun browserAdBlockRuleDao(): BrowserAdBlockRuleDao
 
     companion object {
         @Volatile
@@ -164,13 +181,139 @@ abstract class FazaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `train_saved_schedules`")
+                db.execSQL("DROP TABLE IF EXISTS `train_live_cache`")
+                db.execSQL("DROP TABLE IF EXISTS `train_search_history`")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `editz_projects` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `baseImagePath` TEXT,
+                        `layerCount` INTEGER NOT NULL,
+                        `projectJson` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        `isLastActive` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `qr_scan_history` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `rawValue` TEXT NOT NULL,
+                        `displayValue` TEXT NOT NULL,
+                        `formatName` TEXT NOT NULL,
+                        `contentTypeName` TEXT NOT NULL,
+                        `sourceName` TEXT NOT NULL,
+                        `scannedAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `browser_bookmarks` (
+                        `url` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`url`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `browser_history` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `url` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `visitedAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `browser_downloads` (
+                        `id` TEXT NOT NULL,
+                        `url` TEXT NOT NULL,
+                        `fileName` TEXT NOT NULL,
+                        `mimeType` TEXT NOT NULL,
+                        `totalBytes` INTEGER NOT NULL,
+                        `downloadedBytes` INTEGER NOT NULL,
+                        `statusName` TEXT NOT NULL,
+                        `localUriString` TEXT,
+                        `stagingPath` TEXT,
+                        `displayFolder` TEXT NOT NULL,
+                        `errorMessage` TEXT,
+                        `createdAtMs` INTEGER NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `browser_ad_block_rules` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `typeName` TEXT NOT NULL,
+                        `pattern` TEXT NOT NULL,
+                        `targetDomain` TEXT NOT NULL,
+                        `enabled` INTEGER NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `music_playlist_items`")
+                db.execSQL("DROP TABLE IF EXISTS `music_playlists`")
+                db.execSQL("DROP TABLE IF EXISTS `music_recent_songs`")
+            }
+        }
+
         fun getInstance(context: Context): FazaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     FazaDatabase::class.java,
                     "faza_player_db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                ).addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10,
+                    MIGRATION_10_11
+                )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

@@ -132,6 +132,13 @@ data class SavedResizedPhotoResult(
     val mimeType: String
 )
 
+enum class ResizeSizingMode {
+    ORIGINAL,
+    PRESET,
+    PERCENT,
+    CUSTOM
+}
+
 object PhotoResizeEngine {
 
     const val MIN_DIMENSION_PX = 16
@@ -211,6 +218,48 @@ object PhotoResizeEngine {
         val w = (baseWidth.coerceAtLeast(1) * factor).roundToInt().coerceAtLeast(MIN_DIMENSION_PX)
         val h = (baseHeight.coerceAtLeast(1) * factor).roundToInt().coerceAtLeast(MIN_DIMENSION_PX)
         return clampDimensionsSafely(w, h)
+    }
+
+    /**
+     * Resolves target (width, height) for a specific photo under the active single/batch sizing rule.
+     * Preserves each photo's own aspect ratio and orientation for ORIGINAL, PRESET, PERCENT, and locked CUSTOM.
+     */
+    fun resolveTargetDimensionsForPhoto(
+        source: PhotoSourceInfo,
+        sizingMode: ResizeSizingMode,
+        preset: ResolutionPreset?,
+        scalePercent: Int?,
+        customWidth: Int,
+        customHeight: Int,
+        maintainAspectRatio: Boolean
+    ): Pair<Int, Int> {
+        return when (sizingMode) {
+            ResizeSizingMode.ORIGINAL -> source.originalWidth to source.originalHeight
+            ResizeSizingMode.PRESET -> {
+                if (preset != null) {
+                    dimensionsForPreset(source.originalWidth, source.originalHeight, preset)
+                } else {
+                    source.originalWidth to source.originalHeight
+                }
+            }
+            ResizeSizingMode.PERCENT -> {
+                if (scalePercent != null) {
+                    dimensionsForPercentage(source.originalWidth, source.originalHeight, scalePercent)
+                } else {
+                    source.originalWidth to source.originalHeight
+                }
+            }
+            ResizeSizingMode.CUSTOM -> {
+                val safeCustomW = customWidth.coerceAtLeast(MIN_DIMENSION_PX)
+                val safeCustomH = customHeight.coerceAtLeast(MIN_DIMENSION_PX)
+                if (maintainAspectRatio) {
+                    val linkedH = heightForLockedWidth(safeCustomW, source.originalWidth, source.originalHeight)
+                    clampDimensionsSafely(safeCustomW, linkedH)
+                } else {
+                    clampDimensionsSafely(safeCustomW, safeCustomH)
+                }
+            }
+        }
     }
 
     /**
@@ -511,7 +560,8 @@ object PhotoResizeEngine {
         format: PhotoOutputFormat,
         quality: Int,
         cachedPreview: ResizedPreviewResult? = null,
-        targetFileSizeBytes: Long? = null
+        targetFileSizeBytes: Long? = null,
+        showNotification: Boolean = true
     ): Result<SavedResizedPhotoResult> = withContext(Dispatchers.IO) {
         runCatching {
             val (safeW, safeH) = clampDimensionsSafely(targetWidth, targetHeight)
@@ -538,8 +588,8 @@ object PhotoResizeEngine {
             val fileName: String
             val stagedShareFile: File
 
-            if (canReusePreview) {
-                val preview = cachedPreview!!
+            if (canReusePreview && cachedPreview != null) {
+                val preview = cachedPreview
                 finalWidth = preview.width
                 finalHeight = preview.height
                 fileName = buildUniqueOutputFileName(
@@ -602,13 +652,15 @@ object PhotoResizeEngine {
                 mimeType = format.mimeType
             )
 
-            showSavedNotification(
-                context = context,
-                fileName = fileName,
-                width = finalWidth,
-                height = finalHeight,
-                fileSizeBytes = finalSizeBytes
-            )
+            if (showNotification) {
+                showSavedNotification(
+                    context = context,
+                    fileName = fileName,
+                    width = finalWidth,
+                    height = finalHeight,
+                    fileSizeBytes = finalSizeBytes
+                )
+            }
 
             SavedResizedPhotoResult(
                 savedUri = savedUri,
@@ -698,6 +750,126 @@ object PhotoResizeEngine {
         }
 
         context.startActivity(chooserIntent)
+    }
+
+    /**
+     * Launches Android's native Sharesheet for multiple resized/original images using
+     * ACTION_SEND_MULTIPLE with FileProvider content:// URIs, ClipData preview, and grants.
+     */
+    fun shareMultipleFilesViaAndroidSharesheet(
+        context: Context,
+        files: List<File>,
+        mimeType: String,
+        caption: String,
+        chooserTitle: String
+    ): Result<Unit> = runCatching {
+        val validFiles = files.filter { it.exists() && it.length() > 0L }
+        require(validFiles.isNotEmpty()) { "No image files are available for sharing" }
+        if (validFiles.size == 1) {
+            return shareFileViaAndroidSharesheet(
+                context = context,
+                file = validFiles.first(),
+                mimeType = mimeType,
+                caption = caption,
+                chooserTitle = chooserTitle
+            )
+        }
+        val authority = "${context.packageName}.fileprovider"
+        val uris = ArrayList<Uri>(validFiles.size)
+        for (file in validFiles) {
+            uris.add(FileProvider.getUriForFile(context, authority, file))
+        }
+
+        val sendIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mimeType.ifBlank { "image/*" }
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            if (caption.isNotBlank()) {
+                putExtra(Intent.EXTRA_TEXT, caption.trim())
+            }
+            val clip = ClipData.newUri(context.contentResolver, validFiles.first().name, uris.first())
+            for (i in 1 until uris.size) {
+                clip.addItem(ClipData.Item(uris[i]))
+            }
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        val chooserIntent = Intent.createChooser(sendIntent, chooserTitle).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is android.app.Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        val resolvedTargets = context.packageManager.queryIntentActivities(
+            sendIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
+        for (resolveInfo in resolvedTargets) {
+            for (uri in uris) {
+                runCatching {
+                    context.grantUriPermission(
+                        resolveInfo.activityInfo.packageName,
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
+        }
+
+        context.startActivity(chooserIntent)
+    }
+
+    /**
+     * Posts a single summary notification after saving a batch of resized photos.
+     */
+    fun showBatchSavedNotification(
+        context: Context,
+        savedCount: Int,
+        totalSizeBytes: Long
+    ) {
+        if (savedCount <= 0) return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                val channel = NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID,
+                    context.getString(R.string.photo_resize_notif_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = context.getString(R.string.photo_resize_notif_channel_desc)
+                }
+                manager?.createNotificationChannel(channel)
+            }
+
+            val sizeText = formatReadableBytes(totalSizeBytes)
+            val body = context.getString(
+                R.string.photo_resize_batch_notif_body,
+                savedCount,
+                sizeText
+            )
+            val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(context.getString(R.string.photo_resize_batch_notif_title, savedCount))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            NotificationManagerCompat.from(context).notify(
+                (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+                notification
+            )
+        }
     }
 
     private fun renderResizedToFile(
@@ -968,13 +1140,13 @@ object PhotoResizeEngine {
 
                 currentScale = nextScale
                 workingBitmap?.takeIf { !it.isRecycled }?.recycle()
-                workingBitmap = scaleBitmapCleanly(
+                val bmp = scaleBitmapCleanly(
                     sourceBitmap = baseBitmap,
                     targetWidth = candW,
                     targetHeight = candH,
                     flattenAlphaForJpg = format == PhotoOutputFormat.JPG
                 )
-                val bmp = workingBitmap!!
+                workingBitmap = bmp
 
                 val atHigh = encodeAt(bmp, 90)
                 if (atHigh != null && atHigh.bytes.size.toLong() <= targetBytes) {

@@ -235,9 +235,10 @@ fun FazaDocActionSheet(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     modifier = Modifier.size(56.dp)
                 ) {
-                    if (document.coverPath != null) {
+                    val coverPath = document.coverPath
+                    if (coverPath != null) {
                         AsyncImage(
-                            model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
+                            model = rememberDocFileImageRequest(coverPath, document.updatedAtMillis),
                             contentDescription = document.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -831,9 +832,10 @@ fun FazaDocShareSheet(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.size(54.dp)
                 ) {
-                    if (document.coverPath != null) {
+                    val coverPath = document.coverPath
+                    if (coverPath != null) {
                         AsyncImage(
-                            model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
+                            model = rememberDocFileImageRequest(coverPath, document.updatedAtMillis),
                             contentDescription = document.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -1216,9 +1218,10 @@ fun FazaDocCompressDialog(
                         .aspectRatio(0.707f) // ISO A4 ratio
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (document.coverPath != null) {
+                        val coverPath = document.coverPath
+                        if (coverPath != null) {
                             AsyncImage(
-                                model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
+                                model = rememberDocFileImageRequest(coverPath, document.updatedAtMillis),
                                 contentDescription = document.title,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier

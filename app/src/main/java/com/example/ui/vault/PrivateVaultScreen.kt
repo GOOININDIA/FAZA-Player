@@ -136,6 +136,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -144,6 +145,7 @@ import com.example.R
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.AccentEmeraldLight
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.OutfitFontFamily
 import com.example.vault.PendingOriginalRemoval
 import com.example.vault.VaultBiometricAvailability
 import com.example.vault.VaultBiometricHelper
@@ -463,9 +465,16 @@ fun PrivateVaultScreen(
         filteredItems.filter { it.id in selectedItemIds }
     }
 
+    val palette = rememberVaultUiPalette()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.backgroundBrush)
+    ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             if (!isSelectionMode) {
                 ExtendedFloatingActionButton(
@@ -526,142 +535,109 @@ fun PrivateVaultScreen(
                     includeStatusBarsPadding = false
                 )
             } else {
-            // Fresh & Clean Sticky Header
-            FreshSubScreenHeader(
-                title = "Private Vault",
-                subtitle = "Encrypted • ${uiState.items.size} hidden files",
-                onBack = { exitVault() },
-                backTestTag = "vault_back_button",
-                trailingContent = {
-                    Row(
-                        modifier = Modifier
-                            .then(
-                                if (metrics.availableWidth < 460.dp) {
-                                    Modifier
-                                        .widthIn(max = (metrics.availableWidth * 0.45f).coerceAtLeast(156.dp))
-                                        .horizontalScroll(rememberScrollState())
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+            // Photos-style Clean Sticky Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                VaultCircularAction(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    palette = palette,
+                    testTag = "vault_back_button",
+                    onClick = { exitVault() }
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoFitText(
+                        text = "Private Vault",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        color = palette.inkPrimary,
+                        minVisualSizeDp = 12.dp
+                    )
+                    Text(
+                        text = "Encrypted • ${uiState.items.size} hidden files",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OutfitFontFamily,
+                            fontSize = 11.sp
+                        ),
+                        color = palette.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Row(
+                    modifier = Modifier
+                        .then(
+                            if (metrics.availableWidth < 460.dp) {
+                                Modifier
+                                    .widthIn(max = (metrics.availableWidth * 0.45f).coerceAtLeast(156.dp))
+                                    .horizontalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     if (filteredItems.isNotEmpty()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                            shadowElevation = 1.dp
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    isSelectionMode = true
-                                    selectedItemIds = emptySet()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("vault_select_mode_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Checklist,
-                                    contentDescription = stringResource(R.string.multi_select_enter_desc),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                        shadowElevation = 1.dp
-                    ) {
-                        IconButton(
+                        VaultCircularAction(
+                            icon = Icons.Rounded.Checklist,
+                            contentDescription = stringResource(R.string.multi_select_enter_desc),
+                            palette = palette,
+                            testTag = "vault_select_mode_button",
                             onClick = {
-                                showSearchBar = !showSearchBar
-                                if (!showSearchBar) viewModel.setSearchQuery("")
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("vault_search_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = "Search vault",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                        shadowElevation = 1.dp
-                    ) {
-                        IconButton(
-                            onClick = viewModel::toggleViewMode,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("vault_view_mode_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (uiState.viewMode == VaultViewMode.GRID) {
-                                    Icons.AutoMirrored.Rounded.ViewList
-                                } else {
-                                    Icons.Rounded.GridView
-                                },
-                                contentDescription = "Switch view mode",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                    ) {
-                        IconButton(
-                            onClick = { viewModel.lockVault() },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("vault_lock_now_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = "Lock vault",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Box {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                            shadowElevation = 1.dp
-                        ) {
-                            IconButton(
-                                onClick = { showSettingsMenu = true },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("vault_more_menu_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "Vault settings",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                isSelectionMode = true
+                                selectedItemIds = emptySet()
                             }
+                        )
+                    }
+                    VaultCircularAction(
+                        icon = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = "Search vault",
+                        palette = palette,
+                        testTag = "vault_search_toggle",
+                        highlighted = showSearchBar,
+                        onClick = {
+                            showSearchBar = !showSearchBar
+                            if (!showSearchBar) viewModel.setSearchQuery("")
                         }
+                    )
+                    VaultCircularAction(
+                        icon = if (uiState.viewMode == VaultViewMode.GRID) {
+                            Icons.AutoMirrored.Rounded.ViewList
+                        } else {
+                            Icons.Rounded.GridView
+                        },
+                        contentDescription = "Switch view mode",
+                        palette = palette,
+                        testTag = "vault_view_mode_toggle",
+                        onClick = viewModel::toggleViewMode
+                    )
+                    VaultCircularAction(
+                        icon = Icons.Rounded.Lock,
+                        contentDescription = "Lock vault",
+                        palette = palette,
+                        highlighted = true,
+                        testTag = "vault_lock_now_button",
+                        onClick = { viewModel.lockVault() }
+                    )
+                    Box {
+                        VaultCircularAction(
+                            icon = Icons.Rounded.MoreVert,
+                            contentDescription = "Vault settings",
+                            palette = palette,
+                            testTag = "vault_more_menu_button",
+                            onClick = { showSettingsMenu = true }
+                        )
                         DropdownMenu(
                             expanded = showSettingsMenu,
                             onDismissRequest = { showSettingsMenu = false }
@@ -790,12 +766,9 @@ fun PrivateVaultScreen(
                         )
                         }
                     }
-                    }
                 }
-            )
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            }
 
             // Optional Search Field
             if (showSearchBar) {
@@ -821,64 +794,119 @@ fun PrivateVaultScreen(
                 )
             }
 
-            // Category Filter Chips + Sort Control
+            // Photos-style Shortcut Category Cards + "All Files" Section Header & Sort Control
             if (uiState.items.isNotEmpty()) {
+                val activeCategories = remember(uiState.items) {
+                    VaultFileCategory.entries.mapNotNull { cat ->
+                        val cnt = uiState.items.count { it.category == cat }
+                        if (cnt > 0) cat to cnt else null
+                    }
+                }
+                if (activeCategories.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        activeCategories.forEach { (category, count) ->
+                            val isSelected = uiState.selectedCategory == category
+                            VaultShortcutCard(
+                                label = category.label,
+                                icon = categoryIcon(category),
+                                countBadge = count,
+                                selected = isSelected,
+                                palette = palette,
+                                testTag = "vault_shortcut_${category.name.lowercase()}",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    viewModel.setSelectedCategory(
+                                        if (isSelected) null else category
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = metrics.horizontalPadding, end = metrics.horizontalPadding, top = 10.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(
+                            start = metrics.horizontalPadding,
+                            end = metrics.horizontalPadding,
+                            top = 10.dp,
+                            bottom = 4.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        item(key = "cat_all") {
-                            VaultFilterChip(
-                                label = "All",
-                                selected = uiState.selectedCategory == null,
-                                onClick = { viewModel.setSelectedCategory(null) }
-                            )
-                        }
-                        items(VaultFileCategory.entries) { category ->
-                            val count = uiState.items.count { it.category == category }
-                            if (count > 0) {
-                                VaultFilterChip(
-                                    label = "${category.label} ($count)",
-                                    selected = uiState.selectedCategory == category,
-                                    onClick = { viewModel.setSelectedCategory(category) }
+                        Text(
+                            text = if (uiState.selectedCategory == null) {
+                                "All Files (${uiState.items.size})"
+                            } else {
+                                "${uiState.selectedCategory?.label} (${filteredItems.size})"
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (uiState.selectedCategory != null) {
+                            TextButton(
+                                onClick = { viewModel.setSelectedCategory(null) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    text = "All",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.primary
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
                     Box {
                         Surface(
                             onClick = { showSortMenu = true },
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                            color = palette.chipBg,
+                            border = BorderStroke(1.dp, palette.border),
+                            shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("vault_sort_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Sort,
                                     contentDescription = "Sort files",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = palette.inkPrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 AutoFitText(
                                     text = "Sort",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.inkPrimary,
                                     minVisualSizeDp = 7.5.dp
                                 )
                             }
@@ -1134,6 +1162,7 @@ fun PrivateVaultScreen(
         }
         }
     }
+    }
 
     // Recovery Code Modal (shown once after PIN setup)
     uiState.newlyGeneratedRecoveryCode?.let { code ->
@@ -1148,7 +1177,8 @@ fun PrivateVaultScreen(
         ModalBottomSheet(
             onDismissRequest = { showAddSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = palette.cardSolid
         ) {
             Box(
                 modifier = Modifier
@@ -1571,6 +1601,7 @@ private fun VaultEmptyState(
     onAddAny: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit
 ) {
+    val palette = rememberVaultUiPalette()
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -1591,82 +1622,147 @@ private fun VaultEmptyState(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                ExpressiveEmptyStateCard(
-                    tone = BentoTone.SAGE_GREEN,
-                    organicShape = BentoOrganicShape.SOFT_HEXAGON,
-                    icon = Icons.Rounded.Shield,
-                    badgeLabel = "AES-256 Encrypted • Offline",
-                    title = "Your Private Vault is Empty",
-                    description = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries."
-                ) { palette ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.border),
+                    shadowElevation = if (palette.isDark) 0.dp else 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.badgeBg
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.65f else 0.85f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(17.dp))
+                                    .background(palette.primary),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = palette.badgeIcon,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "AES-256",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.onContainer
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = "Private Vault",
+                                    tint = palette.onPrimary,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                         }
+
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = palette.badgeBg
+                            color = palette.primaryContainer.copy(alpha = if (palette.isDark) 0.55f else 0.72f)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Text(
+                                text = "AES-256 Encrypted • Offline",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = palette.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+
+                        Text(
+                            text = "Your Private Vault is Empty",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.inkPrimary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = "Move videos, audio, photos, or documents here to encrypt them with Android Keystore AES-256 and hide them from device folders & galleries.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OutfitFontFamily),
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.primaryContainer.copy(alpha = if (palette.isDark) 0.45f else 0.6f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VisibilityOff,
-                                    contentDescription = null,
-                                    tint = palette.badgeIcon,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "No MediaStore Index",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.onContainer
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "AES-256",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.primaryContainer.copy(alpha = if (palette.isDark) 0.45f else 0.6f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VisibilityOff,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "No MediaStore Index",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
+                // Photos-style Shortcut Cards for quick adding
                 AdaptiveSplitOrStack(
                     shouldStack = stackTiles,
-                    spacing = 10.dp,
+                    spacing = 12.dp,
                     first = { mod ->
-                        QuickAddTile(
-                            label = "Videos",
+                        VaultShortcutCard(
+                            label = "Add Videos",
                             icon = Icons.Rounded.Videocam,
+                            palette = palette,
                             onClick = onAddVideo,
                             modifier = mod
                         )
                     },
                     second = { mod ->
-                        QuickAddTile(
-                            label = "Images",
+                        VaultShortcutCard(
+                            label = "Add Images",
                             icon = Icons.Rounded.Image,
+                            palette = palette,
                             onClick = onAddImage,
                             modifier = mod
                         )
@@ -1674,19 +1770,21 @@ private fun VaultEmptyState(
                 )
                 AdaptiveSplitOrStack(
                     shouldStack = stackTiles,
-                    spacing = 10.dp,
+                    spacing = 12.dp,
                     first = { mod ->
-                        QuickAddTile(
-                            label = "Audio",
+                        VaultShortcutCard(
+                            label = "Add Audio",
                             icon = Icons.Rounded.Audiotrack,
+                            palette = palette,
                             onClick = onAddAudio,
                             modifier = mod
                         )
                     },
                     second = { mod ->
-                        QuickAddTile(
-                            label = "Files",
+                        VaultShortcutCard(
+                            label = "Add Files",
                             icon = Icons.Rounded.Description,
+                            palette = palette,
                             onClick = onAddAny,
                             modifier = mod
                         )
@@ -1696,8 +1794,9 @@ private fun VaultEmptyState(
                 Surface(
                     onClick = onOpenPrivacyPolicy,
                     shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.border),
+                    shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("vault_empty_privacy_policy_button")
@@ -1710,54 +1809,18 @@ private fun VaultEmptyState(
                         Icon(
                             imageVector = Icons.Rounded.PrivacyTip,
                             contentDescription = stringResource(R.string.vault_privacy_policy_title),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = palette.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = stringResource(R.string.vault_privacy_policy_button_label),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = OutfitFontFamily),
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.inkSecondary
                         )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickAddTile(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-        modifier = modifier.heightIn(min = 52.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = "Add $label",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            AutoFitText(
-                text = "Add $label",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                minVisualSizeDp = 8.dp
-            )
         }
     }
 }
@@ -1808,7 +1871,7 @@ private fun VaultGridCard(
 ) {
     var thumbBitmap by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var showMenu by remember { mutableStateOf(false) }
-    val cs = MaterialTheme.colorScheme
+    val palette = rememberVaultUiPalette()
 
     LaunchedEffect(item.id, item.hasThumbnail) {
         if (item.hasThumbnail) {
@@ -1817,16 +1880,16 @@ private fun VaultGridCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(22.dp),
+        color = if (selected) palette.primaryContainer.copy(alpha = 0.42f) else palette.card,
+        shadowElevation = if (palette.isDark) 0.dp else 2.dp,
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.52f)
+            color = if (selected) palette.primary else palette.border
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .combinedClickable(
                 onClick = onOpen,
                 onLongClick = onLongClick
@@ -1837,7 +1900,9 @@ private fun VaultGridCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1.28f)
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp)
+                    .aspectRatio(1.08f)
+                    .clip(RoundedCornerShape(17.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
@@ -1862,7 +1927,7 @@ private fun VaultGridCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(cs.primary.copy(alpha = 0.2f))
+                            .background(palette.primary.copy(alpha = 0.2f))
                     )
                 }
 
@@ -1940,17 +2005,17 @@ private fun VaultGridCard(
                 Column(modifier = Modifier.weight(1f)) {
                     AutoFitText(
                         text = item.displayName,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = OutfitFontFamily),
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = palette.inkPrimary,
                         minVisualSizeDp = 8.dp,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = formatVaultFileSize(item.sizeBytes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OutfitFontFamily),
+                        color = palette.inkSecondary,
                         maxLines = 1
                     )
                 }
@@ -1998,7 +2063,7 @@ private fun VaultListRow(
 ) {
     var thumbBitmap by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var showMenu by remember { mutableStateOf(false) }
-    val cs = MaterialTheme.colorScheme
+    val palette = rememberVaultUiPalette()
 
     LaunchedEffect(item.id, item.hasThumbnail) {
         if (item.hasThumbnail) {
@@ -2017,16 +2082,16 @@ private fun VaultListRow(
     }
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLowest,
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) palette.primaryContainer.copy(alpha = 0.42f) else palette.card,
+        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.52f)
+            color = if (selected) palette.primary else palette.border
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 onClick = onOpen,
                 onLongClick = onLongClick
@@ -2042,8 +2107,8 @@ private fun VaultListRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
@@ -2059,7 +2124,7 @@ private fun VaultListRow(
                     Icon(
                         imageVector = categoryIcon(item.category),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -2068,9 +2133,9 @@ private fun VaultListRow(
             Column(modifier = Modifier.weight(1f)) {
                 AutoFitText(
                     text = item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = OutfitFontFamily),
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.inkPrimary,
                     minVisualSizeDp = 8.5.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2079,7 +2144,7 @@ private fun VaultListRow(
                     text = metaLine,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = JetBrainsMonoFamily,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.inkSecondary,
                     minVisualSizeDp = 7.5.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2157,52 +2222,15 @@ private fun AddFileOptionRow(
     onClick: () -> Unit,
     testTag: String
 ) {
-    Surface(
+    val palette = rememberVaultUiPalette()
+    VaultMoreMenuRow(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        palette = palette,
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    softWrap = true,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
+        testTag = testTag
+    )
 }
 
 private fun categoryIcon(category: VaultFileCategory): ImageVector = when (category) {

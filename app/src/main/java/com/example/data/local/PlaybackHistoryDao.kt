@@ -26,6 +26,9 @@ interface PlaybackHistoryDao {
     @Query("SELECT COUNT(*) FROM playback_history")
     fun observeWatchedCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM playback_history WHERE lastPlayedAtMs >= :dayStartMs")
+    fun observeWatchedCountSince(dayStartMs: Long): Flow<Int>
+
     @Query("SELECT COALESCE(SUM(lastPositionMs), 0) FROM playback_history")
     fun observeTotalWatchedMs(): Flow<Long>
 }

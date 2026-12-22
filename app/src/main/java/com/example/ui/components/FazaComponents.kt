@@ -6,33 +6,43 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import java.io.File
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +72,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +82,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,6 +93,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -90,7 +108,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -106,6 +127,9 @@ import coil.size.Precision
 import com.example.R
 import com.example.data.model.MainTab
 import com.example.data.model.RunningTimeTheme
+import com.example.data.model.ThemeMode
+import com.example.ui.theme.FazaPlayerTheme
+import com.example.ui.theme.OutfitFontFamily
 import java.util.Locale
 
 object FazaImageLoader {
@@ -235,18 +259,32 @@ fun VideoThumbnail(
     }
 }
 
+enum class BottomBarSize {
+    Default,
+    Small
+}
+
 @Composable
 fun FloatingBottomNavBar(
     selectedTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
-    selectionProgress: Float = selectedTab.ordinal.toFloat()
+    selectionProgress: Float = selectedTab.ordinal.toFloat(),
+    size: BottomBarSize = BottomBarSize.Default
 ) {
     val tabs = MainTab.entries
     val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
     val haptic = LocalHapticFeedback.current
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.background.luminance() < 0.5f
+    val isSmall = size == BottomBarSize.Small
     val maxIndex = (tabs.size - 1).toFloat()
-    val dragStepPx = with(density) { 56.dp.toPx() }.coerceAtLeast(1f)
+    val dragStepPx = with(density) { (if (isSmall) 44.dp else 56.dp).toPx() }.coerceAtLeast(1f)
+
+    // Runtime half-screen reference dimensions for Small variant
+    val runtimeHalfScreenWidth = (configuration.screenWidthDp * 0.5f).dp
+    val runtimeHalfScreenHeight = (configuration.screenHeightDp * 0.5f).dp
 
     var isDraggingBar by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(selectedTab.ordinal.toFloat()) }
@@ -257,184 +295,519 @@ fun FloatingBottomNavBar(
         selectedTab.ordinal
     }
 
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shellBgColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)
+    val capsuleShape = RoundedCornerShape(999.dp)
+    val capsuleBaseColor = if (isDark) {
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.98f)
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
     }
-    val shellBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.72f else 0.55f)
+    val capsuleSheenBrush = remember(colorScheme, isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                colorScheme.surface.copy(alpha = if (isDark) 0.16f else 0.72f),
+                capsuleBaseColor
+            )
+        )
+    }
+    val capsuleBorderBrush = remember(colorScheme, isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                if (isDark) colorScheme.onSurface.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.85f),
+                colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f)
+            )
+        )
+    }
+    val activePillBg = if (isDark) {
+        colorScheme.primaryContainer.copy(alpha = 0.72f)
+    } else {
+        colorScheme.primaryContainer.copy(alpha = 0.78f)
+    }
+    val activePillBorder = colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.14f)
+    val activeContentColor = colorScheme.primary
+    val inactiveIconColor = colorScheme.onSurfaceVariant.copy(alpha = if (isDark) 0.85f else 0.92f)
+
+    // Subtle spring pulse for the gliding pill & newly selected icon
+    val activeIconPulse = remember { Animatable(1f) }
+    val pillPopScale = remember { Animatable(1f) }
+    var didMount by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeIndex) {
+        if (!didMount) {
+            didMount = true
+            return@LaunchedEffect
+        }
+        activeIconPulse.snapTo(0.84f)
+        pillPopScale.snapTo(0.95f)
+        activeIconPulse.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.56f,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+    }
+    LaunchedEffect(activeIndex) {
+        if (!didMount) return@LaunchedEffect
+        pillPopScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.64f,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
+    }
+
+    val capsuleDragScale by animateFloatAsState(
+        targetValue = if (isDraggingBar) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "floating_nav_drag_scale"
+    )
+
+    val pillSpring = spring<Dp>(
+        dampingRatio = 0.76f,
+        stiffness = Spring.StiffnessMediumLow
+    )
+    val dragSnap = tween<Dp>(durationMillis = 0)
+
+    val containerModifier = if (isSmall) {
+        modifier
+            .fillMaxWidth(0.5f)
+            .fillMaxHeight(0.5f)
+            .testTag("floating_bottom_nav_bar_container")
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .testTag("floating_bottom_nav_bar_container")
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    }
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier = containerModifier,
         contentAlignment = Alignment.Center
     ) {
-        val isCompactBarWidth = maxWidth < 360.dp
-        val isExtraLargeFont = density.fontScale >= 1.5f
-        val barHorizontalPadding = if (isCompactBarWidth) 4.dp else 6.dp
-        val tabSpacing = if (isCompactBarWidth) 2.dp else 4.dp
+        val effectiveContainerWidth = if (isSmall && runtimeHalfScreenWidth > 0.dp) {
+            minOf(maxWidth, runtimeHalfScreenWidth)
+        } else {
+            maxWidth
+        }
+        val effectiveContainerHeight = if (isSmall && runtimeHalfScreenHeight > 0.dp) {
+            minOf(maxHeight, runtimeHalfScreenHeight)
+        } else {
+            maxHeight
+        }
 
-        Surface(
+        val maxBarWidth = 316.dp
+        val outerHorizontalPad = when {
+            isSmall -> if (effectiveContainerWidth < 260.dp) 0.dp else 6.dp
+            maxWidth < 340.dp -> 0.dp
+            else -> 8.dp
+        }
+        val cappedCapsuleMaxWidth = (effectiveContainerWidth - outerHorizontalPad * 2)
+            .coerceAtLeast(0.dp)
+            .coerceAtMost(maxBarWidth)
+
+        // Proportional scale factor for Small relative to the compact capsule & container height
+        val scaleFactor = if (isSmall) {
+            val widthRatio = cappedCapsuleMaxWidth / maxBarWidth
+            val heightRatio = effectiveContainerHeight / 360.dp
+            minOf(widthRatio, heightRatio).coerceIn(0.72f, 1.0f)
+        } else {
+            1.0f
+        }
+
+        val capsuleInnerPadH = if (isSmall) (5f * scaleFactor).dp.coerceAtLeast(3.dp) else 6.dp
+        val capsuleInnerPadV = if (isSmall) (5f * scaleFactor).dp.coerceAtLeast(3.dp) else 5.dp
+        val visualPillHeight = 46.dp * scaleFactor
+        val visualCapsuleHeight = visualPillHeight + capsuleInnerPadV * 2
+        val touchTargetSize = 48.dp
+        val iconSize = if (isSmall) (19f * scaleFactor).dp.coerceAtLeast(16.dp) else 21.dp
+        val labelFontSize = if (isSmall) 11.5.sp else 13.5.sp
+        val gap = if (isSmall) (3f * scaleFactor).dp.coerceAtLeast(2.dp) else 4.dp
+        val labelSpacing = if (isSmall) 4.dp else 6.dp
+        val activeRowPadH = if (isSmall) 6.dp else 10.dp
+
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .wrapContentWidth()
-                .widthIn(max = 560.dp)
-                .height(androidx.compose.ui.unit.Dp.Unspecified)
-                .testTag("floating_bottom_nav_bar"),
-            shape = RoundedCornerShape(999.dp),
-            color = shellBgColor,
-            tonalElevation = if (isDark) 2.dp else 0.dp,
-            shadowElevation = if (isDark) 10.dp else 14.dp,
-            border = BorderStroke(width = 1.dp, color = shellBorderColor)
+                .padding(horizontal = outerHorizontalPad)
+                .widthIn(max = maxBarWidth)
+                .fillMaxWidth()
+                .heightIn(min = touchTargetSize)
+                .graphicsLayer {
+                    scaleX = capsuleDragScale
+                    scaleY = capsuleDragScale
+                }
+                .pointerInput(selectedTab, dragStepPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            isDraggingBar = true
+                            dragProgress = selectedTab.ordinal.toFloat()
+                        },
+                        onDragEnd = {
+                            val targetIdx = dragProgress.roundToInt().coerceIn(0, tabs.lastIndex)
+                            isDraggingBar = false
+                            if (targetIdx != selectedTab.ordinal) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelectTab(tabs[targetIdx])
+                        },
+                        onDragCancel = {
+                            isDraggingBar = false
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragProgress = (dragProgress + (dragAmount / dragStepPx))
+                                .coerceIn(0f, maxIndex)
+                        }
+                    )
+                }
+                .testTag("floating_bottom_nav_bar")
         ) {
-            Row(
+            // Compact floating pill container with soft elevation shadow and subtle glass sheen
+            Box(
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = barHorizontalPadding, vertical = 6.dp)
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
+                    .fillMaxWidth()
+                    .height(visualCapsuleHeight.coerceAtLeast(visualPillHeight))
+                    .shadow(
+                        elevation = if (isDark) 14.dp else 12.dp,
+                        shape = capsuleShape,
+                        clip = false,
+                        ambientColor = colorScheme.onSurface.copy(alpha = if (isDark) 0.35f else 0.14f),
+                        spotColor = colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.18f)
                     )
-                    .pointerInput(selectedTab, dragStepPx) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                isDraggingBar = true
-                                dragProgress = selectedTab.ordinal.toFloat()
-                            },
-                            onDragEnd = {
-                                val targetIdx = dragProgress.roundToInt().coerceIn(0, tabs.lastIndex)
-                                isDraggingBar = false
-                                if (targetIdx != selectedTab.ordinal) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onSelectTab(tabs[targetIdx])
-                            },
-                            onDragCancel = {
-                                isDraggingBar = false
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                dragProgress = (dragProgress + (dragAmount / dragStepPx))
-                                    .coerceIn(0f, maxIndex)
-                            }
-                        )
-                    },
-                horizontalArrangement = Arrangement.spacedBy(tabSpacing),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(capsuleShape)
+                    .background(color = capsuleBaseColor, shape = capsuleShape)
+                    .background(brush = capsuleSheenBrush, shape = capsuleShape)
+                    .border(width = 1.dp, brush = capsuleBorderBrush, shape = capsuleShape)
+            )
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = capsuleInnerPadH)
             ) {
-                tabs.forEachIndexed { index, tab ->
+                val totalGaps = gap * (tabs.size - 1)
+                val usableWidth = (maxWidth - totalGaps).coerceAtLeast(0.dp)
+                val activeWeight = when {
+                    isSmall && maxWidth < 220.dp -> 2.35f
+                    maxWidth < 280.dp -> 2.05f
+                    else -> 2.25f
+                }
+                val totalWeight = activeWeight + (tabs.size - 1).toFloat()
+
+                val targetActiveWidth = if (totalWeight > 0f) {
+                    (usableWidth * (activeWeight / totalWeight)).coerceAtLeast(0.dp)
+                } else 0.dp
+                val targetInactiveWidth = if (totalWeight > 0f) {
+                    (usableWidth * (1f / totalWeight)).coerceAtLeast(0.dp)
+                } else 0.dp
+
+                val indicatorPosition = if (isDraggingBar) dragProgress else activeIndex.toFloat()
+                val targetIndicatorOffsetX = (targetInactiveWidth + gap) * indicatorPosition
+
+                val animatedIndicatorX by animateDpAsState(
+                    targetValue = targetIndicatorOffsetX,
+                    animationSpec = if (isDraggingBar) dragSnap else pillSpring,
+                    label = "floating_nav_pill_x"
+                )
+                val animatedIndicatorWidth by animateDpAsState(
+                    targetValue = targetActiveWidth,
+                    animationSpec = if (isDraggingBar) dragSnap else pillSpring,
+                    label = "floating_nav_pill_width"
+                )
+
+                // Soft lavender/primary-tinted gliding active pill behind icon + label
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset {
+                            IntOffset(
+                                x = with(density) { animatedIndicatorX.roundToPx() },
+                                y = 0
+                            )
+                        }
+                        .width(animatedIndicatorWidth.coerceAtLeast(0.dp))
+                        .height(visualPillHeight)
+                        .graphicsLayer {
+                            scaleY = pillPopScale.value
+                            scaleX = 1f + (1f - pillPopScale.value) * 0.14f
+                        }
+                        .clip(capsuleShape)
+                        .background(activePillBg)
+                        .border(width = 0.75.dp, color = activePillBorder, shape = capsuleShape)
+                )
+
+                val slotWidths = tabs.mapIndexed { index, tab ->
                     val isActive = index == activeIndex
-
-                    val activeIcon = when (tab) {
-                        MainTab.HOME -> Icons.Rounded.Home
-                        MainTab.WORK -> Icons.Rounded.Work
-                        MainTab.ME -> Icons.Rounded.Person
-                        MainTab.SETTING -> Icons.Rounded.Settings
-                    }
-                    val inactiveIcon = when (tab) {
-                        MainTab.HOME -> Icons.Outlined.Home
-                        MainTab.WORK -> Icons.Outlined.WorkOutline
-                        MainTab.ME -> Icons.Outlined.Person
-                        MainTab.SETTING -> Icons.Outlined.Settings
-                    }
-
-                    val pillBg by animateColorAsState(
-                        targetValue = if (isActive) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = tween(durationMillis = 150),
-                        label = "compact_tab_bg_${tab.name}"
+                    val slotWidth by animateDpAsState(
+                        targetValue = if (isActive) targetActiveWidth else targetInactiveWidth,
+                        animationSpec = if (isDraggingBar) dragSnap else pillSpring,
+                        label = "floating_nav_slot_w_${tab.name}"
                     )
-                    val activeContentColor = if (MaterialTheme.colorScheme.primaryContainer.luminance() > 0.45f) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        Color.White
-                    }
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isActive) {
-                            activeContentColor
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 150),
-                        label = "compact_tab_content_${tab.name}"
-                    )
+                    slotWidth.coerceAtLeast(0.dp)
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .then(
-                                Modifier.widthIn(min = 48.dp)
-                            )
-                            .clip(RoundedCornerShape(999.dp))
-                            .tabPopScale(selected = isActive)
-                            .background(pillBg)
-                            .semantics { selected = isActive }
-                            .clickable(
-                                role = Role.Tab,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tab)
-                                }
-                            )
-                            .padding(
-                                horizontal = when {
-                                    isActive && isCompactBarWidth && isExtraLargeFont -> 11.dp
-                                    isActive && (isExtraLargeFont || isCompactBarWidth) -> 13.dp
-                                    isActive -> 16.dp
-                                    else -> 13.dp
-                                },
-                                vertical = 14.dp
-                            )
-                            .testTag("nav_tab_${tab.name.lowercase()}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        val tabLabel = stringResource(tab.labelRes)
-                        Icon(
-                            imageVector = if (isActive) activeIcon else inactiveIcon,
-                            contentDescription = tabLabel,
-                            tint = contentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                // Store ideal vs clamped horizontal offset per slot so visual icons stay centered
+                // over the gliding pill even when scaled touch targets expand to 48.dp minimum.
+                val slotVisualOffsetsPx = remember(tabs.size) { IntArray(tabs.size) }
 
-                        AnimatedVisibility(
-                            visible = isActive,
-                            enter = expandHorizontally(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                expandFrom = Alignment.Start
-                            ) + fadeIn(animationSpec = tween(durationMillis = 160)),
-                            exit = shrinkHorizontally(
-                                animationSpec = tween(durationMillis = 150),
-                                shrinkTowards = Alignment.Start
-                            ) + fadeOut(animationSpec = tween(durationMillis = 110))
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                val activeLabelMaxWidth = (this@BoxWithConstraints.maxWidth - 208.dp)
-                                    .coerceAtLeast(48.dp)
-                                AutoFitText(
-                                    text = tabLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = contentColor,
-                                    minVisualSizeDp = 8.dp,
-                                    allowWrapFallback = false,
-                                    modifier = Modifier.widthIn(max = activeLabelMaxWidth)
-                                )
+                Layout(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = {
+                        tabs.forEachIndexed { index, tab ->
+                            val isActive = index == activeIndex
+
+                            val activeIcon = when (tab) {
+                                MainTab.HOME -> Icons.Rounded.Home
+                                MainTab.WORK -> Icons.Rounded.Work
+                                MainTab.ME -> Icons.Rounded.Person
+                                MainTab.SETTING -> Icons.Rounded.Settings
                             }
+                            val inactiveIcon = when (tab) {
+                                MainTab.HOME -> Icons.Outlined.Home
+                                MainTab.WORK -> Icons.Outlined.WorkOutline
+                                MainTab.ME -> Icons.Outlined.Person
+                                MainTab.SETTING -> Icons.Outlined.Settings
+                            }
+
+                            val iconTint by animateColorAsState(
+                                targetValue = if (isActive) activeContentColor else inactiveIconColor,
+                                animationSpec = tween(durationMillis = 160),
+                                label = "nav_tab_icon_${tab.name}"
+                            )
+
+                            val tabLabel = stringResource(tab.labelRes)
+                            val useBoundedCapsule = isActive || !isSmall
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .let { if (useBoundedCapsule) it.clip(capsuleShape) else it }
+                                    .semantics { selected = isActive }
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = androidx.compose.material3.ripple(
+                                            bounded = useBoundedCapsule,
+                                            radius = if (useBoundedCapsule) Dp.Unspecified else 24.dp,
+                                            color = if (isActive) {
+                                                activeContentColor.copy(alpha = 0.20f)
+                                            } else {
+                                                colorScheme.primary.copy(alpha = 0.18f)
+                                            }
+                                        ),
+                                        role = Role.Tab,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSelectTab(tab)
+                                        }
+                                    )
+                                    .testTag("nav_tab_${tab.name.lowercase()}")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .offset {
+                                            IntOffset(x = slotVisualOffsetsPx[index], y = 0)
+                                        }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(
+                                            horizontal = if (isActive) activeRowPadH else 0.dp
+                                        )
+                                    ) {
+                                        AnimatedContent(
+                                            targetState = isActive,
+                                            transitionSpec = {
+                                                (fadeIn(tween(150)) + scaleIn(
+                                                    initialScale = 0.78f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = 0.62f,
+                                                        stiffness = Spring.StiffnessMedium
+                                                    )
+                                                )) togetherWith (fadeOut(tween(100)) + scaleOut(targetScale = 0.84f))
+                                            },
+                                            label = "nav_icon_crossfade_${tab.name}"
+                                        ) { active ->
+                                            Icon(
+                                                imageVector = if (active) activeIcon else inactiveIcon,
+                                                contentDescription = tabLabel,
+                                                tint = iconTint,
+                                                modifier = Modifier
+                                                    .size(iconSize)
+                                                    .graphicsLayer {
+                                                        val s = if (active) activeIconPulse.value else 1f
+                                                        scaleX = s
+                                                        scaleY = s
+                                                    }
+                                            )
+                                        }
+
+                                        AnimatedVisibility(
+                                            visible = isActive,
+                                            enter = fadeIn(animationSpec = tween(180)) +
+                                                expandHorizontally(
+                                                    animationSpec = spring(
+                                                        dampingRatio = 0.74f,
+                                                        stiffness = Spring.StiffnessMediumLow
+                                                    ),
+                                                    expandFrom = Alignment.Start
+                                                ),
+                                            exit = fadeOut(animationSpec = tween(90)) +
+                                                shrinkHorizontally(
+                                                    animationSpec = tween(130),
+                                                    shrinkTowards = Alignment.Start
+                                                )
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Spacer(modifier = Modifier.width(labelSpacing))
+                                                AutoFitText(
+                                                    text = tabLabel,
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontFamily = OutfitFontFamily,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = labelFontSize,
+                                                        letterSpacing = 0.1.sp
+                                                    ),
+                                                    color = activeContentColor,
+                                                    minVisualSizeDp = if (isSmall) 11.dp else 9.dp,
+                                                    minFontSize = if (isSmall) 11.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                                                    allowWrapFallback = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) { measurables, constraints ->
+                    val minTouchPx = touchTargetSize.roundToPx()
+                    val gapPx = gap.roundToPx()
+                    val layoutWidthPx = if (constraints.hasBoundedWidth) {
+                        constraints.maxWidth
+                    } else {
+                        (slotWidths.sumOf { it.roundToPx() } + gapPx * (tabs.size - 1)).coerceAtLeast(minTouchPx)
+                    }
+                    val layoutHeightPx = maxOf(
+                        minTouchPx,
+                        (visualCapsuleHeight.roundToPx()).coerceAtLeast(minTouchPx)
+                    )
+
+                    val slotWidthsPx = slotWidths.map { it.roundToPx() }
+                    val placeables = measurables.mapIndexed { index, measurable ->
+                        val touchW = maxOf(slotWidthsPx[index], minTouchPx).coerceAtMost(layoutWidthPx.coerceAtLeast(minTouchPx))
+                        measurable.measure(
+                            Constraints.fixed(
+                                width = touchW,
+                                height = layoutHeightPx
+                            )
+                        )
+                    }
+
+                    var cursorPx = 0
+                    val placements = placeables.mapIndexed { index, placeable ->
+                        val visualW = slotWidthsPx[index]
+                        val centerPx = cursorPx + visualW / 2
+                        val idealX = centerPx - placeable.width / 2
+                        val maxX = (layoutWidthPx - placeable.width).coerceAtLeast(0)
+                        val clampedX = idealX.coerceIn(0, maxX)
+                        slotVisualOffsetsPx[index] = idealX - clampedX
+                        cursorPx += visualW + gapPx
+                        clampedX
+                    }
+
+                    layout(layoutWidthPx, layoutHeightPx) {
+                        placeables.forEachIndexed { index, placeable ->
+                            placeable.placeRelative(
+                                x = placements[index],
+                                y = (layoutHeightPx - placeable.height) / 2
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "Bottom Bar Default - Phone", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+private fun FloatingBottomNavBarPhoneDefaultPreview() {
+    FazaPlayerTheme(themeMode = ThemeMode.DARK) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            FloatingBottomNavBar(
+                selectedTab = MainTab.WORK,
+                onSelectTab = {},
+                size = BottomBarSize.Default,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
+
+@Preview(name = "Bottom Bar Small - Phone", widthDp = 412, heightDp = 915, showBackground = true)
+@Composable
+private fun FloatingBottomNavBarPhoneSmallPreview() {
+    FazaPlayerTheme(themeMode = ThemeMode.DARK) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            FloatingBottomNavBar(
+                selectedTab = MainTab.WORK,
+                onSelectTab = {},
+                size = BottomBarSize.Small,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
+
+@Preview(name = "Bottom Bar Default - Tablet", widthDp = 840, heightDp = 1000, showBackground = true)
+@Composable
+private fun FloatingBottomNavBarTabletDefaultPreview() {
+    FazaPlayerTheme(themeMode = ThemeMode.DARK) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            FloatingBottomNavBar(
+                selectedTab = MainTab.WORK,
+                onSelectTab = {},
+                size = BottomBarSize.Default,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
+
+@Preview(name = "Bottom Bar Small - Tablet", widthDp = 840, heightDp = 1000, showBackground = true)
+@Composable
+private fun FloatingBottomNavBarTabletSmallPreview() {
+    FazaPlayerTheme(themeMode = ThemeMode.DARK) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            FloatingBottomNavBar(
+                selectedTab = MainTab.WORK,
+                onSelectTab = {},
+                size = BottomBarSize.Small,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
@@ -599,21 +972,7 @@ fun formatFileSize(bytes: Long): String {
 }
 
 fun openExternalUrl(context: Context, url: String) {
-    val trimmed = url.trim()
-    val parsed = Uri.parse(trimmed)
-    val scheme = parsed.scheme?.lowercase(Locale.US).orEmpty()
-    if (scheme != "https" && scheme != "http") {
-        Toast.makeText(context, "Invalid link address.", Toast.LENGTH_SHORT).show()
-        return
-    }
-    runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    }.onFailure {
-        Toast.makeText(context, "No browser app found to open this link.", Toast.LENGTH_SHORT).show()
-    }
+    com.example.browser.engine.DefaultBrowserHelper.openUrl(context, url)
 }
 
 fun openEmailIntent(context: Context, email: String, subject: String) {

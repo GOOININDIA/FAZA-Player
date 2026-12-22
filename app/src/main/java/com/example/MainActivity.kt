@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,12 +65,9 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appcheck.configureAppCheck
 import com.example.data.model.MainTab
-import com.example.music.MusicPlaybackService
 import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FloatingBottomNavBar
 import com.example.ui.components.LaunchIntroOverlay
-import com.example.ui.components.MusicMiniPlayerBar
-import com.example.ui.components.MusicNowPlayingSheet
 import com.example.ui.components.ScreenPopUpContent
 import com.example.ui.components.openExternalUrl
 import com.example.ui.player.VideoPlayerScreen
@@ -82,7 +80,6 @@ import com.example.ui.screens.BuyMeACoffeeScreen
 import com.example.ui.screens.CheckUpdateScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.HwEngineScreen
-import com.example.ui.screens.LocalMusicScreen
 import com.example.ui.screens.LookAndFeelScreen
 import com.example.ui.screens.MeScreen
 import com.example.ui.screens.PhotoResizeScreen
@@ -92,40 +89,53 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.ToolsUtilitiesScreen
 import com.example.ui.screens.UpdateAvailablePopupDialog
 import com.example.ui.screens.UtilityTool
+import com.example.ui.screens.UtilityToolScreen
 import com.example.ui.screens.WelcomePermissionScreen
 import com.example.ui.screens.WhatsNewDialog
 import com.example.ui.screens.WorkScreen
 import com.example.ui.theme.FazaPlayerTheme
 import com.example.doc.FazaDocViewModel
-import com.example.editor.FazaEditorViewModel
 import com.example.statussaver.StatusSaverViewModel
-import com.example.train.FazaTrainViewModel
 import com.example.ui.doc.FazaDocScreen
-import com.example.ui.editor.FazaEditorHostScreen
 import com.example.ui.statussaver.StatusSaverScreen
-import com.example.ui.statussaver.WhatsAppStatusGreen
-import com.example.ui.statussaver.WhatsAppStatusRingIcon
-import com.example.ui.train.FazaTrainScreen
 import com.example.ui.vault.PrivateVaultScreen
 import com.example.util.ApkDownloadState
 import com.example.util.AppLocaleManager
 import com.example.util.AppUpdateDownloader
 import com.example.viewmodel.FazaViewModel
-import com.example.viewmodel.MusicViewModel
 import com.example.viewmodel.PrivateVaultViewModel
+import com.example.editz.ui.FazaEditzHost
+import com.example.editz.viewmodel.EditzEditorViewModel
+import com.example.editz.viewmodel.EditzExportViewModel
+import com.example.browser.engine.DefaultBrowserHelper
+import com.example.browser.ui.FazaBrowserScreen
+import com.example.browser.viewmodel.BrowserViewModel
+import com.example.qr.ui.FazaQrScreen
+import com.example.qr.viewmodel.QrViewModel
+import com.example.music.viewmodel.FazaMusicViewModel
+import com.example.music.ui.FazaMusicScreen
+import com.example.music.ui.MusicMiniPlayerBar
+import com.example.music.ui.MusicNowPlayingScreen
 import com.example.widget.ToolsUtilitiesWidgetProvider
+import dagger.hilt.android.AndroidEntryPoint
 
 private enum class SettingsSubPage {
     NONE,
-    LOCAL_MUSIC,
     PHOTOS,
     PHOTO_RESIZE,
-    FAZA_EDITOR,
+    FAZA_EDITZ,
+    FAZA_QR,
+    FAZA_BROWSER,
+    FAZA_MUSIC,
     STATUS_SAVER,
     FAZA_DOC,
-    FAZA_TRAIN,
     PRIVATE_VAULT,
     TOOLS_UTILITIES,
+    UTILITY_CALENDAR,
+    UTILITY_NORMAL_CALCULATOR,
+    UTILITY_EMI_CALCULATOR,
+    UTILITY_GST_CALCULATOR,
+    UTILITY_AGE_CALCULATOR,
     LOOK_AND_FEEL,
     HW_ENGINE,
     PLAYER_UI,
@@ -136,6 +146,15 @@ private enum class SettingsSubPage {
     CHECK_UPDATE
 }
 
+private fun UtilityTool.toSubPage(): SettingsSubPage = when (this) {
+    UtilityTool.CALENDAR -> SettingsSubPage.UTILITY_CALENDAR
+    UtilityTool.NORMAL_CALCULATOR -> SettingsSubPage.UTILITY_NORMAL_CALCULATOR
+    UtilityTool.EMI_CALCULATOR -> SettingsSubPage.UTILITY_EMI_CALCULATOR
+    UtilityTool.GST_CALCULATOR -> SettingsSubPage.UTILITY_GST_CALCULATOR
+    UtilityTool.AGE_CALCULATOR -> SettingsSubPage.UTILITY_AGE_CALCULATOR
+}
+
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     companion object {
@@ -144,15 +163,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private val fazaViewModel: FazaViewModel by viewModels()
-    private val musicViewModel: MusicViewModel by viewModels()
     private val privateVaultViewModel: PrivateVaultViewModel by viewModels()
     private val fazaDocViewModel: FazaDocViewModel by viewModels()
-    private val fazaEditorViewModel: FazaEditorViewModel by viewModels()
     private val statusSaverViewModel: StatusSaverViewModel by viewModels()
-    private val fazaTrainViewModel: FazaTrainViewModel by viewModels()
-    private var openLocalMusicTrigger by mutableStateOf(0)
+    private val editzEditorViewModel: EditzEditorViewModel by viewModels()
+    private val editzExportViewModel: EditzExportViewModel by viewModels()
+    private val qrViewModel: QrViewModel by viewModels()
+    private val browserViewModel: BrowserViewModel by viewModels()
+    private val musicViewModel: FazaMusicViewModel by viewModels()
     private var openUtilityToolKey by mutableStateOf<String?>(null)
     private var openUtilityToolTrigger by mutableStateOf(0)
+    private var pendingBrowserUrl by mutableStateOf<String?>(null)
+    private var openBrowserTrigger by mutableStateOf(0)
     private var showLaunchIntro by mutableStateOf(false)
 
     override fun attachBaseContext(newBase: Context) {
@@ -166,12 +188,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         AppLocaleManager.syncDefaultLocale(this)
 
         // STEP 1: Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase calls
         configureAppCheck(this, intent)
-
-        enableEdgeToEdge()
 
         if (savedInstanceState == null) {
             handleIncomingIntent(intent)
@@ -185,15 +206,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             FazaPlayerRoot(
                 fazaViewModel = fazaViewModel,
-                musicViewModel = musicViewModel,
                 privateVaultViewModel = privateVaultViewModel,
                 fazaDocViewModel = fazaDocViewModel,
-                fazaEditorViewModel = fazaEditorViewModel,
                 statusSaverViewModel = statusSaverViewModel,
-                fazaTrainViewModel = fazaTrainViewModel,
-                openLocalMusicTrigger = openLocalMusicTrigger,
+                editzEditorViewModel = editzEditorViewModel,
+                editzExportViewModel = editzExportViewModel,
+                qrViewModel = qrViewModel,
+                browserViewModel = browserViewModel,
+                musicViewModel = musicViewModel,
                 openUtilityToolKey = openUtilityToolKey,
                 openUtilityToolTrigger = openUtilityToolTrigger,
+                pendingBrowserUrl = pendingBrowserUrl,
+                openBrowserTrigger = openBrowserTrigger,
                 showLaunchIntro = showLaunchIntro,
                 onLaunchIntroFinished = { showLaunchIntro = false }
             )
@@ -205,6 +229,11 @@ class MainActivity : ComponentActivity() {
         runCatching { fazaViewModel.syncDailyPlayTimeDate() }
         runCatching { fazaViewModel.checkForUpdatesIfStale() }
         runCatching { statusSaverViewModel.onAppForegrounded() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { musicViewModel.onAppBackgrounded() }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -222,11 +251,20 @@ class MainActivity : ComponentActivity() {
             when (intent?.action) {
                 Intent.ACTION_VIEW -> {
                     intent.data?.let { uri ->
-                        fazaViewModel.playExternalVideoUri(uri)
+                        if (DefaultBrowserHelper.isSafeIncomingWebUri(uri)) {
+                            val forceFaza = intent.getBooleanExtra(DefaultBrowserHelper.EXTRA_FORCE_FAZA_BROWSER, false)
+                            val preferred = DefaultBrowserHelper.getPreferredMode(this)
+                            val isDefault = DefaultBrowserHelper.isFazaSystemDefaultBrowser(this)
+                            if (forceFaza || preferred == com.example.browser.engine.FazaBrowserLinkMode.USE_FAZA_BROWSER || isDefault) {
+                                pendingBrowserUrl = uri.toString()
+                                openBrowserTrigger++
+                            } else {
+                                DefaultBrowserHelper.openUrl(this, uri.toString())
+                            }
+                        } else {
+                            fazaViewModel.playExternalVideoUri(uri)
+                        }
                     }
-                }
-                MusicPlaybackService.ACTION_OPEN_LOCAL_MUSIC -> {
-                    openLocalMusicTrigger++
                 }
                 ToolsUtilitiesWidgetProvider.ACTION_OPEN_UTILITY_TOOL -> {
                     openUtilityToolKey = intent.getStringExtra(ToolsUtilitiesWidgetProvider.EXTRA_UTILITY_TOOL)
@@ -241,15 +279,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FazaPlayerRoot(
     fazaViewModel: FazaViewModel,
-    musicViewModel: MusicViewModel,
     privateVaultViewModel: PrivateVaultViewModel,
     fazaDocViewModel: FazaDocViewModel,
-    fazaEditorViewModel: FazaEditorViewModel,
     statusSaverViewModel: StatusSaverViewModel,
-    fazaTrainViewModel: FazaTrainViewModel,
-    openLocalMusicTrigger: Int,
+    editzEditorViewModel: EditzEditorViewModel,
+    editzExportViewModel: EditzExportViewModel,
+    qrViewModel: QrViewModel,
+    browserViewModel: BrowserViewModel,
+    musicViewModel: FazaMusicViewModel,
     openUtilityToolKey: String?,
     openUtilityToolTrigger: Int,
+    pendingBrowserUrl: String?,
+    openBrowserTrigger: Int,
     showLaunchIntro: Boolean,
     onLaunchIntroFinished: () -> Unit
 ) {
@@ -273,21 +314,38 @@ private fun FazaPlayerRoot(
     val apkDownloadState by fazaViewModel.apkDownloadState.collectAsStateWithLifecycle()
     val showWhatsNewDialog by fazaViewModel.showWhatsNewDialog.collectAsStateWithLifecycle()
 
-    val musicTotalCount by musicViewModel.totalSongCount.collectAsStateWithLifecycle()
-    val hasActiveMusicTrack by musicViewModel.hasActiveTrack.collectAsStateWithLifecycle()
-    val isMusicPlaying by musicViewModel.isMusicPlaying.collectAsStateWithLifecycle()
     val fazaDocState by fazaDocViewModel.uiState.collectAsStateWithLifecycle()
-    val editorProjects by fazaEditorViewModel.savedProjects.collectAsStateWithLifecycle()
     val statusSaverState by statusSaverViewModel.uiState.collectAsStateWithLifecycle()
+    val musicState by musicViewModel.uiState.collectAsStateWithLifecycle()
 
-    var selectedTab by rememberSaveable { mutableStateOf(settings.defaultStartTab) }
+    val mainTabSaver = remember {
+        Saver<MainTab, String>(
+            save = { it.name },
+            restore = { saved -> MainTab.entries.firstOrNull { it.name == saved } ?: MainTab.HOME }
+        )
+    }
+    val subPageSaver = remember {
+        Saver<SettingsSubPage, String>(
+            save = { it.name },
+            restore = { saved -> SettingsSubPage.entries.firstOrNull { it.name == saved } ?: SettingsSubPage.NONE }
+        )
+    }
+    val aboutReturnSaver = remember {
+        Saver<SettingsSubPage, String>(
+            save = { it.name },
+            restore = { saved -> SettingsSubPage.entries.firstOrNull { it.name == saved } ?: SettingsSubPage.ABOUT }
+        )
+    }
+
+    var selectedTab by rememberSaveable(stateSaver = mainTabSaver) { mutableStateOf(settings.defaultStartTab) }
     var appliedInitialStartTab by rememberSaveable { mutableStateOf(false) }
-    var activeSubPage by rememberSaveable { mutableStateOf(SettingsSubPage.NONE) }
-    var checkUpdateReturnPage by rememberSaveable { mutableStateOf(SettingsSubPage.ABOUT) }
-    var activeUtilityToolName by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeSubPage by rememberSaveable(stateSaver = subPageSaver) { mutableStateOf(SettingsSubPage.NONE) }
+    var checkUpdateReturnPage by rememberSaveable(stateSaver = aboutReturnSaver) { mutableStateOf(SettingsSubPage.ABOUT) }
+    var utilityToolReturnPage by rememberSaveable(stateSaver = subPageSaver) { mutableStateOf(SettingsSubPage.NONE) }
     var playerUiInitialTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    var showMusicNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
     var isVideoMiniPlayer by rememberSaveable { mutableStateOf(false) }
+    var initialResizePhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialResizePhotoUris by rememberSaveable { mutableStateOf<ArrayList<String>>(arrayListOf()) }
 
     LaunchedEffect(settings.defaultStartTab) {
         if (!appliedInitialStartTab && activeSubPage == SettingsSubPage.NONE && settings.defaultStartTab != MainTab.HOME) {
@@ -300,16 +358,19 @@ private fun FazaPlayerRoot(
         isVideoMiniPlayer = false
     }
 
-    LaunchedEffect(openLocalMusicTrigger) {
-        if (openLocalMusicTrigger > 0) {
-            activeSubPage = SettingsSubPage.LOCAL_MUSIC
+    LaunchedEffect(openUtilityToolTrigger) {
+        if (openUtilityToolTrigger > 0) {
+            val targetTool = UtilityTool.fromWidgetKey(openUtilityToolKey) ?: UtilityTool.CALENDAR
+            utilityToolReturnPage = SettingsSubPage.NONE
+            activeSubPage = targetTool.toSubPage()
         }
     }
 
-    LaunchedEffect(openUtilityToolTrigger) {
-        if (openUtilityToolTrigger > 0) {
-            activeUtilityToolName = (UtilityTool.fromWidgetKey(openUtilityToolKey) ?: UtilityTool.CALENDAR).name
-            activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+    LaunchedEffect(openBrowserTrigger) {
+        val url = pendingBrowserUrl
+        if (openBrowserTrigger > 0 && !url.isNullOrBlank()) {
+            activeSubPage = SettingsSubPage.FAZA_BROWSER
+            browserViewModel.openIncomingWebUrl(url)
         }
     }
 
@@ -369,15 +430,9 @@ private fun FazaPlayerRoot(
                             )
                         }
 
-                        // Settings, Local Music & About Sub-Screens
+                        // Settings, Photos & Tool Sub-Screens
                         currentSubPage != SettingsSubPage.NONE -> {
                             when (currentSubPage) {
-                        SettingsSubPage.LOCAL_MUSIC -> LocalMusicScreenHost(
-                            musicViewModel = musicViewModel,
-                            onExpandNowPlaying = { showMusicNowPlayingSheet = true },
-                            onBack = { activeSubPage = SettingsSubPage.NONE }
-                        )
-
                         SettingsSubPage.PHOTOS -> PhotosScreen(
                             albums = photoAlbums,
                             isScanning = isScanningPhotos,
@@ -395,6 +450,32 @@ private fun FazaPlayerRoot(
                             onAddSafFolder = fazaViewModel::addPhotoSafFolder,
                             onRemoveSafFolder = fazaViewModel::removePhotoSafFolder,
                             onRemoveSafFolders = fazaViewModel::removePhotoSafFolders,
+                            onOpenVideos = {
+                                selectedTab = MainTab.HOME
+                                activeSubPage = SettingsSubPage.NONE
+                            },
+                            onEditPhoto = { uriString ->
+                                initialResizePhotoUri = uriString
+                                initialResizePhotoUris = arrayListOf(uriString)
+                                activeSubPage = SettingsSubPage.PHOTO_RESIZE
+                            },
+                            onEditPhotos = { uriStrings ->
+                                initialResizePhotoUri = uriStrings.firstOrNull()
+                                initialResizePhotoUris = ArrayList(uriStrings)
+                                activeSubPage = SettingsSubPage.PHOTO_RESIZE
+                            },
+                            onHidePhoto = { photo ->
+                                val parsedUri = runCatching { android.net.Uri.parse(photo.uriString) }.getOrNull()
+                                if (parsedUri != null && privateVaultViewModel.uiState.value.lockState == com.example.vault.VaultLockState.UNLOCKED) {
+                                    privateVaultViewModel.importUris(listOf(parsedUri)) {
+                                        fazaViewModel.refreshPhotoPermissionAndScan()
+                                    }
+                                    android.widget.Toast.makeText(context, "Hiding photo in Private Vault…", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    android.widget.Toast.makeText(context, "Unlock Private Vault to hide photos", android.widget.Toast.LENGTH_SHORT).show()
+                                    activeSubPage = SettingsSubPage.PRIVATE_VAULT
+                                }
+                            },
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
@@ -404,18 +485,37 @@ private fun FazaPlayerRoot(
                         )
 
                         SettingsSubPage.PHOTO_RESIZE -> PhotoResizeScreen(
-                            initialPhotoUri = null,
+                            initialPhotoUri = initialResizePhotoUri?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() },
+                            initialPhotoUris = initialResizePhotoUris.mapNotNull { runCatching { android.net.Uri.parse(it) }.getOrNull() },
                             onPhotoSaved = { fazaViewModel.refreshPhotoPermissionAndScan() },
-                            onClose = { activeSubPage = SettingsSubPage.NONE }
+                            onClose = {
+                                initialResizePhotoUri = null
+                                initialResizePhotoUris = arrayListOf()
+                                activeSubPage = SettingsSubPage.NONE
+                            }
                         )
 
-                        SettingsSubPage.FAZA_EDITOR -> FazaEditorHostScreen(
-                            editorViewModel = fazaEditorViewModel,
-                            albums = photoAlbums,
-                            isScanningPhotos = isScanningPhotos,
-                            photoAccessLevel = photoAccessLevel,
-                            onRefreshPhotoScan = fazaViewModel::refreshPhotoPermissionAndScan,
-                            onPhotoExported = { fazaViewModel.refreshPhotoPermissionAndScan() },
+                        SettingsSubPage.FAZA_EDITZ -> FazaEditzHost(
+                            editorViewModel = editzEditorViewModel,
+                            exportViewModel = editzExportViewModel,
+                            onBackToWork = {
+                                fazaViewModel.refreshPhotoPermissionAndScan()
+                                activeSubPage = SettingsSubPage.NONE
+                            }
+                        )
+
+                        SettingsSubPage.FAZA_QR -> FazaQrScreen(
+                            viewModel = qrViewModel,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_BROWSER -> FazaBrowserScreen(
+                            viewModel = browserViewModel,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_MUSIC -> FazaMusicScreen(
+                            viewModel = musicViewModel,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
@@ -424,31 +524,67 @@ private fun FazaPlayerRoot(
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
-                        SettingsSubPage.FAZA_TRAIN -> FazaTrainScreen(
-                            viewModel = fazaTrainViewModel,
-                            onBack = { activeSubPage = SettingsSubPage.NONE }
-                        )
-
                         SettingsSubPage.PRIVATE_VAULT -> PrivateVaultScreen(
                             viewModel = privateVaultViewModel,
                             onPublicMediaChanged = {
                                 fazaViewModel.refreshPermissionAndScan()
-                                musicViewModel.refreshPermissionAndScan(force = true)
                             },
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
                         SettingsSubPage.TOOLS_UTILITIES -> ToolsUtilitiesScreen(
-                            initialTool = activeUtilityToolName?.let { name ->
-                                UtilityTool.entries.firstOrNull { it.name == name }
-                            },
+                            initialTool = null,
                             calendarFilter = settings.profileCalendarFilter,
                             isOnline = isOnline,
                             onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onOpenTool = { tool ->
+                                utilityToolReturnPage = SettingsSubPage.TOOLS_UTILITIES
+                                activeSubPage = tool.toSubPage()
+                            },
                             onBack = {
-                                activeUtilityToolName = null
+                                utilityToolReturnPage = SettingsSubPage.NONE
                                 activeSubPage = SettingsSubPage.NONE
                             }
+                        )
+
+                        SettingsSubPage.UTILITY_CALENDAR -> UtilityToolScreen(
+                            tool = UtilityTool.CALENDAR,
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = { activeSubPage = utilityToolReturnPage }
+                        )
+
+                        SettingsSubPage.UTILITY_NORMAL_CALCULATOR -> UtilityToolScreen(
+                            tool = UtilityTool.NORMAL_CALCULATOR,
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = { activeSubPage = utilityToolReturnPage }
+                        )
+
+                        SettingsSubPage.UTILITY_EMI_CALCULATOR -> UtilityToolScreen(
+                            tool = UtilityTool.EMI_CALCULATOR,
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = { activeSubPage = utilityToolReturnPage }
+                        )
+
+                        SettingsSubPage.UTILITY_GST_CALCULATOR -> UtilityToolScreen(
+                            tool = UtilityTool.GST_CALCULATOR,
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = { activeSubPage = utilityToolReturnPage }
+                        )
+
+                        SettingsSubPage.UTILITY_AGE_CALCULATOR -> UtilityToolScreen(
+                            tool = UtilityTool.AGE_CALCULATOR,
+                            calendarFilter = settings.profileCalendarFilter,
+                            isOnline = isOnline,
+                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
+                            onBack = { activeSubPage = utilityToolReturnPage }
                         )
 
                         SettingsSubPage.LOOK_AND_FEEL -> LookAndFeelScreen(
@@ -477,30 +613,23 @@ private fun FazaPlayerRoot(
                             continueVideoPlaying = settings.continueVideoPlaying,
                             onSetContinueVideoPlaying = fazaViewModel::setContinueVideoPlaying,
                             continueVideoDuringCall = settings.continueVideoDuringCall,
-                            continueAudioDuringCall = settings.continueAudioDuringCall,
                             onSetContinueVideoDuringCall = fazaViewModel::setContinueVideoDuringCall,
-                            onSetContinueAudioDuringCall = fazaViewModel::setContinueAudioDuringCall,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
                         SettingsSubPage.APP_SETTINGS -> {
-                            val recentMusicSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
                             AppSettingsScreen(
                                 settings = settings,
                                 recentVideoCount = recentVideos.size,
-                                recentMusicCount = recentMusicSongs.size,
                                 onSetAutoCheckUpdates = fazaViewModel::setAutoCheckUpdates,
                                 onSetDefaultStartTab = fazaViewModel::setDefaultStartTab,
                                 onSetNewTagPeriodDays = fazaViewModel::setNewTagPeriodDays,
                                 onSetContinueVideoPlaying = fazaViewModel::setContinueVideoPlaying,
-                                onSetContinueAudioPlaying = fazaViewModel::setContinueAudioPlaying,
                                 onRescanAllLibraries = {
                                     fazaViewModel.refreshPermissionAndScan()
                                     fazaViewModel.refreshPhotoPermissionAndScan()
-                                    musicViewModel.refreshPermissionAndScan(force = true)
                                 },
                                 onClearVideoHistory = fazaViewModel::clearPlaybackHistory,
-                                onClearMusicHistory = musicViewModel::clearRecentSongs,
                                 onResetAppSettings = fazaViewModel::resetGeneralAppSettings,
                                 onOpenSoundsSettings = { activeSubPage = SettingsSubPage.APP_SOUNDS },
                                 onBack = { activeSubPage = SettingsSubPage.NONE }
@@ -585,13 +714,12 @@ private fun FazaPlayerRoot(
                         val density = LocalDensity.current
                         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         val fontScaleExtraDp = ((density.fontScale - 1f).coerceAtLeast(0f) * 20f).dp
-                        val baseNavReserve = if (hasActiveMusicTrack) 148.dp else 76.dp
-                        val bottomPadding = remember(hasActiveMusicTrack, navBarBottom, fontScaleExtraDp) {
-                            PaddingValues(bottom = navBarBottom + baseNavReserve + fontScaleExtraDp)
+                        val bottomPadding = remember(navBarBottom, fontScaleExtraDp) {
+                            PaddingValues(bottom = navBarBottom + 86.dp + fontScaleExtraDp)
                         }
                         HorizontalPager(
                             state = pagerState,
-                            beyondViewportPageCount = 1,
+                            beyondViewportPageCount = 0,
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (tabs[page]) {
@@ -615,10 +743,6 @@ private fun FazaPlayerRoot(
                                         isVideoMiniPlayer = false
                                         fazaViewModel.playExternalVideoUri(uri)
                                     },
-                                    onOpenLocalMusic = {
-                                        musicViewModel.refreshPermissionAndScan(force = false)
-                                        activeSubPage = SettingsSubPage.LOCAL_MUSIC
-                                    },
                                     onOpenPhotos = {
                                         fazaViewModel.syncPhotosIfNeeded()
                                         activeSubPage = SettingsSubPage.PHOTOS
@@ -626,9 +750,7 @@ private fun FazaPlayerRoot(
                                     onOpenPrivateVault = {
                                         activeSubPage = SettingsSubPage.PRIVATE_VAULT
                                     },
-                                    musicCount = musicTotalCount,
                                     photoCount = totalPhotoCount,
-                                    isMusicPlaying = isMusicPlaying,
                                     hasActiveVideoSession = activeSession != null,
                                     continueVideoPlaying = settings.continueVideoPlaying,
                                     onContinuePlaying = {
@@ -659,30 +781,15 @@ private fun FazaPlayerRoot(
 
                                 MainTab.WORK -> WorkScreen(
                                     docCount = fazaDocState.documents.size,
-                                    musicCount = musicTotalCount,
-                                    isMusicPlaying = isMusicPlaying,
                                     photoCount = totalPhotoCount,
                                     statusCount = statusSaverState.items.size,
-                                    editorProjectCount = editorProjects.size,
-                                    isOnline = isOnline,
                                     calendarFilter = settings.profileCalendarFilter,
-                                    onOpenFazaEditor = {
-                                        fazaViewModel.syncPhotosIfNeeded()
-                                        activeSubPage = SettingsSubPage.FAZA_EDITOR
-                                    },
                                     onOpenFazaDoc = {
                                         fazaDocViewModel.openLibrary()
                                         activeSubPage = SettingsSubPage.FAZA_DOC
                                     },
-                                    onOpenFazaTrain = {
-                                        activeSubPage = SettingsSubPage.FAZA_TRAIN
-                                    },
                                     onOpenResizePhoto = {
                                         activeSubPage = SettingsSubPage.PHOTO_RESIZE
-                                    },
-                                    onOpenLocalMusic = {
-                                        musicViewModel.refreshPermissionAndScan(force = false)
-                                        activeSubPage = SettingsSubPage.LOCAL_MUSIC
                                     },
                                     onOpenPrivateVault = {
                                         activeSubPage = SettingsSubPage.PRIVATE_VAULT
@@ -695,8 +802,20 @@ private fun FazaPlayerRoot(
                                         activeSubPage = SettingsSubPage.STATUS_SAVER
                                     },
                                     onOpenUtilityTool = { tool ->
-                                        activeUtilityToolName = tool.name
-                                        activeSubPage = SettingsSubPage.TOOLS_UTILITIES
+                                        utilityToolReturnPage = SettingsSubPage.NONE
+                                        activeSubPage = tool.toSubPage()
+                                    },
+                                    onOpenFazaEditz = {
+                                        activeSubPage = SettingsSubPage.FAZA_EDITZ
+                                    },
+                                    onOpenFazaQr = {
+                                        activeSubPage = SettingsSubPage.FAZA_QR
+                                    },
+                                    onOpenFazaBrowser = {
+                                        activeSubPage = SettingsSubPage.FAZA_BROWSER
+                                    },
+                                    onOpenFazaMusic = {
+                                        activeSubPage = SettingsSubPage.FAZA_MUSIC
                                     },
                                     bottomContentPadding = bottomPadding
                                 )
@@ -729,17 +848,23 @@ private fun FazaPlayerRoot(
                             }
                         }
 
-                        // Persistent Mini-Player isolated in its own leaf composable so 500ms position updates never recompose tabs
-                        if (hasActiveMusicTrack) {
-                            val miniPlayerBottomClearance = (68f + ((density.fontScale - 1f).coerceAtLeast(0f) * 16f)).dp
-                            MusicMiniPlayerHost(
-                                musicViewModel = musicViewModel,
-                                onExpand = { showMusicNowPlayingSheet = true },
+                        if (activeSubPage == SettingsSubPage.NONE) {
+                            Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(bottom = miniPlayerBottomClearance)
-                            )
+                                    .padding(bottom = 78.dp)
+                            ) {
+                                MusicMiniPlayerBar(
+                                    currentTrack = musicState.currentTrack,
+                                    isPlaying = musicState.isPlaying,
+                                    currentPositionMs = musicState.currentPositionMs,
+                                    durationMs = musicState.durationMs,
+                                    onTogglePlayPause = musicViewModel::togglePlayPause,
+                                    onSkipNext = musicViewModel::playNext,
+                                    onClickBar = { musicViewModel.setShowNowPlayingSheet(true) },
+                                    onClose = musicViewModel::clearMiniPlayer
+                                )
+                            }
                         }
 
                         val currentTargetTab by remember(tabs) {
@@ -771,10 +896,11 @@ private fun FazaPlayerRoot(
                 }
 
                 // Active Media3 Video Player (Fullscreen OR Draggable Floating Corner Mini-Player)
-                if (activeSession != null) {
+                val currentSession = activeSession
+                if (currentSession != null) {
                     VideoPlayerHost(
                         fazaViewModel = fazaViewModel,
-                        session = activeSession!!,
+                        session = currentSession,
                         settings = settings,
                         isMiniPlayer = isVideoMiniPlayer,
                         onSetMiniPlayer = { isVideoMiniPlayer = it },
@@ -782,6 +908,13 @@ private fun FazaPlayerRoot(
                             isVideoMiniPlayer = false
                             fazaViewModel.closePlayer()
                         }
+                    )
+                }
+
+                if (musicState.showNowPlayingSheet) {
+                    MusicNowPlayingScreen(
+                        viewModel = musicViewModel,
+                        onDismiss = { musicViewModel.setShowNowPlayingSheet(false) }
                     )
                 }
             }
@@ -825,18 +958,6 @@ private fun FazaPlayerRoot(
                 WhatsNewDialog(onDismiss = fazaViewModel::dismissWhatsNew)
             }
 
-            // Expanded Local Music Now Playing Sheet (isolated leaf host)
-            if (showMusicNowPlayingSheet && hasActiveMusicTrack && (activeSession == null || isVideoMiniPlayer)) {
-                MusicNowPlayingHost(
-                    musicViewModel = musicViewModel,
-                    onDismiss = { showMusicNowPlayingSheet = false },
-                    onAddToPlaylist = {
-                        showMusicNowPlayingSheet = false
-                        activeSubPage = SettingsSubPage.LOCAL_MUSIC
-                    }
-                )
-            }
-
             // One-time Launch Intro Animation shown only when the user opens the application
             if (showLaunchIntro) {
                 LaunchIntroOverlay(onFinished = onLaunchIntroFinished)
@@ -846,73 +967,15 @@ private fun FazaPlayerRoot(
 }
 
 @Composable
-private fun LocalMusicScreenHost(
-    musicViewModel: MusicViewModel,
-    onExpandNowPlaying: () -> Unit,
-    onBack: () -> Unit
-) {
-    val musicSongs by musicViewModel.songs.collectAsStateWithLifecycle()
-    val musicAlbums by musicViewModel.albums.collectAsStateWithLifecycle()
-    val musicFolders by musicViewModel.folders.collectAsStateWithLifecycle()
-    val musicTotalCount by musicViewModel.totalSongCount.collectAsStateWithLifecycle()
-    val musicRecentSongs by musicViewModel.recentSongs.collectAsStateWithLifecycle()
-    val musicPlaylists by musicViewModel.playlists.collectAsStateWithLifecycle()
-    val musicIsScanning by musicViewModel.isScanning.collectAsStateWithLifecycle()
-    val musicHasPermission by musicViewModel.hasAudioPermission.collectAsStateWithLifecycle()
-    val musicSearchQuery by musicViewModel.searchQuery.collectAsStateWithLifecycle()
-    val musicSortOption by musicViewModel.sortOption.collectAsStateWithLifecycle()
-    val musicSettings by musicViewModel.musicSettings.collectAsStateWithLifecycle()
-    val musicSleepTimerRemainingSec by musicViewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
-    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
-
-    LocalMusicScreen(
-        songs = musicSongs,
-        albums = musicAlbums,
-        folders = musicFolders,
-        totalSongCount = musicTotalCount,
-        recentSongs = musicRecentSongs,
-        playlists = musicPlaylists,
-        isScanning = musicIsScanning,
-        hasAudioPermission = musicHasPermission,
-        searchQuery = musicSearchQuery,
-        sortOption = musicSortOption,
-        musicSettings = musicSettings,
-        sleepTimerRemainingSeconds = musicSleepTimerRemainingSec,
-        playbackState = musicPlaybackState,
-        onRefreshScan = { musicViewModel.refreshPermissionAndScan(force = true) },
-        onPickAudioFile = musicViewModel::addPickedAudioFile,
-        onSearchQueryChange = musicViewModel::updateSearchQuery,
-        onSelectSortOption = musicViewModel::setSortOption,
-        onUpdateMusicSettings = musicViewModel::updateMusicSettings,
-        onSetSleepTimerMinutes = musicViewModel::setSleepTimerMinutes,
-        onResetMusicSettings = musicViewModel::resetMusicSettings,
-        onPlayQueue = musicViewModel::playQueue,
-        onPlayNext = musicViewModel::playNextInQueue,
-        onTogglePlayPause = musicViewModel::togglePlayPause,
-        onSkipNext = musicViewModel::skipNext,
-        onCloseMiniPlayer = musicViewModel::stopAndClearMiniPlayer,
-        onExpandNowPlaying = onExpandNowPlaying,
-        onClearRecentSongs = musicViewModel::clearRecentSongs,
-        onCreatePlaylist = musicViewModel::createPlaylist,
-        onDeletePlaylist = musicViewModel::deletePlaylist,
-        onAddSongToPlaylist = musicViewModel::addSongToPlaylist,
-        onRemoveSongFromPlaylist = musicViewModel::removeSongFromPlaylist,
-        onPlayNextTracks = musicViewModel::playNextTracks,
-        onAddSongsToPlaylist = musicViewModel::addSongsToPlaylist,
-        onCreatePlaylistWithTracks = musicViewModel::createPlaylistWithTracks,
-        onRemoveSongsFromPlaylist = musicViewModel::removeSongsFromPlaylist,
-        onDeletePlaylists = musicViewModel::deletePlaylists,
-        onBack = onBack
-    )
-}
-
-@Composable
 private fun MeScreenHost(
     fazaViewModel: FazaViewModel,
     profile: com.example.data.model.UserProfile,
     folderCount: Int,
     bottomContentPadding: PaddingValues
 ) {
+    LaunchedEffect(Unit) {
+        fazaViewModel.syncDailyPlayTimeDate()
+    }
     val watchedCount by fazaViewModel.watchedCount.collectAsStateWithLifecycle()
     val totalWatchedMs by fazaViewModel.totalWatchedMs.collectAsStateWithLifecycle()
     MeScreen(
@@ -926,43 +989,6 @@ private fun MeScreenHost(
         onSelectProfileEmoji = fazaViewModel::selectProfileEmoji,
         onSelectProfileEmojiTone = fazaViewModel::selectProfileEmojiTone,
         bottomContentPadding = bottomContentPadding
-    )
-}
-
-@Composable
-private fun MusicMiniPlayerHost(
-    musicViewModel: MusicViewModel,
-    onExpand: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
-    MusicMiniPlayerBar(
-        playbackState = musicPlaybackState,
-        onExpand = onExpand,
-        onTogglePlayPause = musicViewModel::togglePlayPause,
-        onSkipNext = musicViewModel::skipNext,
-        onClose = musicViewModel::stopAndClearMiniPlayer,
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun MusicNowPlayingHost(
-    musicViewModel: MusicViewModel,
-    onDismiss: () -> Unit,
-    onAddToPlaylist: () -> Unit
-) {
-    val musicPlaybackState by musicViewModel.playbackState.collectAsStateWithLifecycle()
-    MusicNowPlayingSheet(
-        playbackState = musicPlaybackState,
-        onDismiss = onDismiss,
-        onTogglePlayPause = musicViewModel::togglePlayPause,
-        onSkipPrevious = musicViewModel::skipPrevious,
-        onSkipNext = musicViewModel::skipNext,
-        onSeekTo = musicViewModel::seekTo,
-        onToggleShuffle = musicViewModel::toggleShuffle,
-        onCycleRepeat = musicViewModel::cycleRepeatMode,
-        onAddToPlaylist = { onAddToPlaylist() }
     )
 }
 

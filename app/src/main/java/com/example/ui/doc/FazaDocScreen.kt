@@ -338,8 +338,9 @@ fun FazaDocScreen(
                         onPhotoCaptured = viewModel::onPhotoCaptured,
                         onImportGallery = { launchGalleryImport(appendToDocId = uiState.activeDocId) },
                         onBack = {
-                            if (uiState.activeDocId != null) {
-                                viewModel.openDocument(uiState.activeDocId!!)
+                            val activeDocId = uiState.activeDocId
+                            if (activeDocId != null) {
+                                viewModel.openDocument(activeDocId)
                             } else {
                                 viewModel.openLibrary()
                             }
@@ -838,7 +839,7 @@ private fun FazaDocLibraryHome(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "FAZA Doc",
-                            fontFamily = OutfitFontFamily,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp,
                             letterSpacing = (-0.3).sp,
@@ -1605,9 +1606,10 @@ private fun DocumentListCard(
                     height = if (compact) 58.dp else 74.dp
                 )
             ) {
-                if (document.coverPath != null) {
+                val coverPath = document.coverPath
+                if (coverPath != null) {
                     AsyncImage(
-                        model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
+                        model = rememberDocFileImageRequest(coverPath, document.updatedAtMillis),
                         contentDescription = document.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1777,9 +1779,10 @@ private fun DocumentGridCard(
                     .aspectRatio(0.84f)
                     .background(palette.surfaceElevated)
             ) {
-                if (document.coverPath != null) {
+                val coverPath = document.coverPath
+                if (coverPath != null) {
                     AsyncImage(
-                        model = rememberDocFileImageRequest(document.coverPath!!, document.updatedAtMillis),
+                        model = rememberDocFileImageRequest(coverPath, document.updatedAtMillis),
                         contentDescription = document.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

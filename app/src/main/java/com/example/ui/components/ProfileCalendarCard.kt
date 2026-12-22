@@ -288,13 +288,15 @@ fun ProfileCalendarCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             // 2. Online Sync Status Strip
+            val currentSyncError = syncError
+            val currentSyncSnapshot = syncSnapshot
             val syncStatusText = when {
                 isSyncing -> "Syncing live dates & holidays online…"
-                syncError != null -> syncError!!
-                syncSnapshot != null -> {
+                currentSyncError != null -> currentSyncError
+                currentSyncSnapshot != null -> {
                     val fmt = remember { SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()) }
-                    val timeStr = fmt.format(Date(syncSnapshot!!.lastSyncedEpochMs))
-                    val srcSummary = syncSnapshot!!.syncedSources.joinToString(" • ").ifEmpty { "Online" }
+                    val timeStr = fmt.format(Date(currentSyncSnapshot.lastSyncedEpochMs))
+                    val srcSummary = currentSyncSnapshot.syncedSources.joinToString(" • ").ifEmpty { "Online" }
                     "Updated online ($timeStr) • $srcSummary"
                 }
                 !isOnline -> "Offline — showing calculated multi-calendar dates"

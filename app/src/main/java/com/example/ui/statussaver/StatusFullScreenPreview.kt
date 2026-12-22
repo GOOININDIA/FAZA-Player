@@ -93,8 +93,6 @@ import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
 import kotlinx.coroutines.delay
 
-private val PreviewWhatsAppGreen = Color(0xFF25D366)
-
 @Composable
 fun StatusFullScreenPreview(
     items: List<StatusMediaItem>,
@@ -185,12 +183,12 @@ fun StatusFullScreenPreview(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = PreviewWhatsAppGreen.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, PreviewWhatsAppGreen.copy(alpha = 0.55f))
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
                         ) {
                             Text(
                                 text = currentItem.source.displayName,
-                                color = PreviewWhatsAppGreen,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
@@ -262,14 +260,18 @@ fun StatusFullScreenPreview(
                         enabled = !isSaving,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (currentItem.isSaved) {
-                                PreviewWhatsAppGreen.copy(alpha = 0.22f)
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                PreviewWhatsAppGreen
+                                MaterialTheme.colorScheme.primary
                             },
-                            contentColor = if (currentItem.isSaved) PreviewWhatsAppGreen else Color.Black
+                            contentColor = if (currentItem.isSaved) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimary
+                            }
                         ),
                         border = if (currentItem.isSaved) {
-                            BorderStroke(1.dp, PreviewWhatsAppGreen.copy(alpha = 0.7f))
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                         } else {
                             null
                         },
@@ -488,7 +490,7 @@ private fun InlineStatusVideoPage(
                 },
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.62f),
-                border = BorderStroke(1.5.dp, PreviewWhatsAppGreen.copy(alpha = 0.85f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(64.dp)
@@ -556,7 +558,7 @@ private fun InlineStatusVideoPage(
                         exoPlayer.seekTo(target)
                     }
                 },
-                activeTrackColor = PreviewWhatsAppGreen,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
                 inactiveTrackColor = Color.White.copy(alpha = 0.28f),
                 modifier = Modifier.weight(1f)
             )

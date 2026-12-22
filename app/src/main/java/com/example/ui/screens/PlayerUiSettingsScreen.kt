@@ -56,7 +56,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -167,9 +166,7 @@ fun PlayerUiSettingsScreen(
     continueVideoPlaying: Boolean = true,
     onSetContinueVideoPlaying: (Boolean) -> Unit = {},
     continueVideoDuringCall: Boolean = false,
-    continueAudioDuringCall: Boolean = false,
     onSetContinueVideoDuringCall: (Boolean) -> Unit = {},
-    onSetContinueAudioDuringCall: (Boolean) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -274,14 +271,13 @@ fun PlayerUiSettingsScreen(
         PlayingUiSectionSpec(
             index = 6,
             title = stringResource(R.string.continue_during_call_section_title),
-            subtitle = when {
-                continueVideoDuringCall && continueAudioDuringCall -> "Video & Audio stay playing • Optional"
-                continueVideoDuringCall -> "Video stays playing • Optional"
-                continueAudioDuringCall -> "Audio stays playing • Optional"
-                else -> "Pause on call (default) • Optional"
+            subtitle = if (continueVideoDuringCall) {
+                "Video stays playing • Optional"
+            } else {
+                "Pause on call (default) • Optional"
             },
             icon = Icons.Rounded.PhoneInTalk,
-            isActiveFeature = continueVideoDuringCall || continueAudioDuringCall
+            isActiveFeature = continueVideoDuringCall
         ),
         PlayingUiSectionSpec(
             index = 7,
@@ -367,7 +363,6 @@ fun PlayerUiSettingsScreen(
                             applyPlayerUiChange(PlayerUiSettings())
                             onUpdateBreakSettings(BreakSettings())
                             onSetContinueVideoDuringCall(false)
-                            onSetContinueAudioDuringCall(false)
                             Toast.makeText(context, "Playing UI reset to defaults", Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(999.dp),
@@ -1202,18 +1197,6 @@ fun PlayerUiSettingsScreen(
                                         checked = continueVideoDuringCall,
                                         onCheckedChange = onSetContinueVideoDuringCall,
                                         testTag = "player_ui_continue_video_call_toggle"
-                                    )
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                                    )
-                                    SettingsToggleRow(
-                                        title = stringResource(R.string.continue_audio_during_call_title),
-                                        subtitle = stringResource(R.string.continue_audio_during_call_subtitle),
-                                        icon = Icons.Rounded.LibraryMusic,
-                                        checked = continueAudioDuringCall,
-                                        onCheckedChange = onSetContinueAudioDuringCall,
-                                        testTag = "player_ui_continue_audio_call_toggle"
                                     )
                                 }
                             }
@@ -2557,12 +2540,7 @@ private fun BreakSettingsEditor(
                                     } else {
                                         "with the in-app break screen"
                                     }
-                                    val scopeDesc = if (breakSettings.applyToMusicPlayback) {
-                                        "Applies to both Video & Local Music playback."
-                                    } else {
-                                        "Applies to Video playback."
-                                    }
-                                    "Pauses playback every ${breakSettings.recurringIntervalMinutes} min $resumeDesc $notifDesc, and repeats automatically. $scopeDesc"
+                                    "Pauses playback every ${breakSettings.recurringIntervalMinutes} min $resumeDesc $notifDesc, and repeats automatically."
                                 }
                                 else -> {
                                     val sampleBreakMs = breakSettings.computeBreakTriggerMs(3_600_000L)
@@ -2833,20 +2811,6 @@ private fun BreakSettingsEditor(
                     },
                     testTag = "break_auto_resume_toggle"
                 )
-
-                if (breakSettings.triggerMode == BreakTriggerMode.RECURRING_INTERVAL) {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.break_settings_music_title),
-                        subtitle = stringResource(R.string.break_settings_music_subtitle),
-                        icon = Icons.Rounded.LibraryMusic,
-                        checked = breakSettings.applyToMusicPlayback,
-                        onCheckedChange = { enabled ->
-                            if (!breakSettings.enabled) return@SettingsToggleRow
-                            onUpdate(breakSettings.copy(applyToMusicPlayback = enabled))
-                        },
-                        testTag = "break_apply_music_toggle"
-                    )
-                }
             }
         }
     }

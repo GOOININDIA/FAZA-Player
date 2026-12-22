@@ -171,33 +171,6 @@ object AndroidCompatHelper {
     }
 
     /**
-     * Returns the runtime audio library permissions appropriate for the running Android version:
-     * - Android 13+ (API 33+): READ_MEDIA_AUDIO (+ POST_NOTIFICATIONS for media playback controls)
-     * - Android 7–12 (API 24–32): READ_EXTERNAL_STORAGE
-     */
-    fun requiredAudioPermissions(): Array<String> = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
-            Manifest.permission.READ_MEDIA_AUDIO,
-            Manifest.permission.POST_NOTIFICATIONS
-        )
-        else -> arrayOf(
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        )
-    }
-
-    /**
-     * Checks whether the app currently holds audio storage access across API 24–37+.
-     */
-    fun hasAudioLibraryAccess(context: Context): Boolean {
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    }
-
-    /**
      * Enables full-bleed display cutout rendering on Android 9 (API 28) through Android 17 (API 37+),
      * safely no-oping on Android 7.0–8.1 (API 24–27). Returns the previous cutout mode for restore.
      */

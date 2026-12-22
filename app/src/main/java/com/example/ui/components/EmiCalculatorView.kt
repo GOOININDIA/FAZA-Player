@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -32,22 +30,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import com.example.ui.components.FazaSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,10 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +57,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import java.text.NumberFormat
 import java.util.Locale
@@ -192,28 +184,29 @@ private fun calculateStandardEmi(
 /**
  * Calculates Monthly EMI, Interest, Down Payment, Margin Money, IRR, and Loan to Value (LTV)
  * using the standard annualized reducing-balance IRR convention (`RATE(n, -EMI, Loan) * 12`):
- *   loanAmount = assetPrice - marginMoney
- *   r_monthly  = (IRR_annual / 100) / 12
- *   EMI        = loanAmount * r_monthly * (1 + r_monthly)^n / ((1 + r_monthly)^n - 1)
- *   Interest   = EMI * n - loanAmount
- *   DownPayment = marginMoney + processingFee
- *   LTV (%)    = (loanAmount / assetPrice) * 100
+ *   marginMoney = max(0, downPayment - processingFee)
+ *   loanAmount  = assetPrice - marginMoney
+ *   r_monthly   = (IRR_annual / 100) / 12
+ *   EMI         = loanAmount * r_monthly * (1 + r_monthly)^n / ((1 + r_monthly)^n - 1)
+ *   Interest    = EMI * n - loanAmount
+ *   LTV (%)     = (loanAmount / assetPrice) * 100
  * When an optional upfront processing fee is entered, effective IRR is solved against
  * `netDisbursed = loanAmount - processingFee`.
  */
 private fun calculateEmiFromIrr(
     assetPrice: Double,
-    marginMoneyAmount: Double,
+    downPaymentAmount: Double,
     annualIrrPercent: Double,
     processingFeeAmount: Double,
     tenureValue: Int,
     isTenureYears: Boolean
 ): EmiCalculationResult {
     val safeAsset = assetPrice.coerceAtLeast(0.0)
-    val safeMargin = marginMoneyAmount.coerceIn(0.0, safeAsset)
+    val safeDownPayment = downPaymentAmount.coerceIn(0.0, safeAsset)
+    val safeFeeInput = processingFeeAmount.coerceIn(0.0, safeAsset)
+    val safeMargin = (safeDownPayment - safeFeeInput).coerceIn(0.0, safeAsset)
     val loanAmount = (safeAsset - safeMargin).coerceAtLeast(0.0)
-    val safeFee = processingFeeAmount.coerceIn(0.0, loanAmount)
-    val totalDownPayment = safeMargin + safeFee
+    val safeFee = safeFeeInput.coerceIn(0.0, loanAmount)
     val months = (if (isTenureYears) tenureValue * 12 else tenureValue).coerceAtLeast(0)
     val safeIrr = annualIrrPercent.coerceAtLeast(0.0)
     val monthlyRate = safeIrr / 12.0 / 100.0
@@ -233,7 +226,7 @@ private fun calculateEmiFromIrr(
             assetPrice = safeAsset,
             loanAmount = loanAmount,
             marginMoney = safeMargin,
-            downPayment = totalDownPayment,
+            downPayment = safeDownPayment,
             processingFeeAmount = safeFee,
             loanToValuePercent = ltvPercent,
             monthlyRatePercent = monthlyRate * 100.0,
@@ -280,7 +273,7 @@ private fun calculateEmiFromIrr(
         assetPrice = safeAsset,
         loanAmount = loanAmount,
         marginMoney = safeMargin,
-        downPayment = totalDownPayment,
+        downPayment = safeDownPayment,
         processingFeeAmount = safeFee,
         loanToValuePercent = ltvPercent,
         monthlyRatePercent = (reportedIrr / 12.0),
@@ -316,7 +309,15 @@ fun EmiCalculatorView(
     modifier: Modifier = Modifier,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 96.dp)
 ) {
-    val currencySymbols = remember { listOf("₹", "৳", "$", "€") }
+    val palette = rememberEmiPalette()
+    val currencyOptions = remember {
+        listOf(
+            "₹" to R.string.emi_currency_inr,
+            "৳" to R.string.emi_currency_bdt,
+            "$" to R.string.emi_currency_usd,
+            "€" to R.string.emi_currency_eur
+        )
+    }
     var currency by remember { mutableStateOf("₹") }
 
     var principalText by remember { mutableStateOf("500000") }
@@ -328,7 +329,7 @@ fun EmiCalculatorView(
     // When ON, automatically turns off & replaces "Annual Interest Rate (% p.a.)"
     var irrEnabled by remember { mutableStateOf(false) }
     var irrRateText by remember { mutableStateOf("21.28") }
-    var marginMoneyText by remember { mutableStateOf("0") }
+    var downPaymentText by remember { mutableStateOf("0") }
     var processingFeeText by remember { mutableStateOf("0") }
     var isFeePercent by remember { mutableStateOf(true) }
 
@@ -337,20 +338,28 @@ fun EmiCalculatorView(
     val irrRateValue = irrRateText.toDoubleOrNull()?.coerceIn(0.0, 60.0) ?: 0.0
     val tenureValue = tenureText.toIntOrNull()?.coerceIn(0, if (isTenureYears) 30 else 360) ?: 0
 
-    val marginMoneyValue = marginMoneyText.toDoubleOrNull()?.coerceIn(0.0, principalValue) ?: 0.0
-    val financedLoanForFee = (principalValue - marginMoneyValue).coerceAtLeast(0.0)
-
+    val downPaymentValue = downPaymentText.toDoubleOrNull()?.coerceIn(0.0, principalValue) ?: 0.0
     val processingFeeRaw = processingFeeText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+
+    // When Processing Fee is a % of the financed loan (L = A - M) and M = DP - PF:
+    //   L = (A - DP) / (1 - feeRate)  (when DP > 0), satisfying M + PF = DP and L + M = A simultaneously.
     val processingFeeAmount = if (isFeePercent) {
-        (financedLoanForFee * processingFeeRaw.coerceIn(0.0, 50.0)) / 100.0
+        val feeRate = processingFeeRaw.coerceIn(0.0, 50.0) / 100.0
+        when {
+            feeRate <= 0.0 || principalValue <= 0.0 -> 0.0
+            downPaymentValue <= 0.0 -> principalValue * feeRate
+            else -> ((principalValue - downPaymentValue) / (1.0 - feeRate))
+                .coerceIn(0.0, principalValue) * feeRate
+        }
     } else {
-        processingFeeRaw.coerceAtMost(financedLoanForFee)
+        processingFeeRaw.coerceAtMost(principalValue)
     }
+    val feeExceedsDownPayment = downPaymentValue > 0.0 && processingFeeAmount > downPaymentValue
 
     val emiResult = remember(
         irrEnabled,
         principalValue,
-        marginMoneyValue,
+        downPaymentValue,
         interestValue,
         irrRateValue,
         processingFeeAmount,
@@ -360,7 +369,7 @@ fun EmiCalculatorView(
         if (irrEnabled) {
             calculateEmiFromIrr(
                 assetPrice = principalValue,
-                marginMoneyAmount = marginMoneyValue,
+                downPaymentAmount = downPaymentValue,
                 annualIrrPercent = irrRateValue,
                 processingFeeAmount = processingFeeAmount,
                 tenureValue = tenureValue,
@@ -376,697 +385,652 @@ fun EmiCalculatorView(
         }
     }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val interestColor = MaterialTheme.colorScheme.tertiary
-    val emptyTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    val sliderTrackInactive = if (palette.isDark) {
+        palette.divider
+    } else {
+        palette.interestLavender.copy(alpha = 0.55f)
+    }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.canvas),
         contentAlignment = Alignment.TopCenter
     ) {
         val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-        val shouldStackMetrics = metrics.isNarrowPhone || metrics.isLargeFont
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 600.dp)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = metrics.horizontalPadding, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = metrics.horizontalPadding, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Live EMI Summary Hero Card with Donut Breakdown
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            // 1. Overlapping Glowing Circular Donut Hero + Breakdown Card (Reference Screen 2)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("emi_summary_card")
             ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = palette.card,
+                    border = if (palette.isDark) {
+                        BorderStroke(1.dp, palette.divider)
+                    } else {
+                        BorderStroke(1.dp, palette.divider.copy(alpha = 0.5f))
+                    },
+                    shadowElevation = if (palette.isDark) 0.dp else 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 82.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = 112.dp,
+                                start = 20.dp,
+                                end = 20.dp,
+                                bottom = 14.dp
+                            )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.emi_installments_subtitle, emiResult.totalMonths),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                        )
+
+                        EmiSummaryLegendRow(
+                            dotColor = palette.primaryBlue,
+                            label = stringResource(R.string.emi_irr_net_disbursed),
+                            value = formatCurrencyAmount(currency, emiResult.loanAmount),
+                            emphasized = false,
+                            palette = palette
+                        )
+                        HorizontalDivider(color = palette.divider)
+                        EmiSummaryLegendRow(
+                            dotColor = palette.interestLavender,
+                            label = stringResource(R.string.emi_irr_credit_cost),
+                            value = formatCurrencyAmount(currency, emiResult.totalInterest),
+                            emphasized = false,
+                            palette = palette
+                        )
+                        HorizontalDivider(color = palette.divider)
+                        EmiSummaryLegendRow(
+                            dotColor = palette.inkPrimary,
+                            label = stringResource(R.string.emi_total_payable),
+                            value = formatCurrencyAmount(currency, emiResult.totalPayable),
+                            emphasized = true,
+                            palette = palette
+                        )
+
+                        // Detailed IRR Finance Breakdown Table (shown only when IRR toggle is ON)
+                        AnimatedVisibility(
+                            visible = irrEnabled,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp)
+                                    .background(
+                                        color = if (palette.isDark) palette.inputBg else palette.canvas,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                                    .testTag("emi_irr_result_panel"),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                EmiBreakdownRow(
+                                    label = "EMI",
+                                    value = formatCurrencyAmount(currency, emiResult.monthlyEmi),
+                                    emphasized = true,
+                                    palette = palette,
+                                    testTag = "emi_irr_row_emi"
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_down_payment_title),
+                                    value = formatCurrencyAmount(currency, emiResult.downPayment),
+                                    emphasized = true,
+                                    palette = palette,
+                                    testTag = "emi_irr_row_down_payment"
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_irr_credit_cost),
+                                    value = formatCurrencyAmount(currency, emiResult.totalInterest),
+                                    emphasized = true,
+                                    palette = palette,
+                                    testTag = "emi_irr_row_interest"
+                                )
+                                HorizontalDivider(
+                                    color = palette.divider,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_margin_money_title),
+                                    value = formatCurrencyAmount(currency, emiResult.marginMoney),
+                                    emphasized = false,
+                                    palette = palette,
+                                    testTag = "emi_irr_row_margin_money"
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_irr_effective_short),
+                                    value = formatPercent(emiResult.annualIrrPercent),
+                                    emphasized = false,
+                                    valueColor = palette.primaryBlue,
+                                    palette = palette,
+                                    testTag = "emi_irr_effective_value"
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_ltv_title),
+                                    value = formatLtvPercent(emiResult.loanToValuePercent),
+                                    emphasized = false,
+                                    palette = palette,
+                                    testTag = "emi_irr_row_ltv"
+                                )
+                                EmiBreakdownRow(
+                                    label = stringResource(R.string.emi_irr_nominal_annual),
+                                    value = formatPercent(emiResult.flatAnnualRatePercent),
+                                    emphasized = false,
+                                    palette = palette,
+                                    testTag = "emi_irr_nominal_value"
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Floating Donut Chart Overlapping Top Edge of Card
+                EmiHeroDonut(
+                    palette = palette,
+                    principalShare = emiResult.principalShare,
+                    hasPayable = emiResult.totalPayable > 0.0,
+                    emiDisplay = formatCurrencyAmount(currency, emiResult.monthlyEmi),
+                    captionTop = stringResource(R.string.emi_your_emi_is),
+                    captionBottom = stringResource(R.string.emi_per_month),
+                    irrActiveBadgeText = if (irrEnabled) stringResource(R.string.emi_irr_mode_badge) else null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(1f)
+                )
+            }
+
+            // 2. Inputs & Sliders Card (Reference Screen 1 Visual Language)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = palette.card,
+                border = if (palette.isDark) {
+                    BorderStroke(1.dp, palette.divider)
+                } else {
+                    BorderStroke(1.dp, palette.divider.copy(alpha = 0.5f))
+                },
+                shadowElevation = if (palette.isDark) 0.dp else 3.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(horizontal = 18.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    val donutVisual: @Composable () -> Unit = {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(96.dp)
-                        ) {
-                            Canvas(modifier = Modifier.size(92.dp)) {
-                                val strokeWidth = 11.dp.toPx()
-                                if (emiResult.totalPayable <= 0.0) {
-                                    drawArc(
-                                        color = emptyTrackColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                                    )
-                                } else {
-                                    val principalSweep = 360f * emiResult.principalShare
-                                    drawArc(
-                                        color = interestColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                                    )
-                                    drawArc(
-                                        color = primaryColor,
-                                        startAngle = -90f,
-                                        sweepAngle = principalSweep,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                                    )
-                                }
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "${(emiResult.principalShare * 100f).roundToInt()}%",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Principal",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    val emiHeadline: @Composable (Modifier) -> Unit = { headlineMod ->
-                        Column(modifier = headlineMod) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Monthly EMI",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
-                                )
-                                if (irrEnabled) {
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = primaryColor.copy(alpha = 0.16f),
-                                        modifier = Modifier.align(Alignment.CenterVertically)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.emi_irr_mode_badge),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = primaryColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                                .testTag("emi_irr_active_badge")
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = formatCurrencyAmount(currency, emiResult.monthlyEmi),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("emi_monthly_value")
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "for ${emiResult.totalMonths} monthly installments",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (shouldStackMetrics) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            donutVisual()
-                            emiHeadline(Modifier.fillMaxWidth())
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            donutVisual()
-                            emiHeadline(Modifier.weight(1f))
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                    if (shouldStackMetrics) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            maxItemsInEachRow = 2
-                        ) {
-                            EmiMetricTile(
-                                dotColor = primaryColor,
-                                label = stringResource(R.string.emi_irr_net_disbursed),
-                                value = formatCurrencyAmount(currency, emiResult.loanAmount),
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmiMetricTile(
-                                dotColor = interestColor,
-                                label = stringResource(R.string.emi_irr_credit_cost),
-                                value = formatCurrencyAmount(currency, emiResult.totalInterest),
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmiMetricTile(
-                                dotColor = MaterialTheme.colorScheme.secondary,
-                                label = "Total Payable",
-                                value = formatCurrencyAmount(currency, emiResult.totalPayable),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    } else {
+                    // Currency Selector Cards (styled after reference Loan Type cards)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.emi_currency_label),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.5.sp
+                            ),
+                            color = palette.inkPrimary
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            EmiMetricTile(
-                                dotColor = primaryColor,
-                                label = stringResource(R.string.emi_irr_net_disbursed),
-                                value = formatCurrencyAmount(currency, emiResult.loanAmount),
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmiMetricTile(
-                                dotColor = interestColor,
-                                label = stringResource(R.string.emi_irr_credit_cost),
-                                value = formatCurrencyAmount(currency, emiResult.totalInterest),
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmiMetricTile(
-                                dotColor = MaterialTheme.colorScheme.secondary,
-                                label = "Total Payable",
-                                value = formatCurrencyAmount(currency, emiResult.totalPayable),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                // Detailed IRR Finance Breakdown Table (EMI, Down Payment, Interest, Margin Money, IRR, Loan to Value)
-                AnimatedVisibility(
-                    visible = irrEnabled,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("emi_irr_result_panel")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            EmiBreakdownRow(
-                                label = "EMI",
-                                value = formatCurrencyAmount(currency, emiResult.monthlyEmi),
-                                emphasized = true,
-                                testTag = "emi_irr_row_emi"
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_down_payment_title),
-                                value = formatCurrencyAmount(currency, emiResult.downPayment),
-                                emphasized = true,
-                                testTag = "emi_irr_row_down_payment"
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_irr_credit_cost),
-                                value = formatCurrencyAmount(currency, emiResult.totalInterest),
-                                emphasized = true,
-                                testTag = "emi_irr_row_interest"
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                modifier = Modifier.padding(vertical = 2.dp)
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_margin_money_title),
-                                value = formatCurrencyAmount(currency, emiResult.marginMoney),
-                                emphasized = false,
-                                testTag = "emi_irr_row_margin_money"
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_irr_effective_short),
-                                value = formatPercent(emiResult.annualIrrPercent),
-                                emphasized = false,
-                                valueColor = primaryColor,
-                                testTag = "emi_irr_effective_value"
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_ltv_title),
-                                value = formatLtvPercent(emiResult.loanToValuePercent),
-                                emphasized = false,
-                                testTag = "emi_irr_row_ltv"
-                            )
-                            EmiBreakdownRow(
-                                label = stringResource(R.string.emi_irr_nominal_annual),
-                                value = formatPercent(emiResult.flatAnnualRatePercent),
-                                emphasized = false,
-                                testTag = "emi_irr_nominal_value"
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Inputs & Sliders Card
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Currency Selector Chips
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Currency",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .padding(end = 4.dp)
-                    )
-                    currencySymbols.forEach { sym ->
-                        FilterChip(
-                            selected = currency == sym,
-                            onClick = { currency = sym },
-                            label = {
-                                Text(
-                                    text = sym,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            currencyOptions.forEach { (sym, labelRes) ->
+                                EmiCurrencyCard(
+                                    symbol = sym,
+                                    label = stringResource(labelRes),
+                                    selected = currency == sym,
+                                    palette = palette,
+                                    onClick = { currency = sym },
+                                    modifier = Modifier.weight(1f)
                                 )
-                            },
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .testTag("emi_currency_$sym")
-                        )
+                            }
+                        }
                     }
-                }
 
-                // Asset / Loan Amount
-                OutlinedTextField(
-                    value = principalText,
-                    onValueChange = { raw ->
-                        val filtered = raw.filter { it.isDigit() }.take(9)
-                        principalText = filtered
-                    },
-                    label = {
-                        Text(
-                            text = if (irrEnabled) {
+                    // Asset / Loan Amount with left currency prefix + slider
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        EmiStyledInputField(
+                            label = if (irrEnabled) {
                                 stringResource(R.string.emi_asset_price_label, currency)
                             } else {
-                                "Loan Amount ($currency)"
-                            }
+                                stringResource(R.string.emi_loan_amount_label)
+                            },
+                            value = principalText,
+                            onValueChange = { raw ->
+                                principalText = raw.filter { it.isDigit() }.take(9)
+                            },
+                            palette = palette,
+                            leadingPrefix = currency,
+                            keyboardType = KeyboardType.Number,
+                            testTag = "emi_principal_input"
                         )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("emi_principal_input")
-                )
-                FazaSlider(
-                    value = principalValue.toFloat().coerceIn(0f, 5_000_000f),
-                    onValueChange = { raw ->
-                        val snapped = ((raw / 10_000f).roundToInt() * 10_000).coerceAtLeast(0)
-                        principalText = snapped.toString()
-                    },
-                    valueRange = 0f..5_000_000f,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("emi_principal_slider")
-                )
+                        FazaSlider(
+                            value = principalValue.toFloat().coerceIn(0f, 5_000_000f),
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 10_000f).roundToInt() * 10_000).coerceAtLeast(0)
+                                principalText = snapped.toString()
+                            },
+                            valueRange = 0f..5_000_000f,
+                            activeTrackColor = palette.primaryBlue,
+                            inactiveTrackColor = sliderTrackInactive,
+                            thumbInnerColor = palette.card,
+                            thumbRingColor = palette.primaryBlue,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("emi_principal_slider")
+                        )
+                    }
 
-                // Optional IRR Toggle — automatically turns OFF & replaces Annual Interest Rate
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (irrEnabled) {
-                        primaryColor.copy(alpha = 0.10f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        if (irrEnabled) primaryColor.copy(alpha = 0.40f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("emi_irr_card")
-                ) {
-                    Row(
+                    // Optional IRR Toggle — automatically turns OFF & replaces Annual Interest Rate
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (irrEnabled) {
+                            palette.primaryBlue.copy(alpha = if (palette.isDark) 0.14f else 0.06f)
+                        } else {
+                            if (palette.isDark) palette.inputBg else palette.canvas
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (irrEnabled) {
+                                palette.primaryBlue.copy(alpha = 0.45f)
+                            } else {
+                                palette.inputBorder
+                            }
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .testTag("emi_irr_card")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
-                            contentDescription = null,
-                            tint = if (irrEnabled) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.emi_irr_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                contentDescription = null,
+                                tint = if (irrEnabled) palette.primaryBlue else palette.inkSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.emi_irr_optional_badge),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        text = stringResource(R.string.emi_irr_title),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.5.sp
+                                        ),
+                                        color = palette.inkPrimary,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = palette.suffixBg.copy(alpha = if (palette.isDark) 0.9f else 0.65f),
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.emi_irr_optional_badge),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = palette.inkPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = if (irrEnabled) {
+                                        stringResource(R.string.emi_irr_active_subtitle)
+                                    } else {
+                                        stringResource(R.string.emi_irr_inactive_subtitle)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    color = palette.inkSecondary
+                                )
                             }
-                            Text(
-                                text = if (irrEnabled) {
-                                    stringResource(R.string.emi_irr_active_subtitle)
-                                } else {
-                                    stringResource(R.string.emi_irr_inactive_subtitle)
+                            Switch(
+                                checked = irrEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (enabled && irrRateText.isBlank()) {
+                                        irrRateText = interestText.ifBlank { "21.28" }
+                                    } else if (!enabled && interestText.isBlank()) {
+                                        interestText = irrRateText.ifBlank { "9.5" }
+                                    }
+                                    irrEnabled = enabled
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = palette.onPrimary,
+                                    checkedTrackColor = palette.primaryBlue,
+                                    uncheckedThumbColor = palette.card,
+                                    uncheckedTrackColor = palette.suffixBg,
+                                    uncheckedBorderColor = palette.inputBorder
+                                ),
+                                modifier = Modifier.testTag("emi_irr_toggle")
                             )
                         }
-                        Switch(
-                            checked = irrEnabled,
-                            onCheckedChange = { enabled ->
-                                if (enabled && irrRateText.isBlank()) {
-                                    irrRateText = interestText.ifBlank { "21.28" }
-                                } else if (!enabled && interestText.isBlank()) {
-                                    interestText = irrRateText.ifBlank { "9.5" }
+                    }
+
+                    // Rate Input Slot:
+                    // - IRR OFF -> Annual Interest Rate (% p.a.)
+                    // - IRR ON  -> Internal Rate of Return (% p.a.) + optional Down Payment/Margin Money & Processing Fee
+                    AnimatedContent(
+                        targetState = irrEnabled,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "emi_rate_mode_swap"
+                    ) { useIrr ->
+                        if (!useIrr) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                EmiStyledInputField(
+                                    label = stringResource(R.string.emi_interest_rate_label),
+                                    value = interestText,
+                                    onValueChange = { raw ->
+                                        val cleaned = raw.filter { it.isDigit() || it == '.' }
+                                        if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) {
+                                            interestText = cleaned
+                                        }
+                                    },
+                                    palette = palette,
+                                    trailingSuffixBadge = "%",
+                                    keyboardType = KeyboardType.Decimal,
+                                    testTag = "emi_interest_input"
+                                )
+                                FazaSlider(
+                                    value = interestValue.toFloat().coerceIn(0f, 40f),
+                                    onValueChange = { raw ->
+                                        val snapped = (raw * 10f).roundToInt() / 10f
+                                        interestText = snapped.toString()
+                                    },
+                                    valueRange = 0f..40f,
+                                    activeTrackColor = palette.primaryBlue,
+                                    inactiveTrackColor = sliderTrackInactive,
+                                    thumbInnerColor = palette.card,
+                                    thumbRingColor = palette.primaryBlue,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("emi_interest_slider")
+                                )
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    EmiStyledInputField(
+                                        label = stringResource(R.string.emi_irr_rate_label),
+                                        value = irrRateText,
+                                        onValueChange = { raw ->
+                                            val cleaned = raw.filter { it.isDigit() || it == '.' }
+                                            if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) {
+                                                irrRateText = cleaned
+                                            }
+                                        },
+                                        palette = palette,
+                                        trailingSuffixBadge = "%",
+                                        keyboardType = KeyboardType.Decimal,
+                                        testTag = "emi_irr_rate_input"
+                                    )
+                                    FazaSlider(
+                                        value = irrRateValue.toFloat().coerceIn(0f, 50f),
+                                        onValueChange = { raw ->
+                                            val snapped = (raw * 10f).roundToInt() / 10f
+                                            irrRateText = snapped.toString()
+                                        },
+                                        valueRange = 0f..50f,
+                                        activeTrackColor = palette.primaryBlue,
+                                        inactiveTrackColor = sliderTrackInactive,
+                                        thumbInnerColor = palette.card,
+                                        thumbRingColor = palette.primaryBlue,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("emi_irr_rate_slider")
+                                    )
                                 }
-                                irrEnabled = enabled
+
+                                // Optional Down Payment in IRR Mode (Margin Money auto-calculated from DP - PF)
+                                EmiStyledInputField(
+                                    label = stringResource(R.string.emi_down_payment_label, currency),
+                                    value = downPaymentText,
+                                    onValueChange = { raw ->
+                                        downPaymentText = raw.filter { it.isDigit() }.take(9)
+                                    },
+                                    palette = palette,
+                                    leadingPrefix = currency,
+                                    keyboardType = KeyboardType.Number,
+                                    testTag = "emi_irr_margin_input"
+                                )
+
+                                // Optional Processing Fee (% or Fixed Amount) in IRR Mode
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    EmiStyledInputField(
+                                        label = if (isFeePercent) {
+                                            stringResource(R.string.emi_irr_processing_fee_pct)
+                                        } else {
+                                            stringResource(R.string.emi_irr_processing_fee_amt, currency)
+                                        },
+                                        value = processingFeeText,
+                                        onValueChange = { raw ->
+                                            val cleaned = raw.filter { it.isDigit() || it == '.' }
+                                            if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 9) {
+                                                processingFeeText = cleaned
+                                            }
+                                        },
+                                        palette = palette,
+                                        leadingPrefix = if (isFeePercent) null else currency,
+                                        keyboardType = KeyboardType.Decimal,
+                                        testTag = "emi_irr_fee_input",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    EmiSegmentedUnitToggle(
+                                        firstLabel = "%",
+                                        secondLabel = currency,
+                                        isFirstSelected = isFeePercent,
+                                        palette = palette,
+                                        onSelectFirst = {
+                                            if (!isFeePercent) {
+                                                isFeePercent = true
+                                                processingFeeText = "0"
+                                            }
+                                        },
+                                        onSelectSecond = {
+                                            if (isFeePercent) {
+                                                isFeePercent = false
+                                                processingFeeText = processingFeeAmount.roundToInt().toString()
+                                            }
+                                        },
+                                        firstTestTag = "emi_irr_fee_pct_chip",
+                                        secondTestTag = "emi_irr_fee_fixed_chip"
+                                    )
+                                }
+
+                                // Auto-calculated Margin Money readout (Down Payment - Processing Fee)
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (feeExceedsDownPayment) {
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = if (palette.isDark) 0.45f else 0.7f)
+                                    } else {
+                                        palette.primaryBlue.copy(alpha = if (palette.isDark) 0.14f else 0.06f)
+                                    },
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (feeExceedsDownPayment) {
+                                            MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+                                        } else {
+                                            palette.primaryBlue.copy(alpha = 0.30f)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("emi_irr_margin_calculated")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.emi_margin_money_title),
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.5.sp
+                                                ),
+                                                color = palette.inkPrimary
+                                            )
+                                            Text(
+                                                text = if (feeExceedsDownPayment) {
+                                                    stringResource(R.string.emi_margin_money_fee_exceeds)
+                                                } else {
+                                                    stringResource(R.string.emi_margin_money_auto_formula)
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                                color = if (feeExceedsDownPayment) {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    palette.inkSecondary
+                                                }
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = formatCurrencyAmount(currency, emiResult.marginMoney),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 16.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = if (feeExceedsDownPayment) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                palette.primaryBlue
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Tenure + Connected Yr / Mo Segmented Toggle (Reference Screen 1 style)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            EmiStyledInputField(
+                                label = if (isTenureYears) {
+                                    stringResource(R.string.emi_tenure_years_label)
+                                } else {
+                                    stringResource(R.string.emi_tenure_months_label)
+                                },
+                                value = tenureText,
+                                onValueChange = { raw ->
+                                    tenureText = raw.filter { it.isDigit() }.take(3)
+                                },
+                                palette = palette,
+                                keyboardType = KeyboardType.Number,
+                                testTag = "emi_tenure_input",
+                                modifier = Modifier.weight(1f)
+                            )
+                            EmiSegmentedUnitToggle(
+                                firstLabel = stringResource(R.string.emi_unit_yr),
+                                secondLabel = stringResource(R.string.emi_unit_mo),
+                                isFirstSelected = isTenureYears,
+                                palette = palette,
+                                onSelectFirst = {
+                                    if (!isTenureYears) {
+                                        isTenureYears = true
+                                        val yrs = if (tenureValue == 0) 0 else (tenureValue / 12).coerceIn(1, 30)
+                                        tenureText = yrs.toString()
+                                    }
+                                },
+                                onSelectSecond = {
+                                    if (isTenureYears) {
+                                        isTenureYears = false
+                                        val mos = if (tenureValue == 0) 0 else (tenureValue * 12).coerceIn(1, 360)
+                                        tenureText = mos.toString()
+                                    }
+                                },
+                                firstTestTag = "emi_tenure_years_chip",
+                                secondTestTag = "emi_tenure_months_chip"
+                            )
+                        }
+
+                        val maxTenure = if (isTenureYears) 30f else 360f
+                        FazaSlider(
+                            value = tenureValue.toFloat().coerceIn(0f, maxTenure),
+                            onValueChange = { raw ->
+                                tenureText = raw.roundToInt().coerceAtLeast(0).toString()
                             },
-                            modifier = Modifier.testTag("emi_irr_toggle")
+                            valueRange = 0f..maxTenure,
+                            activeTrackColor = palette.primaryBlue,
+                            inactiveTrackColor = sliderTrackInactive,
+                            thumbInnerColor = palette.card,
+                            thumbRingColor = palette.primaryBlue,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("emi_tenure_slider")
                         )
                     }
                 }
-
-                // Rate Input Slot:
-                // - IRR OFF -> Annual Interest Rate (% p.a.)
-                // - IRR ON  -> Internal Rate of Return (% p.a.) + optional Down Payment/Margin Money & Processing Fee
-                AnimatedContent(
-                    targetState = irrEnabled,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "emi_rate_mode_swap"
-                ) { useIrr ->
-                    if (!useIrr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = interestText,
-                                onValueChange = { raw ->
-                                    val cleaned = raw.filter { it.isDigit() || it == '.' }
-                                    if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) {
-                                        interestText = cleaned
-                                    }
-                                },
-                                label = {
-                                    Text(text = "Annual Interest Rate (% p.a.)")
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("emi_interest_input")
-                            )
-                            FazaSlider(
-                                value = interestValue.toFloat().coerceIn(0f, 40f),
-                                onValueChange = { raw ->
-                                    val snapped = (raw * 10f).roundToInt() / 10f
-                                    interestText = snapped.toString()
-                                },
-                                valueRange = 0f..40f,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("emi_interest_slider")
-                            )
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = irrRateText,
-                                onValueChange = { raw ->
-                                    val cleaned = raw.filter { it.isDigit() || it == '.' }
-                                    if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) {
-                                        irrRateText = cleaned
-                                    }
-                                },
-                                label = {
-                                    Text(text = stringResource(R.string.emi_irr_rate_label))
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("emi_irr_rate_input")
-                            )
-                            FazaSlider(
-                                value = irrRateValue.toFloat().coerceIn(0f, 50f),
-                                onValueChange = { raw ->
-                                    val snapped = (raw * 10f).roundToInt() / 10f
-                                    irrRateText = snapped.toString()
-                                },
-                                valueRange = 0f..50f,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("emi_irr_rate_slider")
-                            )
-
-                            // Optional Down Payment / Margin Money in IRR Mode (computes Loan Amount & LTV)
-                            OutlinedTextField(
-                                value = marginMoneyText,
-                                onValueChange = { raw ->
-                                    marginMoneyText = raw.filter { it.isDigit() }.take(9)
-                                },
-                                label = {
-                                    Text(text = stringResource(R.string.emi_down_payment_label, currency))
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("emi_irr_margin_input")
-                            )
-
-                            // Optional Processing Fee (% or Fixed Amount) in IRR Mode
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = processingFeeText,
-                                    onValueChange = { raw ->
-                                        val cleaned = raw.filter { it.isDigit() || it == '.' }
-                                        if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 9) {
-                                            processingFeeText = cleaned
-                                        }
-                                    },
-                                    label = {
-                                        Text(
-                                            text = if (isFeePercent) {
-                                                stringResource(R.string.emi_irr_processing_fee_pct)
-                                            } else {
-                                                stringResource(R.string.emi_irr_processing_fee_amt, currency)
-                                            }
-                                        )
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .widthIn(min = 160.dp)
-                                        .testTag("emi_irr_fee_input")
-                                )
-                                FilterChip(
-                                    selected = isFeePercent,
-                                    onClick = {
-                                        if (!isFeePercent) {
-                                            isFeePercent = true
-                                            processingFeeText = "0"
-                                        }
-                                    },
-                                    label = { Text("%", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier
-                                        .align(Alignment.CenterVertically)
-                                        .testTag("emi_irr_fee_pct_chip")
-                                )
-                                FilterChip(
-                                    selected = !isFeePercent,
-                                    onClick = {
-                                        if (isFeePercent) {
-                                            isFeePercent = false
-                                            processingFeeText = processingFeeAmount.roundToInt().toString()
-                                        }
-                                    },
-                                    label = { Text(currency, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier
-                                        .align(Alignment.CenterVertically)
-                                        .testTag("emi_irr_fee_fixed_chip")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Tenure + Years/Months Toggle
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = tenureText,
-                        onValueChange = { raw ->
-                            tenureText = raw.filter { it.isDigit() }.take(3)
-                        },
-                        label = {
-                            Text(text = if (isTenureYears) "Tenure (Years)" else "Tenure (Months)")
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .widthIn(min = 160.dp)
-                            .testTag("emi_tenure_input")
-                    )
-                    FilterChip(
-                        selected = isTenureYears,
-                        onClick = {
-                            if (!isTenureYears) {
-                                isTenureYears = true
-                                val yrs = if (tenureValue == 0) 0 else (tenureValue / 12).coerceIn(1, 30)
-                                tenureText = yrs.toString()
-                            }
-                        },
-                        label = { Text("Yr", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .testTag("emi_tenure_years_chip")
-                    )
-                    FilterChip(
-                        selected = !isTenureYears,
-                        onClick = {
-                            if (isTenureYears) {
-                                isTenureYears = false
-                                val mos = if (tenureValue == 0) 0 else (tenureValue * 12).coerceIn(1, 360)
-                                tenureText = mos.toString()
-                            }
-                        },
-                        label = { Text("Mo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .testTag("emi_tenure_months_chip")
-                    )
-                }
-
-                val maxTenure = if (isTenureYears) 30f else 360f
-                FazaSlider(
-                    value = tenureValue.toFloat().coerceIn(0f, maxTenure),
-                    onValueChange = { raw ->
-                        tenureText = raw.roundToInt().coerceAtLeast(0).toString()
-                    },
-                    valueRange = 0f..maxTenure,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("emi_tenure_slider")
-                )
-
-                OutlinedButton(
-                    onClick = {
-                        principalText = "0"
-                        interestText = "0"
-                        irrRateText = "0"
-                        marginMoneyText = "0"
-                        tenureText = "0"
-                        processingFeeText = "0"
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("emi_reset_button")
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Reset Defaults")
-                }
             }
-        }
 
-        Spacer(
-            modifier = Modifier
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .height(bottomContentPadding.calculateBottomPadding())
-        )
+            // 3. Signature Dark-Navy-to-Royal-Blue Gradient Action Button (Reset Defaults)
+            EmiGradientActionButton(
+                text = stringResource(R.string.emi_reset_defaults),
+                icon = Icons.Rounded.Refresh,
+                palette = palette,
+                onClick = {
+                    principalText = "0"
+                    interestText = "0"
+                    irrRateText = "0"
+                    downPaymentText = "0"
+                    tenureText = "0"
+                    processingFeeText = "0"
+                },
+                testTag = "emi_reset_button"
+            )
+
+            Spacer(
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .height(bottomContentPadding.calculateBottomPadding())
+            )
         }
     }
 }
@@ -1076,7 +1040,8 @@ private fun EmiBreakdownRow(
     label: String,
     value: String,
     emphasized: Boolean,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    palette: EmiPalette,
+    valueColor: Color = palette.inkPrimary,
     testTag: String
 ) {
     Row(
@@ -1090,13 +1055,15 @@ private fun EmiBreakdownRow(
             text = label,
             style = if (emphasized) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
             fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Normal,
-            color = if (emphasized) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (emphasized) palette.inkPrimary else palette.inkSecondary,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            style = (if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium).copy(
+                fontFeatureSettings = "tnum"
+            ),
             fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
             color = valueColor,
             textAlign = TextAlign.End,
@@ -1106,39 +1073,3 @@ private fun EmiBreakdownRow(
     }
 }
 
-@Composable
-private fun EmiMetricTile(
-    dotColor: Color,
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.Start
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}

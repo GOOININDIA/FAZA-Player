@@ -34,49 +34,39 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 20, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.6 (BETA) → v1.7 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 22, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.7 (BETA) → v1.8 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "WhatsApp & Business Status Saver",
-                description = "Switch between WhatsApp and WhatsApp Business anytime with separate SAF folder access and duplicate-free sorting.",
-                category = "Status Saver"
+                title = "Optional Default Browser (FAZA Browser)",
+                description = "Choose Use FAZA Browser or Use Other Browser in Browser Settings and launch Android's system default-browser picker anytime.",
+                category = "Browser"
             ),
             ReleaseHighlight(
-                title = "FAZA Editor — Offline Photo Studio",
-                description = "Edit photos locally with adjustments, filters, undo/redo, before/after compare, auto enhance, and sharing.",
-                category = "Photo Editor"
+                title = "FAZA Music 10-Band Audio Equalizer",
+                description = "Added 31 Hz–16 kHz vertical sliders, 12 presets, Bass Boost, 3D Surround, Preamp (-12 to +12 dB), and Left/Right Stereo Balance.",
+                category = "Audio & EQ"
             ),
             ReleaseHighlight(
-                title = "FAZA Train — Indian Railways Lookup",
-                description = "Search trains by number or route, inspect live schedules, save favorites offline, and manage alerts.",
-                category = "Utilities"
+                title = "Online Open Stream & Safe Mode",
+                description = "Defaults online music to native ExoPlayer Open Stream and adds YouTube Music Safe Mode with an official app link on no-GPU devices.",
+                category = "Music"
             ),
             ReleaseHighlight(
-                title = "Cleaner Profile & Material You Emoji",
-                description = "Moved Choose Photo inside the Material You Emoji sheet and removed the clipped corner badge on your avatar.",
-                category = "Profile"
-            ),
-            ReleaseHighlight(
-                title = "Two-Line Descriptions & Responsive Text",
-                description = "Improved text fitting across screens with crisp two-line descriptions for clear readability on every device.",
-                category = "Layout & UI"
-            ),
-            ReleaseHighlight(
-                title = "Coroutine & Calendar Sync Fixes",
-                description = "Fixed stuck calendar sync state and properly preserved coroutine cancellation across network repositories.",
+                title = "Mini-Player Clear (X) & Stability Fixes",
+                description = "Quickly close the music mini-player with (X) and enjoy crash-free WebView rendering via automatic DRI/emulator fallback.",
                 category = "Fixes"
             ),
             ReleaseHighlight(
-                title = "Complete Translations & Zero Lint Errors",
-                description = "Added missing Hindi & Bangla Status Saver strings and fixed widget layout, formatting, and deprecation warnings.",
-                category = "Localization"
+                title = "Updated Application & Playing UI Guides",
+                description = "Added FAZA Browser, 10-band EQ, Online Music, and mini-player guides plus refreshed Playing UI gesture instructions.",
+                category = "Guides"
             ),
             ReleaseHighlight(
-                title = "Refreshed Guides, Security & Docs",
-                description = "Updated Application Guide, Playing UI gesture guide, README, Privacy Policy, and SECURITY.md for v1.7 (BETA).",
-                category = "Docs & Guides"
+                title = "Redesigned README, Privacy & Security Docs",
+                description = "Refreshed README.md, Privacy Policy (index.html), and SECURITY.md for v1.8 (BETA) with transparent browser and audio disclosures.",
+                category = "Docs & Policy"
             )
         )
 

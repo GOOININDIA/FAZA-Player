@@ -204,7 +204,7 @@ fun AboutUpdateScreen(
                 subtitle = "Releases, support & legal info",
                 onBack = onBack,
                 backTestTag = "about_back_button",
-                badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.7" },
+                badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.8" },
                 modifier = Modifier.widthIn(max = 580.dp)
             )
 

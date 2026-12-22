@@ -27,12 +27,12 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
-import androidx.compose.material.icons.rounded.Train
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,29 +60,25 @@ import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.rememberAdaptiveMetrics
-import com.example.ui.theme.LiveStatusGreen
 import com.example.widget.ToolsUtilitiesWidgetProvider
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkScreen(
     docCount: Int,
-    musicCount: Int,
-    isMusicPlaying: Boolean,
     photoCount: Int,
     statusCount: Int,
-    editorProjectCount: Int = 0,
-    isOnline: Boolean = true,
     calendarFilter: CalendarFilterType,
-    onOpenFazaEditor: () -> Unit = {},
     onOpenFazaDoc: () -> Unit,
-    onOpenFazaTrain: () -> Unit = {},
     onOpenResizePhoto: () -> Unit,
-    onOpenLocalMusic: () -> Unit,
     onOpenPrivateVault: () -> Unit,
     onOpenPhotos: () -> Unit,
     onOpenStatusSaver: () -> Unit,
     onOpenUtilityTool: (UtilityTool) -> Unit,
+    onOpenFazaEditz: () -> Unit = {},
+    onOpenFazaQr: () -> Unit = {},
+    onOpenFazaBrowser: () -> Unit = {},
+    onOpenFazaMusic: () -> Unit = {},
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
     val context = LocalContext.current
@@ -113,7 +109,7 @@ fun WorkScreen(
             contentPadding = PaddingValues(
                 start = metrics.horizontalPadding,
                 end = metrics.horizontalPadding,
-                top = 12.dp,
+                top = 6.dp,
                 bottom = bottomContentPadding.calculateBottomPadding()
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -121,11 +117,11 @@ fun WorkScreen(
             item(key = "work_header") {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     AutoFitText(
                         text = stringResource(R.string.work_tab_title),
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         minVisualSizeDp = 14.dp,
@@ -133,7 +129,7 @@ fun WorkScreen(
                     )
                     Text(
                         text = stringResource(R.string.work_tab_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         softWrap = true,
@@ -150,21 +146,6 @@ fun WorkScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FreshSectionLabel(title = stringResource(R.string.work_section_featured))
-
-                        FreshActionCard(
-                            tone = BentoTone.WARM_PEACH,
-                            icon = Icons.Rounded.AutoFixHigh,
-                            title = stringResource(R.string.faza_editor_title),
-                            subtitle = if (editorProjectCount > 0) {
-                                stringResource(R.string.work_faza_editor_projects_format, editorProjectCount)
-                            } else {
-                                stringResource(R.string.work_faza_editor_subtitle)
-                            },
-                            circularIconBadge = true,
-                            trailingBadgeText = if (editorProjectCount > 0) "$editorProjectCount" else "PRO",
-                            onClick = onOpenFazaEditor,
-                            testTag = "work_card_faza_editor"
-                        )
 
                         AdaptiveSplitOrStack(
                             shouldStack = shouldStackCards,
@@ -199,6 +180,48 @@ fun WorkScreen(
                                     testTag = "work_card_resize_photo"
                                 )
                             }
+                        )
+
+                        AdaptiveSplitOrStack(
+                            shouldStack = shouldStackCards,
+                            spacing = 10.dp,
+                            first = { cardMod ->
+                                FreshActionCard(
+                                    tone = BentoTone.WARM_PEACH,
+                                    icon = Icons.Rounded.AutoFixHigh,
+                                    title = stringResource(R.string.work_faza_editz_title),
+                                    subtitle = stringResource(R.string.work_faza_editz_subtitle),
+                                    circularIconBadge = true,
+                                    trailingBadgeText = "EDITZ",
+                                    onClick = onOpenFazaEditz,
+                                    modifier = cardMod,
+                                    testTag = "work_card_faza_editz"
+                                )
+                            },
+                            second = { cardMod ->
+                                FreshActionCard(
+                                    tone = BentoTone.ICE_CYAN,
+                                    icon = Icons.Rounded.QrCodeScanner,
+                                    title = stringResource(R.string.work_faza_qr_title),
+                                    subtitle = stringResource(R.string.work_faza_qr_subtitle),
+                                    circularIconBadge = true,
+                                    trailingBadgeText = "QR",
+                                    onClick = onOpenFazaQr,
+                                    modifier = cardMod,
+                                    testTag = "work_card_faza_qr"
+                                )
+                            }
+                        )
+
+                        FreshActionCard(
+                            tone = BentoTone.SKY_BLUE,
+                            icon = Icons.Rounded.Public,
+                            title = stringResource(R.string.work_faza_browser_title),
+                            subtitle = stringResource(R.string.work_faza_browser_subtitle),
+                            circularIconBadge = true,
+                            trailingBadgeText = "WEB",
+                            onClick = onOpenFazaBrowser,
+                            testTag = "work_card_faza_browser"
                         )
                     }
                 }
@@ -270,20 +293,14 @@ fun WorkScreen(
                             second = { cardMod ->
                                 FreshActionCard(
                                     tone = BentoTone.LAVENDER,
-                                    icon = if (isMusicPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.LibraryMusic,
-                                    title = stringResource(R.string.slide_bar_music_title),
-                                    subtitle = stringResource(R.string.slide_bar_music_subtitle),
+                                    icon = Icons.Rounded.LibraryMusic,
+                                    title = stringResource(R.string.work_faza_music_title),
+                                    subtitle = stringResource(R.string.work_faza_music_subtitle),
                                     circularIconBadge = true,
-                                    showStatusDot = isMusicPlaying,
-                                    statusDotColor = LiveStatusGreen,
-                                    trailingBadgeText = when {
-                                        isMusicPlaying -> "Playing"
-                                        musicCount > 0 -> "$musicCount"
-                                        else -> null
-                                    },
-                                    onClick = onOpenLocalMusic,
+                                    trailingBadgeText = "MUSIC",
+                                    onClick = onOpenFazaMusic,
                                     modifier = cardMod,
-                                    testTag = "work_card_music"
+                                    testTag = "work_card_faza_music"
                                 )
                             }
                         )
@@ -350,19 +367,6 @@ fun WorkScreen(
                                 }
                             }
                         }
-
-                        FreshActionCard(
-                            tone = BentoTone.ICE_CYAN,
-                            icon = Icons.Rounded.Train,
-                            title = stringResource(R.string.work_faza_train_title),
-                            subtitle = stringResource(R.string.work_faza_train_subtitle),
-                            circularIconBadge = true,
-                            showStatusDot = true,
-                            statusDotColor = if (isOnline) LiveStatusGreen else MaterialTheme.colorScheme.outline,
-                            trailingBadgeText = if (isOnline) "LIVE" else "OFFLINE",
-                            onClick = onOpenFazaTrain,
-                            testTag = "work_card_faza_train"
-                        )
 
                         FreshActionCard(
                             tone = BentoTone.SKY_BLUE,

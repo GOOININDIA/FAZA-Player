@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.app.Activity
-import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.widget.Toast
@@ -11,31 +10,21 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,41 +36,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -89,24 +70,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -114,9 +86,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -132,32 +108,41 @@ import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FazaLoadingScanScreen
 import com.example.ui.components.FazaScanContext
 import com.example.ui.components.FazaScanOverlayHost
-import com.example.ui.components.BentoOrganicShape
-import com.example.ui.components.BentoTone
-import com.example.ui.components.ExpressiveEmptyStateCard
 import com.example.ui.components.FreshSelectionActionBar
 import com.example.ui.components.FreshSelectionTopBar
-import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.MultiSelectMediaHelper
 import com.example.ui.components.SelectionBarAction
 import com.example.ui.components.SelectionCheckBadge
 import com.example.ui.components.TabPopUpContent
-import com.example.ui.components.formatFileSize
 import com.example.ui.components.rememberAdaptiveMetrics
-import com.example.ui.components.tabPopScale
-import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.photos.DuplicatePhotosDialog
+import com.example.ui.photos.PhotoCollageDialog
+import com.example.ui.photos.PhotosBottomNavBar
+import com.example.ui.photos.PhotosFilterSheet
+import com.example.ui.photos.PhotosMenuSheet
+import com.example.ui.photos.PhotosMoreCollageCard
+import com.example.ui.photos.PhotosMoreDefaultSettingsBadge
+import com.example.ui.photos.PhotosMoreDuplicateCard
+import com.example.ui.photos.PhotosPalette
+import com.example.ui.photos.PhotosShortcutRow
+import com.example.ui.photos.PhotosTab
+import com.example.ui.photos.PhotosTopBar
+import com.example.ui.photos.PhotosViewerScreen
+import com.example.ui.photos.rememberPhotosPalette
+import com.example.ui.theme.OutfitFontFamily
 import com.example.util.AndroidCompatHelper
 import com.example.util.PhotoAccessLevel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class PhotosBrowseMode {
-    FOLDERS,
-    ALL_PHOTOS
-}
+private val PreferredAlbumPriority = listOf(
+    "image", "images", "camera", "screenshot", "screenshots",
+    "downloads", "download", "pictures", "whatsapp", "whatsapp images",
+    "custom", "wallpaper", "wallpapers", "internal image", "internal images"
+)
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PhotosScreen(
     albums: List<PhotoAlbum>,
@@ -176,25 +161,37 @@ fun PhotosScreen(
     onAddSafFolder: (Uri) -> Unit,
     onRemoveSafFolder: (String) -> Unit,
     onRemoveSafFolders: (Collection<String>) -> Unit = { uris -> uris.forEach(onRemoveSafFolder) },
+    onOpenVideos: () -> Unit = {},
+    onEditPhoto: (String) -> Unit = {},
+    onEditPhotos: (List<String>) -> Unit = { uris -> uris.firstOrNull()?.let(onEditPhoto) },
+    onHidePhoto: (PhotoItem) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var browseMode by rememberSaveable {
+    val palette = rememberPhotosPalette()
+
+    var activeTabName by rememberSaveable {
         mutableStateOf(
-            if (photosSettings.defaultAllPhotosTab) PhotosBrowseMode.ALL_PHOTOS
-            else PhotosBrowseMode.FOLDERS
+            if (photosSettings.defaultAllPhotosTab) PhotosTab.PHOTOS.name else PhotosTab.ALBUMS.name
         )
     }
+    val activeTab = remember(activeTabName) {
+        PhotosTab.entries.firstOrNull { it.name == activeTabName } ?: PhotosTab.ALBUMS
+    }
+    var isMasonryLayout by rememberSaveable { mutableStateOf(true) }
     var selectedAlbumId by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showSearchBar by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var showMenuSheet by remember { mutableStateOf(false) }
+    var showCollageDialog by remember { mutableStateOf(false) }
+    var showDuplicateDialog by remember { mutableStateOf(false) }
     var showPhotosSettings by rememberSaveable { mutableStateOf(false) }
     var showManualPhotoScanOverlay by remember { mutableStateOf(false) }
     var dismissPartialBanner by rememberSaveable { mutableStateOf(false) }
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
-    val gridColumns = photosSettings.gridColumns.coerceIn(2, 4)
 
     // Multi-selection state
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -207,10 +204,8 @@ fun PhotosScreen(
         selectedAlbumIds = emptySet()
     }
 
-    LaunchedEffect(browseMode, selectedAlbumId) {
-        if (isSelectionMode) {
-            exitSelectionMode()
-        }
+    LaunchedEffect(activeTab, selectedAlbumId) {
+        if (isSelectionMode) exitSelectionMode()
     }
 
     val photoPermissionLauncher = rememberLauncherForActivityResult(
@@ -237,20 +232,16 @@ fun PhotosScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             onRefreshScan()
             exitSelectionMode()
+            viewerStartIndex = null
         }
     }
 
-    // Sync permission state or MediaStore changes when returning from System Settings without redundant scans
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                onSyncIfNeeded()
-            }
+            if (event == Lifecycle.Event.ON_RESUME) onSyncIfNeeded()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(photoAccessLevel, hasAutoRequestedPermission) {
@@ -283,7 +274,10 @@ fun PhotosScreen(
         { list ->
             when (photosSettings.sortOption) {
                 PhotosSortOption.NEWEST -> list.sortedWith(
-                    compareByDescending<PhotoAlbum> { it.latestDateSeconds }
+                    compareBy<PhotoAlbum> { album ->
+                        val idx = PreferredAlbumPriority.indexOf(album.name.trim().lowercase())
+                        if (idx >= 0) idx else PreferredAlbumPriority.size
+                    }.thenByDescending { it.latestDateSeconds }
                         .thenBy { it.name.lowercase() }
                 )
                 PhotosSortOption.OLDEST -> list.sortedWith(
@@ -333,11 +327,52 @@ fun PhotosScreen(
         return
     }
 
+    val deletePhotosAction: (List<PhotoItem>) -> Unit = { targets ->
+        if (targets.isNotEmpty()) {
+            val pickedUris = targets.filter { it.isPickedPhoto }.map { it.uriString }
+            if (pickedUris.isNotEmpty()) {
+                onRemovePickedPhotos(pickedUris)
+            }
+            val mediaUris = targets
+                .filter { !it.isPickedPhoto && it.uriString.startsWith("content://media/") }
+                .map { Uri.parse(it.uriString) }
+            val safUris = targets
+                .filter { !it.isPickedPhoto && !it.uriString.startsWith("content://media/") && it.uriString.startsWith("content://") }
+                .map { Uri.parse(it.uriString) }
+
+            if (mediaUris.isNotEmpty()) {
+                val sender = MultiSelectMediaHelper.createMediaStoreDeleteSender(context, mediaUris)
+                if (sender != null) {
+                    runCatching {
+                        mediaDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                    }
+                } else {
+                    Toast.makeText(context, context.getString(R.string.multi_select_delete_unsupported), Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                var deletedSaf = 0
+                safUris.forEach { uri ->
+                    if (runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)) {
+                        deletedSaf++
+                    }
+                }
+                if (deletedSaf > 0 || pickedUris.isNotEmpty()) {
+                    onRefreshScan()
+                    exitSelectionMode()
+                    viewerStartIndex = null
+                } else {
+                    Toast.makeText(context, context.getString(R.string.multi_select_delete_unsupported), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     BackHandler {
         when {
             viewerStartIndex != null -> viewerStartIndex = null
             isSelectionMode -> exitSelectionMode()
             selectedAlbum != null -> selectedAlbumId = null
+            activeTab != PhotosTab.ALBUMS -> activeTabName = PhotosTab.ALBUMS.name
             else -> onBack()
         }
     }
@@ -364,19 +399,15 @@ fun PhotosScreen(
         }
     }
 
-    val isViewingFoldersGrid = selectedAlbum == null && browseMode == PhotosBrowseMode.FOLDERS
-
-    LaunchedEffect(filteredAlbums, displayedPhotos) {
-        val validAlbums = filteredAlbums.map { it.id }.toSet()
-        val validPhotos = displayedPhotos.map { it.id }.toSet()
-        if (selectedAlbumIds.any { it !in validAlbums }) {
-            selectedAlbumIds = selectedAlbumIds.intersect(validAlbums)
-        }
-        if (selectedPhotoIds.any { it !in validPhotos }) {
-            selectedPhotoIds = selectedPhotoIds.intersect(validPhotos)
-        }
+    val groupedByDate = remember(displayedPhotos) {
+        val fmt = SimpleDateFormat("dd MMM, yyyy", Locale.getDefault())
+        displayedPhotos.groupBy { photo ->
+            if (photo.effectiveDateSeconds > 0L) fmt.format(Date(photo.effectiveDateSeconds * 1000L))
+            else "Unknown Date"
+        }.entries.map { it.key to it.value }
     }
 
+    val isViewingAlbumsGrid = selectedAlbum == null && activeTab == PhotosTab.ALBUMS
     val selectedPhotosList = remember(displayedPhotos, selectedPhotoIds) {
         displayedPhotos.filter { it.id in selectedPhotoIds }
     }
@@ -386,792 +417,766 @@ fun PhotosScreen(
 
     val activeViewerIndex = viewerStartIndex
     if (activeViewerIndex != null && displayedPhotos.isNotEmpty()) {
-        FullScreenPhotoViewer(
+        PhotosViewerScreen(
             photos = displayedPhotos,
             initialIndex = activeViewerIndex.coerceIn(0, displayedPhotos.lastIndex),
             autoShowInfoCard = photosSettings.autoShowViewerInfo,
-            onRemovePickedPhoto = { uriString ->
-                onRemovePickedPhoto(uriString)
-                if (displayedPhotos.size <= 1) viewerStartIndex = null
+            onRefresh = { onRefreshScan() },
+            onEditPhoto = { photo ->
+                viewerStartIndex = null
+                onEditPhoto(photo.uriString)
             },
+            onDeletePhoto = { photo -> deletePhotosAction(listOf(photo)) },
+            onHidePhoto = { photo -> onHidePhoto(photo) },
             onClose = { viewerStartIndex = null }
         )
         return
     }
 
+    val openVideosAction: () -> Unit = {
+        onOpenVideos()
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(palette.backgroundBrush)
             .statusBarsPadding()
             .displayCutoutPadding()
-            .navigationBarsPadding()
             .imePadding()
     ) {
-    val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-    val stackDualActions = metrics.isNarrowPhone || metrics.isLargeFont
-    val folderGridColumns = metrics.adaptiveGridColumns(minCellWidth = 156.dp, minCols = 2, maxCols = 4)
-    val effectivePhotoColumns = when {
-        metrics.isExpandedWidth -> (gridColumns + 2).coerceIn(3, 6)
-        metrics.isTabletOrFoldable -> (gridColumns + 1).coerceIn(3, 5)
-        else -> gridColumns
-    }
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        val stackDualActions = metrics.isNarrowPhone || metrics.isLargeFont
+        val compactGridCols = metrics.adaptiveGridColumns(minCellWidth = 104.dp, minCols = 3, maxCols = 5)
+        val timelineCols = when {
+            metrics.isExpandedWidth -> 6
+            metrics.isTabletOrFoldable -> 5
+            else -> 4
+        }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        if (isSelectionMode) {
-            val totalCount = if (isViewingFoldersGrid) filteredAlbums.size else displayedPhotos.size
-            val selectedCount = if (isViewingFoldersGrid) selectedAlbumIds.size else selectedPhotoIds.size
-            FreshSelectionTopBar(
-                selectedCount = selectedCount,
-                totalCount = totalCount,
-                allSelected = totalCount > 0 && selectedCount == totalCount,
-                onClearSelection = exitSelectionMode,
-                onToggleSelectAll = {
-                    if (isViewingFoldersGrid) {
-                        selectedAlbumIds = if (selectedAlbumIds.size == filteredAlbums.size) {
-                            emptySet()
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Bar or Selection Header
+            if (isSelectionMode) {
+                val totalCount = if (isViewingAlbumsGrid) filteredAlbums.size else displayedPhotos.size
+                val selectedCount = if (isViewingAlbumsGrid) selectedAlbumIds.size else selectedPhotoIds.size
+                FreshSelectionTopBar(
+                    selectedCount = selectedCount,
+                    totalCount = totalCount,
+                    allSelected = totalCount > 0 && selectedCount == totalCount,
+                    onClearSelection = exitSelectionMode,
+                    onToggleSelectAll = {
+                        if (isViewingAlbumsGrid) {
+                            selectedAlbumIds = if (selectedAlbumIds.size == filteredAlbums.size) emptySet()
+                            else filteredAlbums.map { it.id }.toSet()
                         } else {
-                            filteredAlbums.map { it.id }.toSet()
+                            selectedPhotoIds = if (selectedPhotoIds.size == displayedPhotos.size) emptySet()
+                            else displayedPhotos.map { it.id }.toSet()
                         }
-                    } else {
-                        selectedPhotoIds = if (selectedPhotoIds.size == displayedPhotos.size) {
-                            emptySet()
-                        } else {
-                            displayedPhotos.map { it.id }.toSet()
+                    },
+                    testTagPrefix = "photos",
+                    includeStatusBarsPadding = false
+                )
+            } else {
+                val topTitle = when {
+                    selectedAlbum != null -> selectedAlbum.name
+                    activeTab == PhotosTab.ALBUMS -> "Albums"
+                    else -> "Photos"
+                }
+                PhotosTopBar(
+                    title = topTitle,
+                    palette = palette,
+                    showLayoutToggle = selectedAlbum == null && activeTab == PhotosTab.ALBUMS,
+                    isMasonryLayout = isMasonryLayout,
+                    onToggleLayout = { isMasonryLayout = !isMasonryLayout },
+                    showFilter = true,
+                    onFilterClick = { showFilterSheet = true },
+                    showSettings = selectedAlbum == null && activeTab == PhotosTab.MORE,
+                    onSettingsClick = { showPhotosSettings = true },
+                    isMenuBack = selectedAlbum != null,
+                    onMenuClick = {
+                        if (selectedAlbum != null) selectedAlbumId = null
+                        else showMenuSheet = true
+                    }
+                )
+            }
+
+            // Search Field (expandable from Filter / Menu sheet)
+            AnimatedVisibility(visible = showSearchBar) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(stringResource(R.string.photos_search_hint), color = palette.inkSecondary) },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.inkSecondary) },
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            if (searchQuery.isNotEmpty()) searchQuery = ""
+                            else showSearchBar = false
+                        }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close search", tint = palette.inkSecondary)
                         }
-                    }
-                },
-                testTagPrefix = "photos",
-                includeStatusBarsPadding = false
-            )
-        } else {
-            // Fresh & Clean Top Header
-            FreshSubScreenHeader(
-                title = selectedAlbum?.name ?: stringResource(R.string.photos_screen_title),
-                subtitle = when {
-                    selectedAlbum != null -> {
-                        val photoWord = if (selectedAlbum.photoCount == 1) "photo" else "photos"
-                        "${selectedAlbum.photoCount} $photoWord"
-                    }
-                    allPhotos.isEmpty() -> stringResource(R.string.slide_bar_photos_subtitle)
-                    else -> {
-                        val photoWord = if (allPhotos.size == 1) "photo" else "photos"
-                        val folderWord = if (albums.size == 1) "folder" else "folders"
-                        "${albums.size} $folderWord • ${allPhotos.size} $photoWord"
-                    }
-                },
-                onBack = {
-                    if (selectedAlbum != null) {
-                        selectedAlbumId = null
-                    } else {
-                        onBack()
-                    }
-                },
-                backTestTag = "photos_back_button",
-                trailingContent = {
-                    if (selectedAlbum != null && selectedAlbum.isSafFolder && selectedAlbum.safTreeUri != null) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                            shadowElevation = 1.dp
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onRemoveSafFolder(selectedAlbum.safTreeUri)
-                                    selectedAlbumId = null
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("photos_remove_saf_folder_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = stringResource(R.string.photos_remove_folder_desc),
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(19.dp)
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = palette.card,
+                        unfocusedContainerColor = palette.card,
+                        focusedBorderColor = palette.navActivePill,
+                        unfocusedBorderColor = palette.border,
+                        focusedTextColor = palette.inkPrimary,
+                        unfocusedTextColor = palette.inkPrimary
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("photos_search_input")
+                )
+            }
+
+            // System Photo Access Banner (when permission is NONE or PARTIAL)
+            val showAccessBanner = selectedAlbum == null && (
+                photoAccessLevel == PhotoAccessLevel.NONE ||
+                    (photoAccessLevel == PhotoAccessLevel.PARTIAL && !dismissPartialBanner)
+                )
+            if (showAccessBanner) {
+                val isPartial = photoAccessLevel == PhotoAccessLevel.PARTIAL
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.border),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 680.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        if (isPartial) R.string.photos_partial_permission_title
+                                        else R.string.photos_permission_title
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.inkPrimary
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (isPartial) R.string.photos_partial_permission_desc
+                                        else R.string.photos_permission_desc
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
                                 )
                             }
-                        }
-                    }
-                    if (allPhotos.isNotEmpty()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                            shadowElevation = 1.dp
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    isSelectionMode = true
-                                    selectedPhotoIds = emptySet()
-                                    selectedAlbumIds = emptySet()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("photos_select_mode_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Checklist,
-                                    contentDescription = stringResource(R.string.multi_select_enter_desc),
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                            shadowElevation = 1.dp
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    showSearchBar = !showSearchBar
-                                    if (!showSearchBar) searchQuery = ""
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("photos_search_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = stringResource(R.string.photos_search_hint),
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                        if (selectedAlbum != null || browseMode == PhotosBrowseMode.ALL_PHOTOS) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                                shadowElevation = 1.dp
-                            ) {
+                            if (isPartial) {
                                 IconButton(
-                                    onClick = {
-                                        val nextCols = when (gridColumns) {
-                                            2 -> 3
-                                            3 -> 4
-                                            else -> 2
-                                        }
-                                        onUpdatePhotosSettings(photosSettings.copy(gridColumns = nextCols))
-                                    },
+                                    onClick = { dismissPartialBanner = true },
                                     modifier = Modifier
                                         .size(48.dp)
-                                        .testTag("photos_grid_toggle_button")
+                                        .testTag("photos_dismiss_partial_banner")
                                 ) {
-                                    Icon(
-                                        imageVector = if (gridColumns == 3) Icons.Rounded.GridView else Icons.Rounded.ViewModule,
-                                        contentDescription = stringResource(R.string.photos_grid_toggle_desc),
-                                        modifier = Modifier.size(19.dp)
+                                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = palette.inkSecondary)
+                                }
+                            }
+                        }
+                        AdaptiveSplitOrStack(
+                            shouldStack = stackDualActions,
+                            spacing = 8.dp,
+                            first = { btnMod ->
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            photoPermissionLauncher.launch(AndroidCompatHelper.requiredPhotoPermissions())
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.navActivePill,
+                                        contentColor = palette.navActiveContent
+                                    ),
+                                    modifier = btnMod
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photos_grant_access_button")
+                                ) {
+                                    AutoFitText(
+                                        text = stringResource(
+                                            if (isPartial) R.string.photos_manage_selected_action
+                                            else R.string.photos_grant_action
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center,
+                                        minVisualSizeDp = 8.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            },
+                            second = { btnMod ->
+                                OutlinedButton(
+                                    onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = btnMod
+                                        .heightIn(min = 48.dp)
+                                        .testTag("photos_open_system_settings_button")
+                                ) {
+                                    Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    AutoFitText(text = stringResource(R.string.photos_system_settings_action), minVisualSizeDp = 8.dp)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Active Content Area
+            val contentKey = selectedAlbum?.id ?: activeTab.name
+            TabPopUpContent(
+                targetState = contentKey,
+                modifier = Modifier.weight(1f),
+                label = "photos_redesign_tab"
+            ) { _ ->
+                when {
+                    selectedAlbum != null -> {
+                        val albumPhotos = displayedPhotos
+                        if (albumPhotos.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "No images in this album yet",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(compactGridCols),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("photos_album_detail_grid")
+                            ) {
+                                itemsIndexed(albumPhotos, key = { _, p -> p.id }) { idx, photo ->
+                                    val isSelected = photo.id in selectedPhotoIds
+                                    RoundedGalleryThumb(
+                                        photo = photo,
+                                        palette = palette,
+                                        selectionMode = isSelectionMode,
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (isSelectionMode) {
+                                                selectedPhotoIds = if (isSelected) selectedPhotoIds - photo.id else selectedPhotoIds + photo.id
+                                            } else {
+                                                viewerStartIndex = idx
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            isSelectionMode = true
+                                            selectedPhotoIds = if (isSelected) selectedPhotoIds - photo.id else selectedPhotoIds + photo.id
+                                        }
                                     )
                                 }
                             }
                         }
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                        shadowElevation = 1.dp
-                    ) {
-                        IconButton(
-                            onClick = {
-                                showManualPhotoScanOverlay = true
-                                onRefreshScan()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("photos_rescan_button")
-                        ) {
-                            if (isScanning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = stringResource(R.string.photos_rescan_desc),
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                        shadowElevation = 1.dp
-                    ) {
-                        IconButton(
-                            onClick = { showPhotosSettings = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("photos_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(R.string.photos_settings_desc),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-            )
-        }
 
-        // System Photo Access Banner when full automatic access isn't granted (NONE or Android 14+ PARTIAL)
-        val showAccessBanner = selectedAlbum == null && (
-            photoAccessLevel == PhotoAccessLevel.NONE ||
-                (photoAccessLevel == PhotoAccessLevel.PARTIAL && !dismissPartialBanner)
-            )
-        if (showAccessBanner) {
-            val isPartial = photoAccessLevel == PhotoAccessLevel.PARTIAL
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 680.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = metrics.horizontalPadding, vertical = 6.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(
-                                    if (isPartial) R.string.photos_partial_permission_title
-                                    else R.string.photos_permission_title
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                    activeTab == PhotosTab.MORE -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 6.dp, bottom = 116.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            PhotosShortcutRow(
+                                palette = palette,
+                                onVideoClick = openVideosAction,
+                                onCollageClick = { showCollageDialog = true },
+                                onDuplicateClick = { showDuplicateDialog = true }
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = stringResource(
-                                    if (isPartial) R.string.photos_partial_permission_desc
-                                    else R.string.photos_permission_desc
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (isPartial) {
-                            IconButton(
-                                onClick = { dismissPartialBanner = true },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("photos_dismiss_partial_banner")
+
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = palette.morePanel,
+                                border = BorderStroke(1.dp, palette.border.copy(alpha = 0.85f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Dismiss",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        text = "More",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.inkPrimary
+                                    )
+                                    PhotosMoreDefaultSettingsBadge(
+                                        palette = palette,
+                                        onClick = { showPhotosSettings = true }
+                                    )
+                                    PhotosMoreDuplicateCard(
+                                        palette = palette,
+                                        onClick = { showDuplicateDialog = true }
+                                    )
+                                    PhotosMoreCollageCard(
+                                        palette = palette,
+                                        onClick = { showCollageDialog = true }
+                                    )
+                                }
                             }
                         }
                     }
-                    AdaptiveSplitOrStack(
-                        shouldStack = stackDualActions,
-                        spacing = 10.dp,
-                        first = { btnMod ->
-                            Button(
-                                onClick = {
+
+                    isScanning && albums.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            FazaLoadingScanScreen(
+                                scanContext = FazaScanContext.PHOTOS,
+                                fullScreen = false,
+                                testTag = "photos_scanning_state"
+                            )
+                        }
+                    }
+
+                    albums.isEmpty() -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 116.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            PhotosShortcutRow(
+                                palette = palette,
+                                onVideoClick = openVideosAction,
+                                onCollageClick = { showCollageDialog = true },
+                                onDuplicateClick = { showDuplicateDialog = true }
+                            )
+                            PhotosEmptyCard(
+                                palette = palette,
+                                photoAccessLevel = photoAccessLevel,
+                                onGrantPermission = {
                                     runCatching {
                                         photoPermissionLauncher.launch(AndroidCompatHelper.requiredPhotoPermissions())
                                     }
                                 },
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = btnMod
-                                    .heightIn(min = 48.dp)
-                                    .testTag("photos_grant_access_button")
-                            ) {
-                                AutoFitText(
-                                    text = stringResource(
-                                        if (isPartial) R.string.photos_manage_selected_action
-                                        else R.string.photos_grant_action
-                                    ),
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.Center,
-                                    minVisualSizeDp = 8.dp,
-                                    modifier = Modifier.fillMaxWidth()
+                                onOpenSystemSettings = { AndroidCompatHelper.openAppSystemSettings(context) },
+                                onPickPhotos = {
+                                    runCatching {
+                                        pickMultiplePhotosLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                                },
+                                onAddFolder = { runCatching { addPhotoFolderLauncher.launch(null) } }
+                            )
+                        }
+                    }
+
+                    activeTab == PhotosTab.PHOTOS -> {
+                        // Photos Timeline Screen grouped inside rounded soft-lavender date cards
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("photos_timeline_list")
+                        ) {
+                            item(key = "shortcuts") {
+                                PhotosShortcutRow(
+                                    palette = palette,
+                                    onVideoClick = openVideosAction,
+                                    onCollageClick = { showCollageDialog = true },
+                                    onDuplicateClick = { showDuplicateDialog = true }
                                 )
                             }
-                        },
-                        second = { btnMod ->
-                            OutlinedButton(
-                                onClick = { AndroidCompatHelper.openAppSystemSettings(context) },
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = btnMod
-                                    .heightIn(min = 48.dp)
-                                    .testTag("photos_open_system_settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                AutoFitText(
-                                    text = stringResource(R.string.photos_system_settings_action),
-                                    minVisualSizeDp = 8.dp
-                                )
+                            item(key = "section_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "All Albums",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = "See all",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Medium,
+                                            textDecoration = TextDecoration.Underline
+                                        ),
+                                        color = palette.accentLink,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { activeTabName = PhotosTab.ALBUMS.name }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
-                        }
-                    )
-                }
-            }
-        }
-
-        // Mode Switcher (Folders / All Photos) + Quick Actions when at root level
-        if (selectedAlbum == null) {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = metrics.horizontalPadding, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (albums.isNotEmpty()) {
-                    Box(modifier = Modifier.align(Alignment.CenterVertically)) {
-                        PhotosModePill(
-                            label = "${stringResource(R.string.photos_folders_tab)} (${albums.size})",
-                            selected = browseMode == PhotosBrowseMode.FOLDERS,
-                            onClick = { browseMode = PhotosBrowseMode.FOLDERS },
-                            testTag = "photos_mode_folders"
-                        )
-                    }
-                    Box(modifier = Modifier.align(Alignment.CenterVertically)) {
-                        PhotosModePill(
-                            label = "${stringResource(R.string.photos_all_tab)} (${allPhotos.size})",
-                            selected = browseMode == PhotosBrowseMode.ALL_PHOTOS,
-                            onClick = { browseMode = PhotosBrowseMode.ALL_PHOTOS },
-                            testTag = "photos_mode_all"
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = {
-                        runCatching {
-                            pickMultiplePhotosLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .size(48.dp)
-                        .testTag("photos_pick_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AddPhotoAlternate,
-                        contentDescription = stringResource(R.string.photos_pick_action),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                IconButton(
-                    onClick = { runCatching { addPhotoFolderLauncher.launch(null) } },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("photos_add_folder_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CreateNewFolder,
-                        contentDescription = stringResource(R.string.photos_add_folder_action),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // Quick Sort Bar (Newest, Oldest, Folder, Name, Size)
-        if (albums.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SwapVert,
-                    contentDescription = stringResource(R.string.photos_sort_label),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                PhotosSortOption.entries.forEach { option ->
-                    val isSelected = photosSettings.sortOption == option
-                    Surface(
-                        onClick = {
-                            onUpdatePhotosSettings(photosSettings.copy(sortOption = option))
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("photos_quick_sort_${option.name.lowercase()}")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AutoFitText(
-                                text = option.shortLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                minVisualSizeDp = 7.5.dp,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(visible = showSearchBar) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(R.string.photos_search_hint)) },
-                singleLine = true,
-                leadingIcon = {
-                    Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
-                },
-                trailingIcon = if (searchQuery.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(imageVector = Icons.Rounded.Close, contentDescription = "Clear")
-                        }
-                    }
-                } else null,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .testTag("photos_search_input")
-            )
-        }
-
-        // Main Content Area
-        when {
-            isScanning && albums.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    FazaLoadingScanScreen(
-                        scanContext = FazaScanContext.PHOTOS,
-                        fullScreen = false,
-                        testTag = "photos_scanning_state"
-                    )
-                }
-            }
-            albums.isEmpty() -> {
-                PhotosEmptyState(
-                    photoAccessLevel = photoAccessLevel,
-                    onGrantPermission = {
-                        runCatching {
-                            photoPermissionLauncher.launch(AndroidCompatHelper.requiredPhotoPermissions())
-                        }
-                    },
-                    onOpenSystemSettings = {
-                        AndroidCompatHelper.openAppSystemSettings(context)
-                    },
-                    onPickPhotos = {
-                        runCatching {
-                            pickMultiplePhotosLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }
-                    },
-                    onAddFolder = { runCatching { addPhotoFolderLauncher.launch(null) } }
-                )
-            }
-            else -> {
-                val photoTabKey = selectedAlbum?.id ?: browseMode.name
-                TabPopUpContent(
-                    targetState = photoTabKey,
-                    modifier = Modifier.weight(1f),
-                    label = "photos_tab_pop_up"
-                ) { activeKey ->
-                    val showFoldersGrid = activeKey == PhotosBrowseMode.FOLDERS.name && selectedAlbum == null
-                    when {
-                        showFoldersGrid -> {
-                if (filteredAlbums.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.photos_no_search_results),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(folderGridColumns),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("photos_folders_grid"),
-                        contentPadding = PaddingValues(
-                            start = metrics.horizontalPadding,
-                            end = metrics.horizontalPadding,
-                            top = 16.dp,
-                            bottom = if (isSelectionMode) 104.dp else 16.dp
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(filteredAlbums, key = { it.id }) { album ->
-                            val isSelected = album.id in selectedAlbumIds
-                            PhotoFolderCard(
-                                album = album,
-                                showPhotoCount = photosSettings.showFolderPhotoCount,
-                                selectionMode = isSelectionMode,
-                                selected = isSelected,
-                                onClick = {
-                                    if (isSelectionMode) {
-                                        selectedAlbumIds = if (isSelected) {
-                                            selectedAlbumIds - album.id
+                            items(groupedByDate, key = { it.first }) { (dateLabel, itemsForDate) ->
+                                DateGroupCard(
+                                    dateLabel = dateLabel,
+                                    photos = itemsForDate,
+                                    columns = timelineCols,
+                                    palette = palette,
+                                    selectionMode = isSelectionMode,
+                                    selectedIds = selectedPhotoIds,
+                                    onPhotoClick = { photo ->
+                                        if (isSelectionMode) {
+                                            selectedPhotoIds = if (photo.id in selectedPhotoIds) {
+                                                selectedPhotoIds - photo.id
+                                            } else {
+                                                selectedPhotoIds + photo.id
+                                            }
                                         } else {
-                                            selectedAlbumIds + album.id
+                                            val globalIdx = displayedPhotos.indexOfFirst { it.id == photo.id }
+                                            if (globalIdx >= 0) viewerStartIndex = globalIdx
                                         }
-                                    } else {
-                                        selectedAlbumId = album.id
+                                    },
+                                    onPhotoLongClick = { photo ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        isSelectionMode = true
+                                        selectedPhotoIds = if (photo.id in selectedPhotoIds) {
+                                            selectedPhotoIds - photo.id
+                                        } else {
+                                            selectedPhotoIds + photo.id
+                                        }
                                     }
-                                },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    isSelectionMode = true
-                                    selectedAlbumIds = if (isSelected) {
-                                        selectedAlbumIds - album.id
-                                    } else {
-                                        selectedAlbumIds + album.id
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        // Albums Home Screen — Screen 1 (2-col Masonry) or Screen 2 (3-col Compact Grid)
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("photos_folders_grid")
+                        ) {
+                            item(key = "shortcuts") {
+                                PhotosShortcutRow(
+                                    palette = palette,
+                                    onVideoClick = openVideosAction,
+                                    onCollageClick = { showCollageDialog = true },
+                                    onDuplicateClick = { showDuplicateDialog = true }
+                                )
+                            }
+                            item(key = "header") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "All Albums",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = "See all",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Medium,
+                                            textDecoration = TextDecoration.Underline
+                                        ),
+                                        color = palette.accentLink,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { isMasonryLayout = !isMasonryLayout }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                            .testTag("photos_see_all_albums")
+                                    )
+                                }
+                            }
+
+                            if (filteredAlbums.isEmpty()) {
+                                item(key = "empty_search") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 48.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.photos_no_search_results),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = palette.inkSecondary
+                                        )
                                     }
-                                },
-                                onRemoveSaf = if (!isSelectionMode && album.isSafFolder && album.safTreeUri != null) {
-                                    { onRemoveSafFolder(album.safTreeUri) }
-                                } else null
-                            )
+                                }
+                            } else if (isMasonryLayout) {
+                                // Reference Screen 1 — Staggered 2-column Masonry Albums Layout
+                                item(key = "masonry_grid") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        val leftItems = filteredAlbums.filterIndexed { i, _ -> i % 2 == 0 }
+                                        val rightItems = filteredAlbums.filterIndexed { i, _ -> i % 2 == 1 }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            leftItems.forEachIndexed { idx, album ->
+                                                val ratio = if (idx % 2 == 0) 1.0f else 0.78f
+                                                MasonryAlbumCard(
+                                                    album = album,
+                                                    aspectRatio = ratio,
+                                                    palette = palette,
+                                                    showPhotoCount = photosSettings.showFolderPhotoCount,
+                                                    selectionMode = isSelectionMode,
+                                                    selected = album.id in selectedAlbumIds,
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                        } else {
+                                                            selectedAlbumId = album.id
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        isSelectionMode = true
+                                                        selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                    },
+                                                    onRemoveSaf = album.safTreeUri?.takeIf { album.isSafFolder }?.let { uri ->
+                                                        { onRemoveSafFolder(uri) }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            rightItems.forEachIndexed { idx, album ->
+                                                val ratio = if (idx % 2 == 0) 0.76f else 1.0f
+                                                MasonryAlbumCard(
+                                                    album = album,
+                                                    aspectRatio = ratio,
+                                                    palette = palette,
+                                                    showPhotoCount = photosSettings.showFolderPhotoCount,
+                                                    selectionMode = isSelectionMode,
+                                                    selected = album.id in selectedAlbumIds,
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                        } else {
+                                                            selectedAlbumId = album.id
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        isSelectionMode = true
+                                                        selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                    },
+                                                    onRemoveSaf = album.safTreeUri?.takeIf { album.isSafFolder }?.let { uri ->
+                                                        { onRemoveSafFolder(uri) }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Reference Screen 2 — 3-column Compact Rounded Albums Grid
+                                val rows = filteredAlbums.chunked(compactGridCols)
+                                items(rows.size) { rowIdx ->
+                                    val rowAlbums = rows[rowIdx]
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        rowAlbums.forEach { album ->
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                MasonryAlbumCard(
+                                                    album = album,
+                                                    aspectRatio = 1f,
+                                                    palette = palette,
+                                                    showPhotoCount = photosSettings.showFolderPhotoCount,
+                                                    compact = true,
+                                                    selectionMode = isSelectionMode,
+                                                    selected = album.id in selectedAlbumIds,
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                        } else {
+                                                            selectedAlbumId = album.id
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        isSelectionMode = true
+                                                        selectedAlbumIds = if (album.id in selectedAlbumIds) selectedAlbumIds - album.id else selectedAlbumIds + album.id
+                                                    },
+                                                    onRemoveSaf = album.safTreeUri?.takeIf { album.isSafFolder }?.let { uri ->
+                                                        { onRemoveSafFolder(uri) }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        repeat(compactGridCols - rowAlbums.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-            displayedPhotos.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.photos_no_search_results),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            else -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(effectivePhotoColumns),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("photos_grid"),
-                    contentPadding = PaddingValues(
-                        start = metrics.horizontalPadding,
-                        end = metrics.horizontalPadding,
-                        top = 16.dp,
-                        bottom = if (isSelectionMode) 104.dp else 16.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(displayedPhotos, key = { _, p -> p.id }) { index, photo ->
-                        val isSelected = photo.id in selectedPhotoIds
-                        PhotoGridTile(
-                            photo = photo,
-                            gridColumns = gridColumns,
-                            showFormatBadge = photosSettings.showFormatBadges,
-                            showFolderBadge = selectedAlbum == null,
-                            selectionMode = isSelectionMode,
-                            selected = isSelected,
+        }
+
+        // Bottom Floating Pill Navigation (hidden while multi-selecting so action bar takes its place cleanly)
+        if (!isSelectionMode) {
+            PhotosBottomNavBar(
+                selectedTab = activeTab,
+                palette = palette,
+                onSelectTab = { tab ->
+                    selectedAlbumId = null
+                    activeTabName = tab.name
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        } else {
+            val activeSelectionActions = if (isViewingAlbumsGrid) {
+                val safUris = selectedAlbumsList.mapNotNull { it.safTreeUri?.takeIf { _ -> it.isSafFolder } }
+                val albumPhotos = selectedAlbumsList.flatMap { it.photos }
+                buildList {
+                    add(
+                        SelectionBarAction(
+                            id = "resize",
+                            label = stringResource(R.string.multi_select_action_resize),
+                            icon = Icons.Rounded.PhotoSizeSelectLarge,
+                            enabled = albumPhotos.isNotEmpty(),
                             onClick = {
-                                if (isSelectionMode) {
-                                    selectedPhotoIds = if (isSelected) {
-                                        selectedPhotoIds - photo.id
-                                    } else {
-                                        selectedPhotoIds + photo.id
-                                    }
-                                } else {
-                                    viewerStartIndex = index
-                                }
-                            },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                isSelectionMode = true
-                                selectedPhotoIds = if (isSelected) {
-                                    selectedPhotoIds - photo.id
-                                } else {
-                                    selectedPhotoIds + photo.id
-                                }
+                                val uris = albumPhotos.map { it.uriString }.distinct().take(50)
+                                exitSelectionMode()
+                                onEditPhotos(uris)
                             }
                         )
+                    )
+                    add(
+                        SelectionBarAction(
+                            id = "share",
+                            label = stringResource(R.string.photos_share_desc),
+                            icon = Icons.Rounded.Share,
+                            enabled = albumPhotos.isNotEmpty(),
+                            onClick = {
+                                MultiSelectMediaHelper.shareUris(
+                                    context = context,
+                                    uris = albumPhotos.mapNotNull { runCatching { Uri.parse(it.uriString) }.getOrNull() },
+                                    mimeType = "image/*",
+                                    chooserTitle = "Share ${selectedAlbumsList.size} album(s)"
+                                )
+                            }
+                        )
+                    )
+                    if (safUris.isNotEmpty()) {
+                        add(
+                            SelectionBarAction(
+                                id = "remove_saf",
+                                label = stringResource(R.string.multi_select_action_remove),
+                                icon = Icons.Rounded.LinkOff,
+                                isDestructive = true,
+                                onClick = {
+                                    onRemoveSafFolders(safUris)
+                                    exitSelectionMode()
+                                }
+                            )
+                        )
                     }
+                    add(
+                        SelectionBarAction(
+                            id = "delete",
+                            label = stringResource(R.string.multi_select_action_delete),
+                            icon = Icons.Rounded.DeleteOutline,
+                            isDestructive = true,
+                            enabled = albumPhotos.isNotEmpty(),
+                            onClick = { deletePhotosAction(albumPhotos) }
+                        )
+                    )
                 }
-            }
-                    }
-                }
-            }
-        }
-    }
-
-        val photoBarActions = if (isViewingFoldersGrid) {
-            val albumPhotos = selectedAlbumsList.flatMap { it.photos }
-            val safUris = selectedAlbumsList.mapNotNull { if (it.isSafFolder) it.safTreeUri else null }
-            buildList {
-                add(
+            } else {
+                listOf(
+                    SelectionBarAction(
+                        id = "resize",
+                        label = stringResource(R.string.multi_select_action_resize),
+                        icon = Icons.Rounded.PhotoSizeSelectLarge,
+                        enabled = selectedPhotosList.isNotEmpty(),
+                        onClick = {
+                            val uris = selectedPhotosList.map { it.uriString }.distinct().take(50)
+                            exitSelectionMode()
+                            onEditPhotos(uris)
+                        }
+                    ),
                     SelectionBarAction(
                         id = "share",
-                        label = stringResource(R.string.multi_select_action_share),
+                        label = stringResource(R.string.photos_share_desc),
                         icon = Icons.Rounded.Share,
-                        enabled = albumPhotos.isNotEmpty(),
+                        enabled = selectedPhotosList.isNotEmpty(),
                         onClick = {
                             MultiSelectMediaHelper.shareUris(
                                 context = context,
-                                uris = albumPhotos.map { Uri.parse(it.uriString) },
+                                uris = selectedPhotosList.mapNotNull { runCatching { Uri.parse(it.uriString) }.getOrNull() },
                                 mimeType = "image/*",
-                                chooserTitle = "Share Photos"
+                                chooserTitle = "Share ${selectedPhotosList.size} photo(s)"
                             )
-                            exitSelectionMode()
                         }
+                    ),
+                    SelectionBarAction(
+                        id = "delete",
+                        label = stringResource(R.string.multi_select_action_delete),
+                        icon = Icons.Rounded.DeleteOutline,
+                        isDestructive = true,
+                        enabled = selectedPhotosList.isNotEmpty(),
+                        onClick = { deletePhotosAction(selectedPhotosList) }
                     )
                 )
-                if (safUris.isNotEmpty()) {
-                    add(
-                        SelectionBarAction(
-                            id = "unlink",
-                            label = stringResource(R.string.multi_select_action_unlink),
-                            icon = Icons.Rounded.LinkOff,
-                            isDestructive = true,
-                            onClick = {
-                                onRemoveSafFolders(safUris)
-                                exitSelectionMode()
-                            }
-                        )
-                    )
-                }
             }
-        } else {
-            listOf(
-                SelectionBarAction(
-                    id = "share",
-                    label = stringResource(R.string.multi_select_action_share),
-                    icon = Icons.Rounded.Share,
-                    enabled = selectedPhotosList.isNotEmpty(),
-                    onClick = {
-                        MultiSelectMediaHelper.shareUris(
-                            context = context,
-                            uris = selectedPhotosList.map { Uri.parse(it.uriString) },
-                            mimeType = "image/*",
-                            chooserTitle = "Share Photos"
-                        )
-                        exitSelectionMode()
-                    }
-                ),
-                SelectionBarAction(
-                    id = "delete",
-                    label = stringResource(R.string.multi_select_action_delete),
-                    icon = Icons.Rounded.DeleteOutline,
-                    isDestructive = true,
-                    enabled = selectedPhotosList.isNotEmpty(),
-                    onClick = {
-                        val pickedUris = selectedPhotosList
-                            .filter { it.isPickedPhoto }
-                            .map { it.uriString }
-                        val externalUris = selectedPhotosList
-                            .filterNot { it.isPickedPhoto }
-                            .map { Uri.parse(it.uriString) }
-
-                        if (pickedUris.isNotEmpty()) {
-                            onRemovePickedPhotos(pickedUris)
-                        }
-
-                        if (externalUris.isEmpty()) {
-                            exitSelectionMode()
-                        } else {
-                            val sender = MultiSelectMediaHelper.createMediaStoreDeleteSender(context, externalUris)
-                            if (sender != null) {
-                                runCatching {
-                                    mediaDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.multi_select_delete_unsupported),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            } else {
-                                var deletedSaf = 0
-                                externalUris.forEach { uri ->
-                                    runCatching {
-                                        if (DocumentsContract.deleteDocument(context.contentResolver, uri)) {
-                                            deletedSaf++
-                                        }
-                                    }
-                                }
-                                if (deletedSaf > 0 || pickedUris.isNotEmpty()) {
-                                    onRefreshScan()
-                                    exitSelectionMode()
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.multi_select_delete_unsupported),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        }
-                    }
-                )
+            FreshSelectionActionBar(
+                visible = true,
+                actions = activeSelectionActions,
+                testTagPrefix = "photos",
+                includeNavigationBarsPadding = true,
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
-
-        FreshSelectionActionBar(
-            visible = isSelectionMode,
-            actions = photoBarActions,
-            testTagPrefix = "photos",
-            includeNavigationBarsPadding = false,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
 
         FazaScanOverlayHost(
             visible = showManualPhotoScanOverlay,
@@ -1181,370 +1186,331 @@ fun PhotosScreen(
             modifier = Modifier.fillMaxSize()
         )
     }
-}
 
-@Composable
-private fun PhotosModePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        ),
-        modifier = Modifier
-            .tabPopScale(selected = selected)
-            .heightIn(min = 48.dp)
-            .testTag(testTag)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            AutoFitText(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                minVisualSizeDp = 8.dp,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-            )
-        }
+    if (showFilterSheet) {
+        PhotosFilterSheet(
+            palette = palette,
+            currentSort = photosSettings.sortOption,
+            isMasonryLayout = isMasonryLayout,
+            onSelectSort = { option -> onUpdatePhotosSettings(photosSettings.copy(sortOption = option)) },
+            onToggleMasonryLayout = { masonry ->
+                isMasonryLayout = masonry
+                activeTabName = PhotosTab.ALBUMS.name
+                selectedAlbumId = null
+            },
+            onOpenSearch = { showSearchBar = true },
+            onEnterSelection = {
+                isSelectionMode = true
+                selectedPhotoIds = emptySet()
+                selectedAlbumIds = emptySet()
+            },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+
+    if (showMenuSheet) {
+        PhotosMenuSheet(
+            palette = palette,
+            albumCount = albums.size,
+            photoCount = allPhotos.size,
+            onPickPhotos = {
+                runCatching {
+                    pickMultiplePhotosLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            },
+            onAddFolder = { runCatching { addPhotoFolderLauncher.launch(null) } },
+            onRescan = {
+                showManualPhotoScanOverlay = true
+                onRefreshScan()
+            },
+            onOpenSearch = { showSearchBar = true },
+            onOpenSettings = { showPhotosSettings = true },
+            onBackToFaza = onBack,
+            onDismiss = { showMenuSheet = false }
+        )
+    }
+
+    if (showCollageDialog) {
+        PhotoCollageDialog(
+            photos = allPhotos,
+            palette = palette,
+            onCollageSaved = { onRefreshScan() },
+            onDismiss = { showCollageDialog = false }
+        )
+    }
+
+    if (showDuplicateDialog) {
+        DuplicatePhotosDialog(
+            photos = allPhotos,
+            palette = palette,
+            onDeletePhotos = deletePhotosAction,
+            onDismiss = { showDuplicateDialog = false }
+        )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PhotoFolderCard(
+private fun MasonryAlbumCard(
     album: PhotoAlbum,
-    showPhotoCount: Boolean = true,
-    selectionMode: Boolean = false,
-    selected: Boolean = false,
+    aspectRatio: Float,
+    palette: PhotosPalette,
+    showPhotoCount: Boolean,
+    compact: Boolean = false,
+    selectionMode: Boolean,
+    selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {},
+    onLongClick: () -> Unit,
     onRemoveSaf: (() -> Unit)?
 ) {
     val context = LocalContext.current
     val imageLoader = remember(context) { FazaImageLoader.get(context) }
-    val cs = MaterialTheme.colorScheme
-    val latestDateLabel = remember(album.latestDateSeconds) {
-        formatShortPhotoDate(album.latestDateSeconds)
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainer,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.55f)
-        ),
+    val cornerRadius = if (compact) 16.dp else 20.dp
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("photo_folder_card_${album.id}")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.15f)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            ) {
-                if (album.coverUri != null) {
-                    val coverRequest = remember(context, album.coverUri, album.latestDateSeconds) {
-                        val cacheKey = "pfolder_${album.id}_${album.coverUri.hashCode()}_${album.latestDateSeconds}"
-                        ImageRequest.Builder(context)
-                            .data(Uri.parse(album.coverUri))
-                            .size(420, 420)
-                            .precision(Precision.INEXACT)
-                            .memoryCacheKey(cacheKey)
-                            .diskCacheKey(cacheKey)
-                            .memoryCachePolicy(CachePolicy.ENABLED)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .crossfade(true)
-                            .build()
-                    }
-                    AsyncImage(
-                        model = coverRequest,
-                        imageLoader = imageLoader,
-                        contentDescription = album.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(aspectRatio)
+                .clip(shape)
+                .background(palette.chipBg)
+                .then(
+                    if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                    else Modifier
+                )
+        ) {
+            val coverUri = album.coverUri
+            if (coverUri != null) {
+                val request = remember(context, album.id, coverUri, album.latestDateSeconds, compact) {
+                    val px = if (compact) 320 else 520
+                    val key = "pfolder_v2_${album.id}_${coverUri.hashCode()}_${album.latestDateSeconds}_$px"
+                    ImageRequest.Builder(context)
+                        .data(Uri.parse(coverUri))
+                        .size(px, px)
+                        .precision(Precision.INEXACT)
+                        .memoryCacheKey(key)
+                        .diskCacheKey(key)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .crossfade(true)
+                        .build()
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.68f))
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        if (album.isSafFolder) {
-                            Text(
-                                text = "SAF",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-                if (selectionMode) {
-                    SelectionCheckBadge(
-                        selected = selected,
-                        onMediaOverlay = true,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
+                AsyncImage(
+                    model = request,
+                    imageLoader = imageLoader,
+                    contentDescription = album.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhotoLibrary,
+                        contentDescription = null,
+                        tint = palette.inkSecondary.copy(alpha = 0.6f),
+                        modifier = Modifier.size(32.dp)
                     )
-                } else if (onRemoveSaf != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .minimumInteractiveComponentSize()
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.68f))
-                            .clickable(onClick = onRemoveSaf),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.photos_remove_folder_desc),
-                            tint = Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                AutoFitText(
-                    text = album.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    minVisualSizeDp = 8.5.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val metaText = buildList {
-                    if (showPhotoCount) {
-                        add(if (album.photoCount == 1) "1 photo" else "${album.photoCount} photos")
-                    }
-                    if (latestDateLabel.isNotEmpty()) {
-                        add(latestDateLabel)
-                    }
-                }.joinToString(" • ")
-                if (metaText.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    AutoFitText(
-                        text = metaText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minVisualSizeDp = 7.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PhotoGridTile(
-    photo: PhotoItem,
-    gridColumns: Int = 3,
-    showFormatBadge: Boolean = true,
-    showFolderBadge: Boolean = true,
-    selectionMode: Boolean = false,
-    selected: Boolean = false,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val imageLoader = remember(context) { FazaImageLoader.get(context) }
-    val cs = MaterialTheme.colorScheme
-    val thumbSizePx = if (gridColumns <= 2) 480 else 340
-    val extBadge = remember(photo.displayName, photo.mimeType, showFormatBadge) {
-        if (!showFormatBadge) null
-        else {
-            val ext = photo.displayName.substringAfterLast('.', "").uppercase()
-            when {
-                ext in setOf("JPG", "JPEG", "PNG", "WEBP", "GIF", "HEIC", "HEIF", "BMP", "AVIF") -> ext
-                photo.mimeType.startsWith("image/") -> photo.mimeType.substringAfter('/').uppercase().take(4)
-                else -> null
-            }
-        }
-    }
-    val dateLabel = remember(photo.effectiveDateSeconds, gridColumns) {
-        formatShortPhotoDate(photo.effectiveDateSeconds, compact = gridColumns >= 3)
-    }
-    val thumbRequest = remember(context, photo.id, photo.uriString, photo.dateModifiedSeconds, thumbSizePx) {
-        val cacheKey = "pthumb_${photo.id}_${photo.dateModifiedSeconds}_$thumbSizePx"
-        ImageRequest.Builder(context)
-            .data(Uri.parse(photo.uriString))
-            .size(thumbSizePx, thumbSizePx)
-            .precision(Precision.INEXACT)
-            .memoryCacheKey(cacheKey)
-            .diskCacheKey(cacheKey)
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
-            .crossfade(true)
-            .build()
-    }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = cs.surfaceContainerHigh,
-        border = BorderStroke(
-            width = if (selected) 2.5.dp else 1.dp,
-            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .testTag("photo_tile_${photo.id}")
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = thumbRequest,
-                imageLoader = imageLoader,
-                contentDescription = "${photo.displayName} in ${photo.albumName}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(cs.primary.copy(alpha = 0.22f))
-                )
-            }
             if (selectionMode) {
                 SelectionCheckBadge(
                     selected = selected,
                     onMediaOverlay = true,
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
                 )
-            }
-            if (extBadge != null) {
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color.Black.copy(alpha = 0.65f),
+            } else if (onRemoveSaf != null) {
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(5.dp)
+                        .padding(6.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .clickable(onClick = onRemoveSaf),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = extBadge,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
-                        fontFamily = JetBrainsMonoFamily,
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.photos_remove_folder_desc),
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
-            if (dateLabel.isNotEmpty() || (showFolderBadge && photo.albumName.isNotBlank())) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.78f)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 6.dp, vertical = 5.dp)
-                ) {
-                    if (showFolderBadge && photo.albumName.isNotBlank()) {
-                        AutoFitText(
-                            text = photo.albumName,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = if (gridColumns >= 4) 9.sp else 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            minVisualSizeDp = 6.5.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (dateLabel.isNotEmpty()) {
-                        AutoFitText(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = if (gridColumns >= 4) 8.sp else 9.sp,
-                            fontFamily = JetBrainsMonoFamily,
-                            color = Color.White.copy(alpha = 0.85f),
-                            minVisualSizeDp = 6.5.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = album.name,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (compact) 12.5.sp else 14.sp
+            ),
+            color = palette.inkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
+        if (showPhotoCount) {
+            Text(
+                text = if (album.photoCount == 1) "1 image" else "${album.photoCount} images",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OutfitFontFamily,
+                    fontSize = if (compact) 10.5.sp else 11.5.sp
+                ),
+                color = palette.inkSecondary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
         }
     }
 }
 
-private fun formatShortPhotoDate(epochSeconds: Long, compact: Boolean = false): String {
-    if (epochSeconds <= 0L) return ""
-    val pattern = if (compact) "dd MMM yy" else "dd MMM yyyy"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochSeconds * 1000L))
+@Composable
+private fun DateGroupCard(
+    dateLabel: String,
+    photos: List<PhotoItem>,
+    columns: Int,
+    palette: PhotosPalette,
+    selectionMode: Boolean,
+    selectedIds: Set<String>,
+    onPhotoClick: (PhotoItem) -> Unit,
+    onPhotoLongClick: (PhotoItem) -> Unit
+) {
+    val rows = remember(photos, columns) { photos.chunked(columns) }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = palette.dateCard,
+        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.85f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = palette.inkPrimary
+                )
+                rows.forEach { rowPhotos ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPhotos.forEach { photo ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                RoundedGalleryThumb(
+                                    photo = photo,
+                                    palette = palette,
+                                    selectionMode = selectionMode,
+                                    selected = photo.id in selectedIds,
+                                    onClick = { onPhotoClick(photo) },
+                                    onLongClick = { onPhotoLongClick(photo) }
+                                )
+                            }
+                        }
+                        repeat(columns - rowPhotos.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            // Subtle right-edge accent rail matching reference timeline cards
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(palette.accentLink.copy(alpha = 0.22f))
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RoundedGalleryThumb(
+    photo: PhotoItem,
+    palette: PhotosPalette,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val imageLoader = remember(context) { FazaImageLoader.get(context) }
+    val thumbRequest = remember(context, photo.id, photo.uriString, photo.dateModifiedSeconds) {
+        val key = "pthumb_v2_${photo.id}_${photo.dateModifiedSeconds}"
+        ImageRequest.Builder(context)
+            .data(Uri.parse(photo.uriString))
+            .size(300, 300)
+            .precision(Precision.INEXACT)
+            .memoryCacheKey(key)
+            .diskCacheKey(key)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .crossfade(true)
+            .build()
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(shape)
+            .background(palette.chipBg)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .testTag("photo_tile_${photo.id}")
+    ) {
+        AsyncImage(
+            model = thumbRequest,
+            imageLoader = imageLoader,
+            contentDescription = photo.displayName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+            )
+        }
+        if (selectionMode) {
+            SelectionCheckBadge(
+                selected = selected,
+                onMediaOverlay = true,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+            )
+        }
+    }
 }
 
 @Composable
-private fun PhotosEmptyState(
+private fun PhotosEmptyCard(
+    palette: PhotosPalette,
     photoAccessLevel: PhotoAccessLevel,
     onGrantPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
@@ -1553,386 +1519,101 @@ private fun PhotosEmptyState(
 ) {
     val isFull = photoAccessLevel == PhotoAccessLevel.FULL
     val isPartial = photoAccessLevel == PhotoAccessLevel.PARTIAL
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.morePanel,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-        ExpressiveEmptyStateCard(
-            tone = BentoTone.MINT_TEAL,
-            organicShape = BentoOrganicShape.CLOUD_CLOVER,
-            icon = Icons.Rounded.PhotoLibrary,
-            badgeLabel = "Offline Gallery",
-            title = stringResource(R.string.photos_empty_title),
-            description = when {
-                isPartial -> stringResource(R.string.photos_partial_permission_desc)
-                !isFull -> stringResource(R.string.photos_permission_desc)
-                else -> stringResource(R.string.photos_empty_desc)
-            },
-            modifier = Modifier.widthIn(max = 560.dp)
-        ) { palette ->
+        Column(
+            modifier = Modifier.padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(palette.chipBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PhotoLibrary,
+                    contentDescription = null,
+                    tint = palette.accentLink,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.photos_empty_title),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.inkPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = when {
+                    isPartial -> stringResource(R.string.photos_partial_permission_desc)
+                    !isFull -> stringResource(R.string.photos_permission_desc)
+                    else -> stringResource(R.string.photos_empty_desc)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkSecondary,
+                textAlign = TextAlign.Center
+            )
             if (!isFull) {
                 Button(
                     onClick = onGrantPermission,
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.pillBg,
-                        contentColor = palette.pillText
+                        containerColor = palette.navActivePill,
+                        contentColor = palette.navActiveContent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("photos_empty_grant_button")
                 ) {
-                    AutoFitText(
-                        text = stringResource(
+                    Text(
+                        stringResource(
                             if (isPartial) R.string.photos_manage_selected_action
                             else R.string.photos_grant_all_action
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        minVisualSizeDp = 8.5.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        )
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onOpenSystemSettings,
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("photos_empty_settings_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    AutoFitText(
-                        text = stringResource(R.string.photos_system_settings_action),
-                        minVisualSizeDp = 8.dp
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-            AdaptiveSplitOrStack(
-                shouldStack = metrics.isNarrowPhone || metrics.isLargeFont,
-                spacing = 10.dp,
-                first = { btnMod ->
-                    OutlinedButton(
-                        onClick = onPickPhotos,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
-                        modifier = btnMod
-                            .heightIn(min = 48.dp)
-                            .testTag("photos_empty_pick_button")
-                    ) {
-                        AutoFitText(
-                            text = stringResource(R.string.photos_pick_action),
-                            textAlign = TextAlign.Center,
-                            minVisualSizeDp = 8.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                },
-                second = { btnMod ->
-                    OutlinedButton(
-                        onClick = onAddFolder,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, palette.onContainer.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onContainer),
-                        modifier = btnMod
-                            .heightIn(min = 48.dp)
-                            .testTag("photos_empty_folder_button")
-                    ) {
-                        AutoFitText(
-                            text = stringResource(R.string.photos_add_folder_action),
-                            textAlign = TextAlign.Center,
-                            minVisualSizeDp = 8.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun FullScreenPhotoViewer(
-    photos: List<PhotoItem>,
-    initialIndex: Int,
-    autoShowInfoCard: Boolean = false,
-    onRemovePickedPhoto: (String) -> Unit,
-    onClose: () -> Unit
-) {
-    BackHandler(onBack = onClose)
-
-    val context = LocalContext.current
-    val imageLoader = remember(context) { FazaImageLoader.get(context) }
-    val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = { photos.size })
-    var showChrome by remember { mutableStateOf(true) }
-    var showInfoCard by remember { mutableStateOf(autoShowInfoCard) }
-    var activeZoomScale by remember { mutableFloatStateOf(1f) }
-
-    val currentPhoto = photos.getOrNull(pagerState.currentPage) ?: return
-    val canShare = currentPhoto.uriString.startsWith("content://")
-
-    LaunchedEffect(pagerState.currentPage) {
-        activeZoomScale = 1f
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .testTag("photos_fullscreen_viewer")
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = activeZoomScale <= 1.02f,
-            modifier = Modifier.fillMaxSize()
-        ) { page ->
-            val photo = photos[page]
-            var scale by remember(photo.id) { mutableFloatStateOf(1f) }
-            var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
-
-            LaunchedEffect(pagerState.currentPage) {
-                if (pagerState.currentPage != page) {
-                    scale = 1f
-                    offset = Offset.Zero
+                    Text(stringResource(R.string.photos_system_settings_action))
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(photo.id) {
-                        detectTapGestures(
-                            onTap = { showChrome = !showChrome },
-                            onDoubleTap = {
-                                if (scale > 1.2f) {
-                                    scale = 1f
-                                    offset = Offset.Zero
-                                } else {
-                                    scale = 2.5f
-                                }
-                                activeZoomScale = scale
-                            }
-                        )
-                    }
-                    .pointerInput(photo.id) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                val zoomChange = event.calculateZoom()
-                                val panChange = event.calculatePan()
-                                val isMultiTouch = event.changes.count { it.pressed } >= 2
-                                if (isMultiTouch || scale > 1.02f) {
-                                    val newScale = (scale * zoomChange).coerceIn(1f, 4f)
-                                    val maxOffset = if (newScale > 1f) (newScale - 1f) * 520f else 0f
-                                    val newOffset = if (newScale > 1f) {
-                                        Offset(
-                                            x = (offset.x + panChange.x).coerceIn(-maxOffset, maxOffset),
-                                            y = (offset.y + panChange.y).coerceIn(-maxOffset, maxOffset)
-                                        )
-                                    } else {
-                                        Offset.Zero
-                                    }
-                                    scale = newScale
-                                    offset = newOffset
-                                    activeZoomScale = newScale
-                                    if (isMultiTouch || newScale > 1.02f) {
-                                        event.changes.forEach { it.consume() }
-                                    }
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(Uri.parse(photo.uriString))
-                        .crossfade(true)
-                        .build(),
-                    imageLoader = imageLoader,
-                    contentDescription = photo.displayName,
-                    contentScale = ContentScale.Fit,
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = onPickPhotos,
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(
-                            scaleX = scale,
-                            scaleY = scale,
-                            translationX = offset.x,
-                            translationY = offset.y
-                        )
-                )
-            }
-        }
-
-        // Top Bar Chrome
-        AnimatedVisibility(
-            visible = showChrome,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent)
-                        )
-                    )
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.testTag("photo_viewer_close_button")
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("photos_empty_pick_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Close viewer",
-                        tint = Color.White
-                    )
+                    Text(stringResource(R.string.photos_pick_action), maxLines = 1)
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    AutoFitText(
-                        text = currentPhoto.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        minVisualSizeDp = 8.5.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "${pagerState.currentPage + 1} / ${photos.size} • ${currentPhoto.albumName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = JetBrainsMonoFamily,
-                        color = Color.White.copy(alpha = 0.78f),
-                        maxLines = 1
-                    )
-                }
-                if (canShare) {
-                    IconButton(
-                        onClick = {
-                            runCatching {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = currentPhoto.mimeType.ifBlank { "image/*" }
-                                    putExtra(Intent.EXTRA_STREAM, Uri.parse(currentPhoto.uriString))
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, currentPhoto.displayName))
-                            }
-                        },
-                        modifier = Modifier.testTag("photo_viewer_share_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = stringResource(R.string.photos_share_desc),
-                            tint = Color.White
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { showInfoCard = !showInfoCard },
-                    modifier = Modifier.testTag("photo_viewer_info_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = stringResource(R.string.photos_info_desc),
-                        tint = if (showInfoCard) MaterialTheme.colorScheme.primary else Color.White
-                    )
-                }
-                if (currentPhoto.isPickedPhoto) {
-                    IconButton(
-                        onClick = { onRemovePickedPhoto(currentPhoto.uriString) },
-                        modifier = Modifier.testTag("photo_viewer_remove_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = stringResource(R.string.photos_remove_photo_desc),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-
-        // Optional Photo Details Card
-        AnimatedVisibility(
-            visible = showChrome && showInfoCard,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .displayCutoutPadding()
-                .padding(16.dp)
-        ) {
-            val formattedDate = remember(currentPhoto.effectiveDateSeconds) {
-                if (currentPhoto.effectiveDateSeconds > 0L) {
-                    SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.getDefault())
-                        .format(Date(currentPhoto.effectiveDateSeconds * 1000L))
-                } else "—"
-            }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF161920).copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp)
-                    .heightIn(max = 220.dp)
-            ) {
-                Column(
+                OutlinedButton(
+                    onClick = onAddFolder,
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("photos_empty_folder_button")
                 ) {
-                    AutoFitText(
-                        text = currentPhoto.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        minVisualSizeDp = 8.5.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val folderLabel = currentPhoto.relativePath.takeIf { it.isNotBlank() } ?: currentPhoto.albumName
-                    Text(
-                        text = "Folder: $folderLabel",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.78f)
-                    )
-                    val metaParts = buildList {
-                        if (currentPhoto.width > 0 && currentPhoto.height > 0) {
-                            add("${currentPhoto.width}×${currentPhoto.height}")
-                        }
-                        if (currentPhoto.sizeBytes > 0L) add(formatFileSize(currentPhoto.sizeBytes))
-                        if (currentPhoto.mimeType.isNotBlank()) add(currentPhoto.mimeType)
-                        add(formattedDate)
-                    }
-                    Text(
-                        text = metaParts.joinToString(" • "),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = JetBrainsMonoFamily,
-                        color = Color.White.copy(alpha = 0.68f)
-                    )
+                    Text(stringResource(R.string.photos_add_folder_action), maxLines = 1)
                 }
             }
         }

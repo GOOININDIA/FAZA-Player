@@ -33,6 +33,7 @@ class StatusSaverRepository(private val context: Context) {
 
     data class StatusScanResult(
         val items: List<StatusMediaItem>,
+        val savedGalleryItems: List<StatusMediaItem> = emptyList(),
         val connectedSources: Set<WhatsAppSource>,
         val revokedSources: Set<WhatsAppSource>,
         val missingFolderSources: Set<WhatsAppSource>,
@@ -95,6 +96,12 @@ class StatusSaverRepository(private val context: Context) {
 
     fun setAutoScanEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_SCAN_ENABLED, enabled).apply()
+    }
+
+    fun isDisclaimerAccepted(): Boolean = prefs.getBoolean(KEY_DISCLAIMER_ACCEPTED, false)
+
+    fun setDisclaimerAccepted(accepted: Boolean) {
+        prefs.edit().putBoolean(KEY_DISCLAIMER_ACCEPTED, accepted).apply()
     }
 
     /**
@@ -374,8 +381,10 @@ class StatusSaverRepository(private val context: Context) {
             compareByDescending<StatusMediaItem> { it.lastModifiedMs }
                 .thenBy { it.displayName.lowercase() }
         )
+        val savedItems = querySavedGalleryItemsInternal()
         StatusScanResult(
             items = sorted,
+            savedGalleryItems = savedItems,
             connectedSources = connected,
             revokedSources = revoked,
             missingFolderSources = missingFolders,
@@ -848,6 +857,149 @@ class StatusSaverRepository(private val context: Context) {
         }
     }
 
+    suspend fun loadSavedGalleryItems(): List<StatusMediaItem> = withContext(Dispatchers.IO) {
+        querySavedGalleryItemsInternal()
+    }
+
+    private fun querySavedGalleryItemsInternal(): List<StatusMediaItem> {
+        val collected = mutableListOf<StatusMediaItem>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            querySavedItemsFromMediaStore(
+                contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                relativeFolder = "${Environment.DIRECTORY_PICTURES}/$SAVE_FOLDER_NAME",
+                mediaType = StatusMediaType.IMAGE,
+                target = collected
+            )
+            querySavedItemsFromMediaStore(
+                contentUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                relativeFolder = "${Environment.DIRECTORY_MOVIES}/$SAVE_FOLDER_NAME",
+                mediaType = StatusMediaType.VIDEO,
+                target = collected
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            val picDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                SAVE_FOLDER_NAME
+            )
+            @Suppress("DEPRECATION")
+            val movDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                SAVE_FOLDER_NAME
+            )
+            runCatching {
+                picDir.listFiles()?.forEach { file ->
+                    if (file.isFile && file.length() > 0L) {
+                        val mime = resolveMimeType(file.name, null)
+                        if (classifyStatusMediaType(file.name, mime) == StatusMediaType.IMAGE) {
+                            collected.add(
+                                StatusMediaItem(
+                                    id = "saved_img_${file.absolutePath.hashCode()}",
+                                    uriString = Uri.fromFile(file).toString(),
+                                    displayName = file.name,
+                                    mimeType = mime,
+                                    mediaType = StatusMediaType.IMAGE,
+                                    source = WhatsAppSource.CUSTOM,
+                                    sizeBytes = file.length(),
+                                    lastModifiedMs = file.lastModified(),
+                                    isSaved = true
+                                )
+                            )
+                        }
+                    }
+                }
+                movDir.listFiles()?.forEach { file ->
+                    if (file.isFile && file.length() > 0L) {
+                        val mime = resolveMimeType(file.name, null)
+                        if (classifyStatusMediaType(file.name, mime) == StatusMediaType.VIDEO) {
+                            val fileUri = Uri.fromFile(file)
+                            collected.add(
+                                StatusMediaItem(
+                                    id = "saved_vid_${file.absolutePath.hashCode()}",
+                                    uriString = fileUri.toString(),
+                                    displayName = file.name,
+                                    mimeType = mime,
+                                    mediaType = StatusMediaType.VIDEO,
+                                    source = WhatsAppSource.CUSTOM,
+                                    sizeBytes = file.length(),
+                                    lastModifiedMs = file.lastModified(),
+                                    durationMs = extractVideoDuration(fileUri, file.lastModified(), file.length()),
+                                    isSaved = true
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return collected.sortedWith(
+            compareByDescending<StatusMediaItem> { it.lastModifiedMs }
+                .thenBy { it.displayName.lowercase() }
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun querySavedItemsFromMediaStore(
+        contentUri: Uri,
+        relativeFolder: String,
+        mediaType: StatusMediaType,
+        target: MutableList<StatusMediaItem>
+    ) {
+        val isVideo = mediaType == StatusMediaType.VIDEO
+        val projection = buildList {
+            add(MediaStore.MediaColumns._ID)
+            add(MediaStore.MediaColumns.DISPLAY_NAME)
+            add(MediaStore.MediaColumns.MIME_TYPE)
+            add(MediaStore.MediaColumns.SIZE)
+            add(MediaStore.MediaColumns.DATE_MODIFIED)
+            if (isVideo) {
+                add(MediaStore.Video.Media.DURATION)
+            }
+        }.toTypedArray()
+        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+        val args = arrayOf("$relativeFolder%")
+        runCatching {
+            appContext.contentResolver.query(
+                contentUri,
+                projection,
+                selection,
+                args,
+                "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                val modCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                val durCol = if (isVideo) cursor.getColumnIndex(MediaStore.Video.Media.DURATION) else -1
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val name = cursor.getString(nameCol) ?: continue
+                    val size = cursor.getLong(sizeCol)
+                    if (size <= 0L) continue
+                    val mime = resolveMimeType(name, cursor.getString(mimeCol))
+                    val itemUri = Uri.withAppendedPath(contentUri, id.toString())
+                    val modifiedMs = cursor.getLong(modCol) * 1000L
+                    val durationMs = if (durCol >= 0) cursor.getLong(durCol).coerceAtLeast(0L) else 0L
+                    target.add(
+                        StatusMediaItem(
+                            id = "saved_${mediaType.name}_$id",
+                            uriString = itemUri.toString(),
+                            displayName = name,
+                            mimeType = mime,
+                            mediaType = mediaType,
+                            source = WhatsAppSource.CUSTOM,
+                            sizeBytes = size,
+                            lastModifiedMs = modifiedMs,
+                            durationMs = durationMs,
+                            isSaved = true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     private fun extractVideoDuration(uri: Uri, modifiedMs: Long, sizeBytes: Long): Long {
         val cacheKey = "${uri}_${modifiedMs}_$sizeBytes"
         durationCache[cacheKey]?.let { return it }
@@ -915,6 +1067,7 @@ class StatusSaverRepository(private val context: Context) {
         private const val PREFS_NAME = "faza_status_saver_prefs"
         private const val KEY_AUTO_SCAN_ENABLED = "auto_scan_enabled"
         private const val KEY_SELECTED_STATUS_SOURCE = "selected_status_source"
+        private const val KEY_DISCLAIMER_ACCEPTED = "disclaimer_accepted"
         private const val SHARE_CACHE_DIR = "status_share"
         private const val EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents"
         private const val COPY_BUFFER_SIZE = 16 * 1024

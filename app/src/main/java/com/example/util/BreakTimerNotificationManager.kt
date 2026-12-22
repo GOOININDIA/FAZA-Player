@@ -21,8 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 enum class BreakTimerSource {
-    VIDEO,
-    MUSIC
+    VIDEO
 }
 
 enum class BreakTimerCommandType {

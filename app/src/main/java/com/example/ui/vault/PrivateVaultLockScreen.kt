@@ -85,6 +85,7 @@ import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.OutfitFontFamily
 import com.example.vault.VaultLockState
 import com.example.vault.formatVaultLockoutDuration
 import java.security.SecureRandom
@@ -182,56 +183,59 @@ fun PrivateVaultLockScreen(
         }
     }
 
+    val palette = rememberVaultUiPalette()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(palette.backgroundBrush)
             .statusBarsPadding()
             .navigationBarsPadding()
             .displayCutoutPadding()
             .imePadding()
     ) {
-        // Minimal Top Header
+        // Photos-style Minimal Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("vault_lock_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            VaultCircularAction(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back",
+                palette = palette,
+                testTag = "vault_lock_back_button",
+                onClick = onBack
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             AutoFitText(
                 text = "Private Vault",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                minVisualSizeDp = 10.dp,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    letterSpacing = (-0.2).sp
+                ),
+                color = palette.inkPrimary,
+                minVisualSizeDp = 11.dp,
                 modifier = Modifier.weight(1f)
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                color = palette.chipBg,
+                border = BorderStroke(1.dp, palette.border),
+                shadowElevation = if (palette.isDark) 0.dp else 1.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(14.dp)
                     )
                     AutoFitText(
@@ -239,15 +243,13 @@ fun PrivateVaultLockScreen(
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = JetBrainsMonoFamily,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.inkPrimary,
                         minVisualSizeDp = 7.5.dp
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
         BoxWithConstraints(
             modifier = Modifier
@@ -276,19 +278,31 @@ fun PrivateVaultLockScreen(
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                // Expressive Sage Green Shield Emblem
-                val shieldPalette = rememberBentoPalette(BentoTone.SAGE_GREEN)
-                ExpressiveIconBadge(
-                    icon = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
-                    shape = BentoOrganicShape.SOFT_HEXAGON,
-                    containerColor = shieldPalette.container,
-                    iconTint = shieldPalette.badgeIcon,
-                    size = 76.dp,
-                    iconSize = 34.dp,
-                    contentDescription = "Private Vault Lock"
-                )
+                // Photos-style Layered Theme Shield Emblem
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.65f else 0.85f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
+                            contentDescription = "Private Vault Lock",
+                            tint = palette.onPrimary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = when {
@@ -298,9 +312,11 @@ fun PrivateVaultLockScreen(
                         !isLockedOut && requirePasscodeAfterLockout -> "Use Your Passcode"
                         else -> "Enter Vault PIN"
                     },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.inkPrimary,
                     textAlign = TextAlign.Center
                 )
 
@@ -420,7 +436,17 @@ fun PrivateVaultLockScreen(
                     shuffledDigits.subList(6, 9)
                 )
                 val bottomDigit = shuffledDigits[9]
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = palette.panel,
+                    border = BorderStroke(1.dp, palette.border),
+                    shadowElevation = if (palette.isDark) 0.dp else 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = if (metrics.isCompactHeight) 14.dp else 20.dp),
                     verticalArrangement = Arrangement.spacedBy(rowGap),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -539,11 +565,12 @@ fun PrivateVaultLockScreen(
                     Surface(
                         onClick = onOpenPrivacyPolicy,
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = palette.card,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            color = palette.border
                         ),
+                        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("vault_lock_privacy_policy_button")
@@ -556,17 +583,18 @@ fun PrivateVaultLockScreen(
                             Icon(
                                 imageVector = Icons.Rounded.PrivacyTip,
                                 contentDescription = stringResource(R.string.vault_privacy_policy_title),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = palette.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = stringResource(R.string.vault_privacy_policy_button_label),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = OutfitFontFamily),
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.inkSecondary
                             )
                         }
                     }
+                }
                 }
             }
             }
@@ -597,13 +625,15 @@ private fun PinDigitKey(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val palette = rememberVaultUiPalette()
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = palette.card,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            color = palette.border
         ),
+        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
         modifier = Modifier
             .size(keySize)
             .clip(CircleShape)
@@ -616,8 +646,8 @@ private fun PinDigitKey(
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                color = if (enabled) palette.inkPrimary
+                else palette.inkSecondary.copy(alpha = 0.4f)
             )
         }
     }
@@ -864,9 +894,10 @@ private fun PinRecoveryResetDialog(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (!errorMsg.isNullOrBlank()) {
+                        val currentError = errorMsg
+                        if (!currentError.isNullOrBlank()) {
                             Text(
-                                text = errorMsg!!,
+                                text = currentError,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -979,9 +1010,10 @@ fun ChangePinDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (!errorMsg.isNullOrBlank()) {
+                val currentError = errorMsg
+                if (!currentError.isNullOrBlank()) {
                     Text(
-                        text = errorMsg!!,
+                        text = currentError,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )

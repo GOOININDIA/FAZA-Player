@@ -39,19 +39,10 @@ import com.example.data.model.MaterialYouEmojiTone
 import com.example.data.model.UserProfile
 import com.example.data.model.VideoEqPreset
 import com.example.data.model.VideoEqualizerSettings
-import com.example.music.MusicEqPreset
-import com.example.music.MusicPlayerSettings
-import com.example.music.MusicSortOption
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Calendar
 import java.util.Locale
-
-data class LastMusicPlayback(
-    val uriString: String,
-    val positionMs: Long
-)
 
 data class DailyPlayTime(
     val dateKey: String = currentLocalDateKey(),
@@ -67,6 +58,15 @@ fun currentLocalDateKey(): String {
         cal.get(Calendar.MONTH) + 1,
         cal.get(Calendar.DAY_OF_MONTH)
     )
+}
+
+fun startOfLocalDayMillis(): Long {
+    return Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
 
 fun millisUntilNextMidnight(): Long {
@@ -105,13 +105,9 @@ class SettingsDataStore(private val context: Context) {
         val SEEN_NEW_VIDEO_KEYS = stringSetPreferencesKey("seen_new_video_keys")
         val SEEN_NEW_FOLDER_KEYS = stringSetPreferencesKey("seen_new_folder_keys")
         val CONTINUE_VIDEO_PLAYING = booleanPreferencesKey("continue_video_playing")
-        val CONTINUE_AUDIO_PLAYING = booleanPreferencesKey("continue_audio_playing")
         val CONTINUE_VIDEO_DURING_CALL = booleanPreferencesKey("continue_video_during_call")
-        val CONTINUE_AUDIO_DURING_CALL = booleanPreferencesKey("continue_audio_during_call")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("app_auto_check_updates")
         val DEFAULT_START_TAB = stringPreferencesKey("app_default_start_tab")
-        val MUSIC_LAST_TRACK_URI = stringPreferencesKey("music_last_track_uri")
-        val MUSIC_LAST_POSITION_MS = longPreferencesKey("music_last_position_ms")
 
         // Player UI general
         val SHOW_CONTROLS = booleanPreferencesKey("ui_show_controls")
@@ -183,7 +179,6 @@ class SettingsDataStore(private val context: Context) {
         val BREAK_RECURRING_INTERVAL_MIN = intPreferencesKey("break_recurring_interval_min")
         val BREAK_NOTIFICATIONS_ENABLED = booleanPreferencesKey("break_notifications_enabled")
         val BREAK_AUTO_RESUME = booleanPreferencesKey("break_auto_resume")
-        val BREAK_APPLY_TO_MUSIC = booleanPreferencesKey("break_apply_to_music")
         val BREAK_USE_CUSTOM_TS = booleanPreferencesKey("break_use_custom_ts")
         val BREAK_POS_PERCENT = intPreferencesKey("break_pos_percent")
         val BREAK_CUSTOM_TS_SEC = intPreferencesKey("break_custom_ts_sec")
@@ -214,19 +209,6 @@ class SettingsDataStore(private val context: Context) {
         val VIDEO_EQ_BANDS_DB = stringPreferencesKey("video_eq_bands_db")
         val VIDEO_EQ_BASS_BOOST = intPreferencesKey("video_eq_bass_boost")
 
-        // Local Music Player Settings
-        val MUSIC_CROSSFADE_SEC = intPreferencesKey("music_crossfade_sec")
-        val MUSIC_FADE_PAUSE_PLAY = booleanPreferencesKey("music_fade_pause_play")
-        val MUSIC_SKIP_SILENCE = booleanPreferencesKey("music_skip_silence")
-        val MUSIC_PLAYBACK_SPEED = floatPreferencesKey("music_playback_speed")
-        val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled")
-        val MUSIC_EQ_PRESET = stringPreferencesKey("music_eq_preset")
-        val MUSIC_EQ_BANDS_DB = stringPreferencesKey("music_eq_bands_db")
-        val MUSIC_BASS_BOOST = intPreferencesKey("music_bass_boost")
-        val MUSIC_PAUSE_ON_NOISY = booleanPreferencesKey("music_pause_on_noisy")
-        val MUSIC_MIN_DURATION_SEC = intPreferencesKey("music_min_duration_sec")
-        val MUSIC_DEFAULT_SORT = stringPreferencesKey("music_default_sort")
-
         // App UI Sound Effects Settings
         val SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
         val SOUND_EFFECTS_MUTE_SILENT_DND = booleanPreferencesKey("sound_effects_mute_silent_dnd")
@@ -244,40 +226,6 @@ class SettingsDataStore(private val context: Context) {
         DailyPlayTime(
             dateKey = storedDate,
             durationMs = if (storedDate == today) storedMs else 0L
-        )
-    }
-
-    val musicCrossfadeSecondsFlow: Flow<Int> = context.fazaDataStore.data.map { prefs ->
-        (prefs[Keys.MUSIC_CROSSFADE_SEC] ?: 0).coerceIn(0, 12)
-    }
-
-    val musicSettingsFlow: Flow<MusicPlayerSettings> = context.fazaDataStore.data.map { prefs ->
-        val preset = prefs[Keys.MUSIC_EQ_PRESET]
-            ?.let { runCatching { MusicEqPreset.valueOf(it) }.getOrNull() }
-            ?: MusicEqPreset.FLAT
-        val parsedBands = prefs[Keys.MUSIC_EQ_BANDS_DB]
-            ?.split(",")
-            ?.mapNotNull { it.trim().toFloatOrNull()?.coerceIn(-12f, 12f) }
-            ?.takeIf { it.size == 5 }
-            ?: preset.bandGainsDb
-        val eqEnabled = prefs[Keys.MUSIC_EQ_ENABLED] ?: (preset != MusicEqPreset.FLAT)
-
-        MusicPlayerSettings(
-            crossfadeSeconds = (prefs[Keys.MUSIC_CROSSFADE_SEC] ?: 0).coerceIn(0, 12),
-            fadeOnPausePlay = prefs[Keys.MUSIC_FADE_PAUSE_PLAY] ?: true,
-            skipSilenceEnabled = prefs[Keys.MUSIC_SKIP_SILENCE] ?: false,
-            playbackSpeed = (prefs[Keys.MUSIC_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.5f, 5.0f),
-            equalizerEnabled = eqEnabled,
-            equalizerPreset = preset,
-            customEqBandsDb = parsedBands,
-            bassBoostPercent = (prefs[Keys.MUSIC_BASS_BOOST] ?: 0).coerceIn(0, 100),
-            pauseOnHeadsetDisconnect = prefs[Keys.MUSIC_PAUSE_ON_NOISY] ?: true,
-            minTrackDurationSeconds = (prefs[Keys.MUSIC_MIN_DURATION_SEC] ?: 0).coerceIn(0, 120),
-            defaultSortOption = prefs[Keys.MUSIC_DEFAULT_SORT]
-                ?.let { runCatching { MusicSortOption.valueOf(it) }.getOrNull() }
-                ?: MusicSortOption.NAME,
-            continueAudioPlaying = prefs[Keys.CONTINUE_AUDIO_PLAYING] ?: true,
-            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false
         )
     }
 
@@ -374,7 +322,6 @@ class SettingsDataStore(private val context: Context) {
                     recurringIntervalMinutes = (prefs[Keys.BREAK_RECURRING_INTERVAL_MIN] ?: 20).coerceIn(1, 180),
                     notificationsEnabled = prefs[Keys.BREAK_NOTIFICATIONS_ENABLED] ?: true,
                     autoResumeAfterBreak = prefs[Keys.BREAK_AUTO_RESUME] ?: true,
-                    applyToMusicPlayback = prefs[Keys.BREAK_APPLY_TO_MUSIC] ?: true,
                     useCustomTimestamp = parsedMode == BreakTriggerMode.CUSTOM_TIMESTAMP,
                     positionPercent = (prefs[Keys.BREAK_POS_PERCENT] ?: 50).coerceIn(5, 95),
                     customTimestampSeconds = (prefs[Keys.BREAK_CUSTOM_TS_SEC] ?: 1800).coerceAtLeast(5)
@@ -436,9 +383,7 @@ class SettingsDataStore(private val context: Context) {
             seenNewVideoKeys = prefs[Keys.SEEN_NEW_VIDEO_KEYS] ?: emptySet(),
             seenNewFolderKeys = prefs[Keys.SEEN_NEW_FOLDER_KEYS] ?: emptySet(),
             continueVideoPlaying = prefs[Keys.CONTINUE_VIDEO_PLAYING] ?: true,
-            continueAudioPlaying = prefs[Keys.CONTINUE_AUDIO_PLAYING] ?: true,
             continueVideoDuringCall = prefs[Keys.CONTINUE_VIDEO_DURING_CALL] ?: false,
-            continueAudioDuringCall = prefs[Keys.CONTINUE_AUDIO_DURING_CALL] ?: false,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             defaultStartTab = prefs[Keys.DEFAULT_START_TAB]
                 ?.let { runCatching { MainTab.valueOf(it) }.getOrNull() }
@@ -620,38 +565,8 @@ class SettingsDataStore(private val context: Context) {
         context.fazaDataStore.edit { it[Keys.CONTINUE_VIDEO_PLAYING] = enabled }
     }
 
-    suspend fun setContinueAudioPlaying(enabled: Boolean) {
-        context.fazaDataStore.edit { it[Keys.CONTINUE_AUDIO_PLAYING] = enabled }
-    }
-
     suspend fun setContinueVideoDuringCall(enabled: Boolean) {
         context.fazaDataStore.edit { it[Keys.CONTINUE_VIDEO_DURING_CALL] = enabled }
-    }
-
-    suspend fun setContinueAudioDuringCall(enabled: Boolean) {
-        context.fazaDataStore.edit { it[Keys.CONTINUE_AUDIO_DURING_CALL] = enabled }
-    }
-
-    suspend fun saveLastMusicPlayback(uriString: String, positionMs: Long) {
-        if (uriString.isBlank()) return
-        context.fazaDataStore.edit { prefs ->
-            prefs[Keys.MUSIC_LAST_TRACK_URI] = uriString
-            prefs[Keys.MUSIC_LAST_POSITION_MS] = positionMs.coerceAtLeast(0L)
-        }
-    }
-
-    suspend fun clearLastMusicPlayback() {
-        context.fazaDataStore.edit { prefs ->
-            prefs.remove(Keys.MUSIC_LAST_TRACK_URI)
-            prefs.remove(Keys.MUSIC_LAST_POSITION_MS)
-        }
-    }
-
-    suspend fun getLastMusicPlayback(): LastMusicPlayback? {
-        val prefs = context.fazaDataStore.data.first()
-        val uri = prefs[Keys.MUSIC_LAST_TRACK_URI]?.takeIf { it.isNotBlank() } ?: return null
-        val pos = (prefs[Keys.MUSIC_LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L)
-        return LastMusicPlayback(uriString = uri, positionMs = pos)
     }
 
     suspend fun updatePlayerUi(ui: PlayerUiSettings) {
@@ -744,7 +659,6 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.BREAK_RECURRING_INTERVAL_MIN] = settings.recurringIntervalMinutes.coerceIn(1, 180)
             prefs[Keys.BREAK_NOTIFICATIONS_ENABLED] = settings.notificationsEnabled
             prefs[Keys.BREAK_AUTO_RESUME] = settings.autoResumeAfterBreak
-            prefs[Keys.BREAK_APPLY_TO_MUSIC] = settings.applyToMusicPlayback
             prefs[Keys.BREAK_USE_CUSTOM_TS] = settings.triggerMode == BreakTriggerMode.CUSTOM_TIMESTAMP
             prefs[Keys.BREAK_POS_PERCENT] = settings.positionPercent.coerceIn(5, 95)
             prefs[Keys.BREAK_CUSTOM_TS_SEC] = settings.customTimestampSeconds.coerceAtLeast(5)
@@ -789,37 +703,6 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
-    suspend fun setMusicCrossfadeSeconds(seconds: Int) {
-        context.fazaDataStore.edit { prefs ->
-            prefs[Keys.MUSIC_CROSSFADE_SEC] = seconds.coerceIn(0, 12)
-        }
-    }
-
-    suspend fun updateMusicSettings(music: MusicPlayerSettings) {
-        context.fazaDataStore.edit { prefs ->
-            prefs[Keys.MUSIC_CROSSFADE_SEC] = music.crossfadeSeconds.coerceIn(0, 12)
-            prefs[Keys.MUSIC_FADE_PAUSE_PLAY] = music.fadeOnPausePlay
-            prefs[Keys.MUSIC_SKIP_SILENCE] = music.skipSilenceEnabled
-            prefs[Keys.MUSIC_PLAYBACK_SPEED] = music.playbackSpeed.coerceIn(0.5f, 5.0f)
-            prefs[Keys.MUSIC_EQ_ENABLED] = music.equalizerEnabled
-            prefs[Keys.MUSIC_EQ_PRESET] = music.equalizerPreset.name
-            val serializedBands = List(5) { idx ->
-                music.customEqBandsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
-            }.joinToString(",")
-            prefs[Keys.MUSIC_EQ_BANDS_DB] = serializedBands
-            prefs[Keys.MUSIC_BASS_BOOST] = music.bassBoostPercent.coerceIn(0, 100)
-            prefs[Keys.MUSIC_PAUSE_ON_NOISY] = music.pauseOnHeadsetDisconnect
-            prefs[Keys.MUSIC_MIN_DURATION_SEC] = music.minTrackDurationSeconds.coerceIn(0, 120)
-            prefs[Keys.MUSIC_DEFAULT_SORT] = music.defaultSortOption.name
-            prefs[Keys.CONTINUE_AUDIO_PLAYING] = music.continueAudioPlaying
-            prefs[Keys.CONTINUE_AUDIO_DURING_CALL] = music.continueAudioDuringCall
-        }
-    }
-
-    suspend fun resetMusicSettings() {
-        updateMusicSettings(MusicPlayerSettings())
-    }
-
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         context.fazaDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
     }
@@ -846,9 +729,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.DEFAULT_START_TAB] = MainTab.HOME.name
             prefs[Keys.NEW_TAG_PERIOD_DAYS] = 7
             prefs[Keys.CONTINUE_VIDEO_PLAYING] = true
-            prefs[Keys.CONTINUE_AUDIO_PLAYING] = true
             prefs[Keys.CONTINUE_VIDEO_DURING_CALL] = false
-            prefs[Keys.CONTINUE_AUDIO_DURING_CALL] = false
             prefs[Keys.SOUND_EFFECTS_ENABLED] = true
             prefs[Keys.SOUND_EFFECTS_MUTE_SILENT_DND] = true
             prefs[Keys.SOUND_EFFECTS_VOLUME] = 1.0f

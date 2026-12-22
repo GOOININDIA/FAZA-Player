@@ -23,7 +23,7 @@ import com.example.ui.theme.FazaCrimsonLight
 enum class MainTab(val label: String, @StringRes val labelRes: Int) {
     HOME("Home", R.string.nav_home),
     WORK("Work", R.string.nav_work),
-    ME("Me", R.string.nav_me),
+    ME("Profile", R.string.nav_me),
     SETTING("Setting", R.string.nav_setting)
 }
 
@@ -288,7 +288,6 @@ data class BreakSettings(
     val recurringIntervalMinutes: Int = 20,
     val notificationsEnabled: Boolean = true,
     val autoResumeAfterBreak: Boolean = true,
-    val applyToMusicPlayback: Boolean = true,
     val useCustomTimestamp: Boolean = false,
     val positionPercent: Int = 50,
     val customTimestampSeconds: Int = 1800
@@ -502,9 +501,7 @@ data class AppSettings(
     val seenNewVideoKeys: Set<String> = emptySet(),
     val seenNewFolderKeys: Set<String> = emptySet(),
     val continueVideoPlaying: Boolean = true,
-    val continueAudioPlaying: Boolean = true,
     val continueVideoDuringCall: Boolean = false,
-    val continueAudioDuringCall: Boolean = false,
     val autoCheckUpdates: Boolean = true,
     val defaultStartTab: MainTab = MainTab.HOME,
     val soundEffectsEnabled: Boolean = true,

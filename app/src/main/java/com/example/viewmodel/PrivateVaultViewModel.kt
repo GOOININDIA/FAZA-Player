@@ -35,19 +35,12 @@ import java.io.File
 
 class PrivateVaultViewModel(application: Application) : AndroidViewModel(application) {
 
-    val repository: VaultRepository = VaultRepository(application.applicationContext)
-
-    private val _uiState = MutableStateFlow(
-        VaultUiState(
-            lockState = runCatching {
-                if (repository.securityManager.isPinConfigured()) {
-                    VaultLockState.LOCKED
-                } else {
-                    VaultLockState.NEEDS_SETUP
-                }
-            }.getOrDefault(VaultLockState.NEEDS_SETUP)
-        )
+    val repository: VaultRepository = VaultRepository(
+        context = application.applicationContext,
+        initOnConstruct = false
     )
+
+    private val _uiState = MutableStateFlow(VaultUiState(lockState = VaultLockState.LOADING))
     val uiState: StateFlow<VaultUiState> = _uiState.asStateFlow()
 
     private var lockoutTickerJob: Job? = null
@@ -66,6 +59,7 @@ class PrivateVaultViewModel(application: Application) : AndroidViewModel(applica
     fun refreshLockStatus() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                repository.ensureVaultStructure()
                 repository.cleanupIncompleteAndTempFiles()
                 val appCtx = getApplication<Application>().applicationContext
                 val configured = repository.securityManager.isPinConfigured()

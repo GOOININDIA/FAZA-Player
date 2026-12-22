@@ -38,7 +38,8 @@ sealed class VaultImportOutcome {
 class VaultRepository(
     private val context: Context,
     val vaultRootDir: File = File(context.filesDir, "private_vault"),
-    val securityManager: VaultSecurityManager = VaultSecurityManager(vaultRootDir)
+    val securityManager: VaultSecurityManager = VaultSecurityManager(vaultRootDir),
+    initOnConstruct: Boolean = true
 ) {
     val blobsDir: File = File(vaultRootDir, "blobs")
     val thumbsDir: File = File(vaultRootDir, "thumbs")
@@ -51,8 +52,10 @@ class VaultRepository(
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
 
     init {
-        ensureVaultStructure()
-        cleanupIncompleteAndTempFiles()
+        if (initOnConstruct) {
+            ensureVaultStructure()
+            cleanupIncompleteAndTempFiles()
+        }
     }
 
     fun ensureVaultStructure() {

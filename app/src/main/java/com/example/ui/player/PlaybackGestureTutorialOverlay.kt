@@ -139,14 +139,14 @@ private enum class GestureTutorialStep(
     ),
     DOUBLE_TAP(
         title = "Single-Tap Playing UI & Double-Tap",
-        subtitle = "Single-tap shows or hides controls (use Show More / Less, Lock, Rotate, Aspect & 5s Restart). Double-tap sides for ±10s or center to Play/Pause.",
+        subtitle = "Single-tap shows or hides controls (with optional Tap-to-Hide Playing UI & landscape overlays). Double-tap sides for ±10s or center to Play/Pause.",
         hintAction = "Try double-tapping left, center, or right",
         icon = Icons.Rounded.TouchApp,
         accentColor = Color(0xFFCE93D8)
     ),
     SPEED_AND_ZOOM(
         title = "Speed Swipe & Pinch Zoom (100%–300%)",
-        subtitle = "Tap & swipe (or hold & swipe) for 0.5×–5× speed. Pinch with two fingers to zoom 100%–300% with live % HUD; double-tap center to reset.",
+        subtitle = "Tap & swipe (or hold & swipe) for 0.5×–5× speed. Pinch two fingers to zoom 100%–300% with live % HUD; double-tap center to reset zoom.",
         hintAction = "Try holding for 2× speed or pinching 100%–300%",
         icon = Icons.Rounded.Speed,
         accentColor = Color(0xFFFF7043)

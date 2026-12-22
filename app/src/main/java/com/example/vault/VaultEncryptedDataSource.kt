@@ -111,8 +111,9 @@ class VaultEncryptedDataSource(
         val targetChunkIndex = (position / chunkSize.toLong()).toInt()
         val offsetInChunk = (position % chunkSize.toLong()).toInt()
 
-        val plainChunk = if (cachedChunkIndex == targetChunkIndex && cachedChunkPlaintext != null) {
-            cachedChunkPlaintext!!
+        val existingCached = cachedChunkPlaintext
+        val plainChunk = if (cachedChunkIndex == targetChunkIndex && existingCached != null) {
+            existingCached
         } else {
             cachedChunkPlaintext?.let { Arrays.fill(it, 0.toByte()) }
             val decrypted = try {

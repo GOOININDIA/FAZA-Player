@@ -2,20 +2,20 @@
 
 <br />
 
-<img src="Logo.png" alt="FAZA Player Logo" width="112" />
+<img src="Logo.png" alt="FAZA Player Logo" width="116" />
 
 <h1>FAZA Player</h1>
 
 <p>
-  <strong>Privacy-first local video, music, photo editing, document &amp; utility suite for Android</strong><br />
-  <sub>WhatsApp &amp; Business Status Saver &nbsp;·&nbsp; FAZA Editor &nbsp;·&nbsp; FAZA Doc &nbsp;·&nbsp; FAZA Train &nbsp;·&nbsp; AES-256 Private Vault &nbsp;·&nbsp; Material You Expressive</sub>
+  <strong>Privacy-first Cinema Video, Music, Browser, Document &amp; Utility Suite for Android</strong><br />
+  <sub>10-Band EQ &amp; Open Stream Music &nbsp;·&nbsp; Optional Default Browser &nbsp;·&nbsp; AES-256 Private Vault &nbsp;·&nbsp; Material You Expressive</sub>
 </p>
 
 <br />
 
 <p>
   <a href="https://github.com/GOOININDIA/FAZA-Player/releases/latest">
-    <img src="https://img.shields.io/badge/Download_APK-v1.7_(BETA)-D92662?style=for-the-badge&logo=android&logoColor=white" alt="Download v1.7 BETA APK" />
+    <img src="https://img.shields.io/badge/Download_APK-v1.8_(BETA)-D92662?style=for-the-badge&logo=android&logoColor=white" alt="Download v1.8 BETA APK" />
   </a>
   <a href="https://gooinindia.github.io/FAZA-Player/">
     <img src="https://img.shields.io/badge/Privacy_Policy-Local--First-059669?style=for-the-badge&logo=shield&logoColor=white" alt="Privacy Policy" />
@@ -29,10 +29,11 @@
 </p>
 
 <p>
+  <img src="https://img.shields.io/badge/Version-v1.8_(BETA)_•_Build_92-D92662?style=flat-square" alt="Version v1.8 BETA Build 92" />
   <img src="https://img.shields.io/badge/Android-7.0%2B_(API_24%2B)-181B20?style=flat-square&logo=android&logoColor=3DDC84" alt="Android 7.0+" />
   <img src="https://img.shields.io/badge/Target_SDK-36-181B20?style=flat-square&logo=android&logoColor=3DDC84" alt="Target SDK 36" />
-  <img src="https://img.shields.io/badge/Stack-Kotlin_%26_Jetpack_Compose-181B20?style=flat-square&logo=kotlin&logoColor=7F52FF" alt="Kotlin & Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Engine-Media3_ExoPlayer_%2B_FFmpeg-181B20?style=flat-square" alt="Media3 ExoPlayer + FFmpeg" />
+  <img src="https://img.shields.io/badge/Kotlin_%26_Compose-Material_3-181B20?style=flat-square&logo=kotlin&logoColor=7F52FF" alt="Kotlin & Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Media3_ExoPlayer_%2B_FFmpeg-Ready-181B20?style=flat-square" alt="Media3 ExoPlayer + FFmpeg" />
   <img src="https://img.shields.io/badge/Ads_%26_Trackers-Zero-059669?style=flat-square" alt="Zero Ads & Tracking" />
   <img src="https://img.shields.io/badge/License-Apache_2.0-2563EB?style=flat-square" alt="Apache License 2.0" />
 </p>
@@ -41,8 +42,8 @@
 
 <p>
   <a href="#preview">Preview</a> &nbsp;·&nbsp;
-  <a href="#whats-new-in-v17-beta">What's New</a> &nbsp;·&nbsp;
-  <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="#whats-new-in-v18-beta">What's New</a> &nbsp;·&nbsp;
+  <a href="#core-suite">Core Suite</a> &nbsp;·&nbsp;
   <a href="#playing-ui--gestures">Playing UI &amp; Gestures</a> &nbsp;·&nbsp;
   <a href="#installation">Installation</a> &nbsp;·&nbsp;
   <a href="#privacy-security--license">Privacy &amp; Security</a> &nbsp;·&nbsp;
@@ -57,26 +58,26 @@
   <tr>
     <td align="center" width="25%">
       <br />
-      <strong>Video &amp; Music</strong><br />
-      <sub>Media3 + FFmpeg, 100%–300% Pinch Zoom, Tap-to-Hide Playing UI &amp; 5-band EQ</sub>
+      <strong>Cinema Video</strong><br />
+      <sub>Media3 + FFmpeg, HW+/SW decoding, 100%–300% Pinch Zoom &amp; Tap-to-Hide Playing UI</sub>
       <br /><br />
     </td>
     <td align="center" width="25%">
       <br />
-      <strong>Photos, Editor &amp; Doc</strong><br />
-      <sub>FAZA Editor, Resize Studio (px &amp; KB/MB), Status Saver (WA &amp; Business) &amp; FAZA Doc</sub>
+      <strong>FAZA Music &amp; 10-Band EQ</strong><br />
+      <sub>Offline &amp; Open Stream, Safe Mode, Mini-Player (X), 12 Presets, Preamp &amp; Balance</sub>
       <br /><br />
     </td>
     <td align="center" width="25%">
       <br />
-      <strong>Vault &amp; Smart Tools</strong><br />
-      <sub>AES-256-GCM Private Vault, FAZA Train, Online Calendar Sync &amp; Calculators</sub>
+      <strong>FAZA Browser</strong><br />
+      <sub>Optional Default Browser (<code>ROLE_BROWSER</code>), Ad/Tracker Block &amp; Safe WebView</sub>
       <br /><br />
     </td>
     <td align="center" width="25%">
       <br />
-      <strong>Material You UI</strong><br />
-      <sub>Responsive two-line descriptions, clean FAZA CRAZY Emoji Profile &amp; Launch Intro</sub>
+      <strong>Vault, Doc &amp; Tools</strong><br />
+      <sub>AES-256-GCM Vault, WA &amp; Business Status Saver, FAZA Doc, Resize Studio &amp; Widgets</sub>
       <br /><br />
     </td>
   </tr>
@@ -99,25 +100,23 @@
 
 ---
 
-## What's New in `v1.7 (BETA)`
+## What's New in `v1.8 (BETA)`
 
 > [!NOTE]
-> Release changelog for **`v1.6 (BETA)` → `v1.7 (BETA)`** (`December 20, 2026`). Also viewable in-app under **Setting → About & Update → What's New**.
+> Release changelog for **`v1.7 (BETA)` → `v1.8 (BETA)`** (`December 22, 2026`, `versionCode 92`). Also viewable inside the app under **Setting → About & Update → What's New**.
 
-| Area | Highlights |
+| Area | What Changed |
 | :--- | :--- |
-| **Status Saver (WA & Business)** | Added a persisted **Status Source** radio selector to switch between **WhatsApp** and **WhatsApp Business** anytime with separate SAF `.Statuses` folder permissions, automatic refresh on return, duplicate-free sorting, and preserved saved statuses. |
-| **FAZA Editor** | New offline photo editing studio with non-destructive adjustments, creative filters, auto enhance, undo/redo, before/after compare, and scoped `FileProvider` sharing. |
-| **FAZA Train** | New Indian Railways lookup utility to search trains by number or between stations, view route stops, save favorites offline, toggle alerts, and monitor live/offline status. |
-| **Profile Cleanup** | Removed **Choose Photo** from the Profile tab card (keeping it inside the **Material You Emoji** sheet) and removed the clipped corner badge overlapping the avatar. |
-| **Responsive Text & Descriptions** | Updated description text across screens to clear, responsive two-line layouts without overlapping buttons or icons. |
-| **Coroutine & Sync Stability** | Fixed stuck calendar sync states and ensured proper coroutine `CancellationException` propagation across update, train, and calendar repositories. |
-| **Localization & Lint Quality** | Added missing Hindi & Bangla Status Saver translations, fixed widget layout/font/baseline warnings, resolved deprecated icon and safe-call warnings — reaching **0 Android Lint errors**. |
-| **Updated Guides & Security Docs** | Refreshed **Application Guide**, interactive **Playing UI Guide**, **README**, **Privacy Policy (`index.html`)**, and **SECURITY.md** for `v1.7 (BETA)`. |
+| **FAZA Browser (Optional Default Browser)** | Added **Default Browser** settings with **Use FAZA Browser** / **Use Other Browser** preferences, live status refreshed on resume, safe `http`/`https` intent filters on `MainActivity`, and Android's official system picker (`ROLE_BROWSER`) — never forced without your permission. |
+| **FAZA Music 10-Band Audio Equalizer** | Added a full **10-band EQ** (`31 Hz–16 kHz`, `-12 dB` to `+12 dB`) with **12 selectable presets** (auto-switching to `Custom` on manual change), **Bass Boost**, **Virtualizer / 3D Surround**, **Preamp** (`-12 dB` to `+12 dB`), **Left/Right Stereo Balance**, Enable/Disable toggle, and Reset button. |
+| **Online Open Stream & YouTube Music Safe Mode** | Defaults online music discovery to native ExoPlayer **Open Stream** playback and adds automatic **YouTube Music Safe Mode** on devices without hardware GPU render nodes, with one-tap options to switch back to Open Stream or launch the official YouTube Music app. |
+| **Mini-Player Clear (`X`) Button** | Added a clean dismiss (`X`) button with fade-out animation to the music mini-player bar to stop playback and reset mini-player state immediately without deleting songs. |
+| **Chromium WebView Stability Fixes** | Upgraded DRI render-node (`/dev/dri/renderD128`) & emulator detection, added software compositing fallback, deferred `loadUrl`, replaced bound renderer priority, and strengthened `onRenderProcessGone` recovery to eliminate renderer crashes. |
+| **Updated Guides & Documentation** | Updated the in-app **Application Guide**, interactive **Playing UI Guide**, redesigned **README.md**, **Privacy Policy (`index.html`)**, and **SECURITY.md** for `v1.8 (BETA)`. |
 
 ---
 
-## Features
+## Core Suite
 
 <table>
   <tr>
@@ -127,35 +126,36 @@
         <li><strong>HW+ / SW Decoding &amp; Fallback:</strong> Switch between <code>Auto</code>, <code>HW+</code>, and <code>SW</code> with FFmpeg audio decoding, tunneled playback, and frame-rate matching.</li>
         <li><strong>Playing UI Studio:</strong> Transparent top bar (<code>Show More / Less</code>), optional <strong>Tap-to-Hide Playing UI</strong> &amp; landscape overlays, Aspect Mode, Screen Lock, Rotate, and draggable PiP.</li>
         <li><strong>Smart Library:</strong> Quick Folder Search, pinned SAF folders, configurable <code>NEW</code> period badges, floating <strong>Continue Playing</strong> button, and 5-second <strong>Restart</strong> pill.</li>
-        <li><strong>Audio &amp; Subtitles:</strong> 5-band Equalizer, Bass Boost, optional <code>200%</code> Extra Volume, multi-audio track switching, and external <code>.srt / .vtt / .ass</code> subtitles.</li>
+        <li><strong>Audio &amp; Subtitles:</strong> 5-band Video Equalizer, Bass Boost, optional <code>200%</code> Extra Volume, multi-audio track switching, and external <code>.srt / .vtt / .ass</code> subtitles.</li>
       </ul>
     </td>
     <td valign="top" width="50%">
-      <h3>Photos, Editor, Doc &amp; Status Saver</h3>
+      <h3>FAZA Music &amp; 10-Band EQ</h3>
       <ul>
-        <li><strong>FAZA Editor:</strong> Offline editing workspace with adjustments, filters, Auto Enhance, Undo/Redo, Compare view, and high-quality local export/share.</li>
-        <li><strong>Photo Resize Studio:</strong> Resize JPG/PNG/WebP by custom <code>W×H</code> pixels, <code>480p–4K</code> presets, <code>25%–200%</code> scale, or <strong>Custom Target File Size (<code>KB/MB</code>)</strong>.</li>
-        <li><strong>Status Saver (WA &amp; Business):</strong> Scoped SAF access to WhatsApp and WhatsApp Business <code>.Statuses</code> folders independently, deduplicated newest-first sorting, preview, save, and share.</li>
-        <li><strong>FAZA Doc:</strong> Offline multi-page document scanner with Camera/Photo Picker capture, corner crop, filters, PDF compression, folders, and PDF/JPG export.</li>
+        <li><strong>Offline &amp; Online Discovery:</strong> Browse Offline Music (<code>Home</code>, <code>Album</code>, <code>Artist</code>, <code>Folder</code>) or Online Music using native ExoPlayer <strong>Open Stream</strong> by default.</li>
+        <li><strong>Optional YouTube Music WebView:</strong> Includes automatic <strong>Safe Mode</strong> fallback on no-GPU/headless devices and a shortcut to the official YouTube Music app.</li>
+        <li><strong>Pro 10-Band Equalizer:</strong> <code>31 Hz–16 kHz</code> vertical sliders, 12 presets, Bass Boost, 3D Surround, Preamp, and ExoPlayer Stereo Balance (L/R) across Offline &amp; Open Stream playback.</li>
+        <li><strong>Seamless Controls:</strong> Persistent mini-player with clear (<code>X</code>) button, background playback notifications, Bluetooth/headset controls, queue manager, and Sleep Timer.</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td valign="top" width="50%">
-      <h3>Private Vault &amp; Personalization</h3>
+      <h3>FAZA Browser (Optional Default)</h3>
       <ul>
-        <li><strong>AES-256-GCM Private Vault:</strong> 512 KB chunked encryption using Android Keystore master keys, salted PBKDF2 PIN/recovery hashes, randomized keypad, biometric unlock, and 24h brute-force lockout.</li>
-        <li><strong>Clean Me Tab &amp; FAZA CRAZY Emojis:</strong> 16 geometric Material You vector emoji avatars and 5 tonal palettes, with optional Photo Picker selection inside the Material You Emoji sheet.</li>
-        <li><strong>Material You Themes:</strong> Light, Dark, System Default, Android 12+ Dynamic Color, 8 accent presets, HSV Color Studio, Launch Intro, and scalloped Emoji Scan loading UI.</li>
+        <li><strong>Your Choice, Anytime:</strong> Switch between <strong>Use FAZA Browser</strong> and <strong>Use Other Browser</strong> inside Browser Settings or open Android's system <code>ROLE_BROWSER</code> picker.</li>
+        <li><strong>Privacy-Focused Browsing:</strong> Built-in Ad, Tracker &amp; Popup blocking, custom block rules, Bookmarks, History, and local Downloads management.</li>
+        <li><strong>Safe Link Handling:</strong> Strictly validates incoming <code>http</code> / <code>https</code> URLs with automatic external-browser fallback and no self-redirect loops.</li>
+        <li><strong>Hardened WebView Engine:</strong> Automatic DRI/emulator detection, Safe Mode fallback, deferred page load, and <code>onRenderProcessGone</code> crash recovery.</li>
       </ul>
     </td>
     <td valign="top" width="50%">
-      <h3>Offline Music, Train &amp; Utilities</h3>
+      <h3>Vault, Photos, Doc &amp; Utilities</h3>
       <ul>
-        <li><strong>Offline Music Player:</strong> Songs, Albums, Folders, Playlists &amp; Recent with Quick Search, 5-band Music EQ, Bass Boost, Crossfade (<code>0–12s</code>), Skip Silence, Sleep Timer, 5s Restart, and Home Widget.</li>
-        <li><strong>FAZA Train:</strong> Search by train number/name or station pair (with swap), inspect routes, keep favorites offline, and enable optional alerts when live API keys are configured.</li>
-        <li><strong>Calendar &amp; Calculators:</strong> Multi-Calendar (English/Bangla with optional online holiday sync &amp; offline fallback), Normal, EMI (with IRR), GST, and Age calculators + Home Widget.</li>
-        <li><strong>GitHub Updates:</strong> Automatic read-only GitHub Release checks and in-app APK download via Android <code>DownloadManager</code>.</li>
+        <li><strong>AES-256-GCM Private Vault:</strong> 512 KB chunked encryption via Android Keystore, salted PBKDF2 PIN/recovery hashes, randomized keypad, biometric unlock, and 24h brute-force lockout.</li>
+        <li><strong>Status Saver (WA &amp; Business):</strong> Separate persistable SAF folder access for WhatsApp and WhatsApp Business <code>.Statuses</code>, duplicate-free sorting, preview, save, and share.</li>
+        <li><strong>Photo Resize Studio &amp; FAZA Doc:</strong> Resize JPG/PNG/WebP by px, presets, or <code>KB/MB</code> target size; scan multi-page documents offline and export PDF/JPG.</li>
+        <li><strong>Smart Tools &amp; Material You:</strong> Multi-Calendar (English/Bangla + optional online holiday sync), Normal / EMI (IRR) / GST / Age calculators, Home Widgets, Dynamic Color, and GitHub auto-update checks.</li>
       </ul>
     </td>
   </tr>
@@ -170,7 +170,7 @@
 | **Swipe Up / Down** | Left Half | Smooth screen brightness (`0%–100%`) |
 | **Swipe Up / Down** | Right Half | Volume control (up to **200%** boost when Extra Volume is enabled) |
 | **Swipe Left / Right** | Full Screen | Precision timeline scrubbing with live time preview |
-| **Single Tap** | Full Screen | Reveal or hide Playing UI *(optional **Tap to Hide** &amp; landscape overlay toggle in Player Studio)* |
+| **Single Tap** | Full Screen | Reveal or hide Playing UI *(supports optional **Tap-to-Hide Playing UI** &amp; landscape overlay toggle)* |
 | **Double-Tap** | Left / Right Third | Stackable `-10s` / `+10s` seek |
 | **Double-Tap** | Center Third | Toggle Play / Pause *(resets zoom when zoomed in)* |
 | **Tap &amp; Swipe** | Full Screen | Live playback speed adjustment (`0.5×` – `5.0×`) |
@@ -178,14 +178,14 @@
 | **Pinch In / Out** | Full Screen | Smooth focal-point zoom (`100%` – `300%`) &amp; pan with live `%` HUD |
 
 > [!TIP]
-> Practice every gesture interactively inside **Setting → Player UI & Break Studio → Controls → Interactive Gesture Guide**.
-> Use **Show More / Show Less** in the transparent Playing UI top bar for quick access to **Aspect Mode**, **PiP**, **Rotate**, **Screen Lock**, **Subtitles (CC)**, **Audio Tracks**, and **Equalizer**.
+> Practice every gesture live inside **Setting → Player UI & Break Studio → Controls → Interactive Gesture Guide**.
+> Use **Show More / Show Less** in the transparent Playing UI top bar for instant access to **Aspect Mode**, **PiP**, **Rotate**, **Screen Lock**, **Subtitles (CC)**, **Audio Tracks**, and **Video Equalizer**.
 
 ---
 
 ## Installation
 
-1. Download **`FAZA-Player-v1.7-BETA.apk`** from [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases/latest).
+1. Download **`FAZA-Player-v1.8-BETA.apk`** from [GitHub Releases](https://github.com/GOOININDIA/FAZA-Player/releases/latest).
 2. Open **Downloads**, tap the APK, select **Package installer** (enable **Allow from this source** if prompted), and tap **Install**.
 3. If Play Protect displays *"App scan recommended"* for the direct GitHub APK, tap **More details** → **Install without scanning** (or choose **Scan app** first).
 4. Tap **Open**, enjoy the Launch Intro, grant local media access, and explore FAZA Player.
@@ -219,8 +219,8 @@
 
 | Area | Details |
 | :--- | :--- |
-| **Local-First Architecture** | Media libraries, edits, resized images, document scans, Private Vault (`AES-256-GCM`), playlists, and profile stay strictly on-device with zero ads and zero tracking SDKs. |
-| **Scoped Permissions & Secrets** | Uses SAF + Photo Picker wherever possible, `<queries>` only for `com.whatsapp` and `com.whatsapp.w4b` detection, and keeps build secrets out of source control via `.env` / Secrets Gradle Plugin. |
+| **Local-First Architecture** | Media libraries, edits, resized images, document scans, Private Vault (`AES-256-GCM`), playlists, browser history/bookmarks, EQ settings, and profile stay strictly on-device with zero ads and zero tracking SDKs. |
+| **Least-Privilege Permissions** | Uses SAF + Photo Picker wherever possible, optional `ROLE_BROWSER` intent filters (`http`/`https`), scoped `<queries>` (`com.whatsapp`, `com.whatsapp.w4b`, `com.google.android.apps.youtube.music`, `http`/`https`), and keeps build secrets out of source control. |
 | **Online Privacy Policy** | [gooinindia.github.io/FAZA-Player](https://gooinindia.github.io/FAZA-Player/) (`index.html`) · In-app: **Setting → About & Update → Privacy & Policy** |
 | **Vulnerability Reporting** | [SECURITY.md](SECURITY.md) — email [heyrajbir.me@gmail.com](mailto:heyrajbir.me@gmail.com) privately |
 | **License** | [Apache License, Version 2.0](LICENSE) · © 2026 **Gooin India Pvt. Ltd. / Mr. Rajbir Singh** |

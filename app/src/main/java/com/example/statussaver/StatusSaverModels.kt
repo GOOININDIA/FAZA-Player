@@ -63,6 +63,11 @@ enum class StatusMediaFilter(val label: String) {
     VIDEOS("Videos")
 }
 
+enum class StatusMainTab {
+    RECENT,
+    SAVED
+}
+
 data class StatusMediaItem(
     val id: String,
     val uriString: String,
@@ -100,6 +105,9 @@ data class StatusSaverUiState(
     val selectedSource: WhatsAppSource = WhatsAppSource.WHATSAPP,
     val selectedSourceTab: StatusSourceTab = StatusSourceTab.ALL,
     val selectedMediaFilter: StatusMediaFilter = StatusMediaFilter.ALL,
+    val selectedMainTab: StatusMainTab = StatusMainTab.RECENT,
+    val savedGalleryItems: List<StatusMediaItem> = emptyList(),
+    val isDisclaimerAccepted: Boolean = false,
     val connectedSources: Set<WhatsAppSource> = emptySet(),
     val revokedSources: Set<WhatsAppSource> = emptySet(),
     val missingFolderSources: Set<WhatsAppSource> = emptySet(),
@@ -162,6 +170,38 @@ data class StatusSaverUiState(
             StatusMediaFilter.ALL -> itemsForSelectedSource
             StatusMediaFilter.IMAGES -> itemsForSelectedSource.filter { it.mediaType == StatusMediaType.IMAGE }
             StatusMediaFilter.VIDEOS -> itemsForSelectedSource.filter { it.mediaType == StatusMediaType.VIDEO }
+        }
+
+    val allSavedItems: List<StatusMediaItem>
+        get() = (savedGalleryItems + items.filter { it.isSaved })
+            .distinctBy { "${it.displayName.lowercase()}_${it.mediaType.name}" }
+            .sortedWith(
+                compareByDescending<StatusMediaItem> { it.lastModifiedMs }
+                    .thenBy { it.displayName.lowercase() }
+            )
+
+    val displayedSavedItems: List<StatusMediaItem>
+        get() = when (selectedMediaFilter) {
+            StatusMediaFilter.ALL -> allSavedItems
+            StatusMediaFilter.IMAGES -> allSavedItems.filter { it.mediaType == StatusMediaType.IMAGE }
+            StatusMediaFilter.VIDEOS -> allSavedItems.filter { it.mediaType == StatusMediaType.VIDEO }
+        }
+
+    val activeFilterAllCount: Int
+        get() = if (selectedMainTab == StatusMainTab.SAVED) allSavedItems.size else itemsForSelectedSource.size
+
+    val activeFilterImageCount: Int
+        get() = if (selectedMainTab == StatusMainTab.SAVED) {
+            allSavedItems.count { it.mediaType == StatusMediaType.IMAGE }
+        } else {
+            imageCountForSource
+        }
+
+    val activeFilterVideoCount: Int
+        get() = if (selectedMainTab == StatusMainTab.SAVED) {
+            allSavedItems.count { it.mediaType == StatusMediaType.VIDEO }
+        } else {
+            videoCountForSource
         }
 
     val hasAnyAccess: Boolean

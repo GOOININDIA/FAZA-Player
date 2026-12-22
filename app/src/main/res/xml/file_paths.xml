@@ -15,7 +15,19 @@
     <cache-path
         name="photo_resize_share"
         path="photo_resize_share/" />
+    <files-path
+        name="faza_editz_files"
+        path="faza_editz/" />
     <cache-path
-        name="faza_editor_share"
-        path="faza_editor_share/" />
+        name="faza_editz_share"
+        path="faza_editz_share/" />
+    <cache-path
+        name="faza_qr_share"
+        path="faza_qr_share/" />
+    <files-path
+        name="faza_browser_downloads"
+        path="faza_browser_downloads/" />
+    <external-files-path
+        name="faza_browser_ext_downloads"
+        path="Download/FAZA Browser/" />
 </paths>

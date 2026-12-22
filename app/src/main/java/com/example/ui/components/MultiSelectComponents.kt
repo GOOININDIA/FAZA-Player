@@ -94,8 +94,8 @@ fun FreshSelectionTopBar(
             .fillMaxWidth()
             .then(if (includeStatusBarsPadding) Modifier.statusBarsPadding() else Modifier)
             .displayCutoutPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(22.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cs.surfaceContainerLowest,
         border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
         shadowElevation = 2.dp
@@ -103,7 +103,7 @@ fun FreshSelectionTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(

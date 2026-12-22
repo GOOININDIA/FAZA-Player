@@ -91,6 +91,7 @@ import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.formatDuration
 import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.OutfitFontFamily
 import com.example.vault.VaultEncryptedDataSource
 import com.example.vault.VaultFileCategory
 import com.example.vault.VaultItem
@@ -121,61 +122,78 @@ fun PrivateVaultMediaViewer(
             .navigationBarsPadding()
             .displayCutoutPadding()
     ) {
-        // Minimal Viewer Top Bar
-        Row(
+        // Photos-style Translucent Rounded Top Bar
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.testTag("vault_viewer_back")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Close viewer",
-                    tint = Color.White
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${item.formatLabel} • ${formatVaultFileSize(item.sizeBytes)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f)
-                )
-            }
-            IconButton(
-                onClick = { onRestore(item) },
-                modifier = Modifier.testTag("vault_viewer_restore")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DriveFileMove,
-                    contentDescription = "Restore to device",
-                    tint = Color.White.copy(alpha = 0.85f)
-                )
-            }
-            IconButton(
-                onClick = { onDelete(item) },
-                modifier = Modifier.testTag("vault_viewer_delete")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete file",
-                    tint = MaterialTheme.colorScheme.error
-                )
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("vault_viewer_back")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Close viewer",
+                        tint = Color.White
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.displayName,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${item.formatLabel} • ${formatVaultFileSize(item.sizeBytes)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = { onRestore(item) },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("vault_viewer_restore")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DriveFileMove,
+                        contentDescription = "Restore to device",
+                        tint = Color.White.copy(alpha = 0.9f)
+                    )
+                }
+                IconButton(
+                    onClick = { onDelete(item) },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("vault_viewer_delete")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Delete file",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
-
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
         Box(
             modifier = Modifier
@@ -584,73 +602,90 @@ private fun VaultTransportControls(
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     val sliderPos = (positionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF111419))
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
-        FazaSlider(
-            value = sliderPos,
-            onValueChange = { frac -> onSeek((frac * durationMs.coerceAtLeast(0L)).toLong()) },
-            inactiveTrackColor = Color.White.copy(alpha = 0.24f),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
         ) {
-            Text(
-                text = formatDuration(positionMs),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = JetBrainsMonoFamily,
-                color = Color.White.copy(alpha = 0.72f)
-            )
-            Text(
-                text = formatDuration(durationMs),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = JetBrainsMonoFamily,
-                color = Color.White.copy(alpha = 0.72f)
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onRewind10) {
-                Icon(
-                    imageVector = Icons.Rounded.Replay10,
-                    contentDescription = "Rewind 10 seconds",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(24.dp))
-            Surface(
-                onClick = onTogglePlayPause,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(30.dp)
+                FazaSlider(
+                    value = sliderPos,
+                    onValueChange = { frac -> onSeek((frac * durationMs.coerceAtLeast(0L)).toLong()) },
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                    thumbRingColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = formatDuration(positionMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = JetBrainsMonoFamily,
+                        color = Color.White.copy(alpha = 0.80f)
+                    )
+                    Text(
+                        text = formatDuration(durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = JetBrainsMonoFamily,
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                 }
-            }
-            Spacer(modifier = Modifier.width(24.dp))
-            IconButton(onClick = onForward10) {
-                Icon(
-                    imageVector = Icons.Rounded.Forward10,
-                    contentDescription = "Forward 10 seconds",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onRewind10) {
+                        Icon(
+                            imageVector = Icons.Rounded.Replay10,
+                            contentDescription = "Rewind 10 seconds",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(24.dp))
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(24.dp))
+                    IconButton(onClick = onForward10) {
+                        Icon(
+                            imageVector = Icons.Rounded.Forward10,
+                            contentDescription = "Forward 10 seconds",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -691,8 +726,9 @@ private fun VaultEncryptedImageViewer(
                     },
                 contentAlignment = Alignment.Center
             ) {
+                val safeBitmap = bitmap ?: return@Box
                 Image(
-                    bitmap = bitmap!!.asImageBitmap(),
+                    bitmap = safeBitmap.asImageBitmap(),
                     contentDescription = item.displayName,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
@@ -849,8 +885,9 @@ private fun VaultTextViewer(
                     .padding(18.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
+                val safeContent = content ?: return@Box
                 Text(
-                    text = content!!,
+                    text = safeContent,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = JetBrainsMonoFamily,
                     color = Color.White.copy(alpha = 0.9f),

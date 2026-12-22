@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,17 +69,45 @@ import com.example.ui.components.FreshSubScreenHeader
 import com.example.ui.components.GstCalculatorView
 import com.example.ui.components.NormalCalculatorView
 import com.example.ui.components.ProfileCalendarCard
-import com.example.ui.components.TabPopUpContent
 import com.example.ui.components.rememberAdaptiveMetrics
-import com.example.ui.components.tabPopScale
 import com.example.widget.ToolsUtilitiesWidgetProvider
 
-enum class UtilityTool(val title: String, val shortLabel: String) {
-    CALENDAR("Calendar", "Calendar"),
-    NORMAL_CALCULATOR("Normal Calculator", "Calculator"),
-    EMI_CALCULATOR("EMI Calculator", "EMI"),
-    GST_CALCULATOR("GST Calculator", "GST"),
-    AGE_CALCULATOR("Age Calculator", "Age");
+enum class UtilityTool(
+    val title: String,
+    val shortLabel: String,
+    val titleResId: Int,
+    val subtitleResId: Int
+) {
+    CALENDAR(
+        title = "Calendar",
+        shortLabel = "Calendar",
+        titleResId = R.string.profile_calendar_title,
+        subtitleResId = R.string.profile_calendar_subtitle
+    ),
+    NORMAL_CALCULATOR(
+        title = "Normal Calculator",
+        shortLabel = "Calculator",
+        titleResId = R.string.profile_normal_calculator_title,
+        subtitleResId = R.string.profile_normal_calculator_subtitle
+    ),
+    EMI_CALCULATOR(
+        title = "EMI Calculator",
+        shortLabel = "EMI",
+        titleResId = R.string.profile_emi_calculator_title,
+        subtitleResId = R.string.profile_emi_calculator_subtitle
+    ),
+    GST_CALCULATOR(
+        title = "GST Calculator",
+        shortLabel = "GST",
+        titleResId = R.string.profile_gst_calculator_title,
+        subtitleResId = R.string.profile_gst_calculator_subtitle
+    ),
+    AGE_CALCULATOR(
+        title = "Age Calculator",
+        shortLabel = "Age",
+        titleResId = R.string.profile_age_calculator_title,
+        subtitleResId = R.string.profile_age_calculator_subtitle
+    );
 
     companion object {
         fun fromWidgetKey(key: String?): UtilityTool? = when (key) {
@@ -96,106 +121,64 @@ enum class UtilityTool(val title: String, val shortLabel: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ToolsUtilitiesScreen(
-    initialTool: UtilityTool?,
+fun UtilityToolScreen(
+    tool: UtilityTool,
     calendarFilter: CalendarFilterType,
     isOnline: Boolean,
     onSelectCalendarFilter: (CalendarFilterType) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var activeTool by remember { mutableStateOf(initialTool) }
-
-    LaunchedEffect(initialTool) {
-        activeTool = initialTool
-    }
-
-    val handleBack = {
-        if (activeTool != null && initialTool == null) {
-            activeTool = null
-        } else {
-            onBack()
-        }
-    }
-
-    BackHandler(onBack = handleBack)
+    BackHandler(onBack = onBack)
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("utility_tool_screen_${tool.name.lowercase()}"),
         contentAlignment = Alignment.TopCenter
     ) {
         val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-        val currentTool = activeTool
-        if (currentTool != null) {
-            val isEmiTool = currentTool == UtilityTool.EMI_CALCULATOR
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 760.dp)
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-                    .let { base ->
-                        if (isEmiTool) base else base.navigationBarsPadding()
-                    }
-            ) {
-                FreshSubScreenHeader(
-                    title = currentTool.title,
-                    subtitle = "Built-in utility tool",
-                    onBack = handleBack,
-                    backTestTag = "tools_utility_back_button",
-                    trailingContent = {
-                        ToolsWidgetPinChip(
-                            onClick = {
-                                val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
-                                if (!pinned) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.widget_pin_unsupported),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
-                        )
-                    }
-                )
+        val isEmiTool = tool == UtilityTool.EMI_CALCULATOR
 
-                // Quick Group Switcher Pills (Calendar | Calculator | EMI | GST)
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = metrics.horizontalPadding, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    UtilityTool.entries.forEach { entry ->
-                        val isSelected = currentTool == entry
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { activeTool = entry },
-                            label = {
-                                Text(
-                                    text = entry.shortLabel,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            modifier = Modifier
-                                .tabPopScale(selected = isSelected)
-                                .testTag("tools_utility_switch_${entry.name.lowercase()}")
-                        )
-                    }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 760.dp)
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .let { base ->
+                    if (isEmiTool) base else base.navigationBarsPadding()
                 }
+        ) {
+            FreshSubScreenHeader(
+                title = stringResource(tool.titleResId),
+                subtitle = stringResource(tool.subtitleResId),
+                onBack = onBack,
+                backTestTag = "tools_utility_back_button",
+                trailingContent = {
+                    ToolsWidgetPinChip(
+                        onClick = {
+                            val pinned = ToolsUtilitiesWidgetProvider.requestPinWidget(context)
+                            if (!pinned) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.widget_pin_unsupported),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    )
+                }
+            )
 
-                TabPopUpContent(
-                    targetState = currentTool,
-                    modifier = Modifier.weight(1f),
-                    label = "tools_utility_tab_pop_up"
-                ) { displayedTool ->
-                when (displayedTool) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                when (tool) {
                     UtilityTool.CALENDAR -> {
                         Column(
                             modifier = Modifier
@@ -231,9 +214,63 @@ fun ToolsUtilitiesScreen(
                         AgeCalculatorView(modifier = Modifier.fillMaxSize())
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun ToolsUtilitiesScreen(
+    initialTool: UtilityTool?,
+    calendarFilter: CalendarFilterType,
+    isOnline: Boolean,
+    onSelectCalendarFilter: (CalendarFilterType) -> Unit,
+    onOpenTool: ((UtilityTool) -> Unit)? = null,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var activeTool by remember { mutableStateOf(initialTool) }
+
+    LaunchedEffect(initialTool) {
+        activeTool = initialTool
+    }
+
+    val openTool: (UtilityTool) -> Unit = { tool ->
+        if (onOpenTool != null) {
+            onOpenTool(tool)
+        } else {
+            activeTool = tool
+        }
+    }
+
+    val currentTool = activeTool
+    if (currentTool != null) {
+        UtilityToolScreen(
+            tool = currentTool,
+            calendarFilter = calendarFilter,
+            isOnline = isOnline,
+            onSelectCalendarFilter = onSelectCalendarFilter,
+            onBack = {
+                if (initialTool == null && onOpenTool == null) {
+                    activeTool = null
+                } else {
+                    onBack()
                 }
             }
-        } else {
+        )
+        return
+    }
+
+    BackHandler(onBack = onBack)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+        run {
             val todayBundle = remember { MultiCalendarEngine.resolveDay(MultiCalendarEngine.todayGregorian()) }
             val todaySubtitle = remember(todayBundle) {
                 val monthShort = MultiCalendarEngine.englishMonths[(todayBundle.gregorian.month - 1).coerceIn(0, 11)].take(3)
@@ -287,7 +324,7 @@ fun ToolsUtilitiesScreen(
                             subtitle = todaySubtitle,
                             circularIconBadge = true,
                             trailingBadgeText = calendarFilter.shortLabel,
-                            onClick = { activeTool = UtilityTool.CALENDAR },
+                            onClick = { openTool(UtilityTool.CALENDAR) },
                             testTag = "tools_group_calendar"
                         )
                     }
@@ -302,7 +339,7 @@ fun ToolsUtilitiesScreen(
                             title = stringResource(R.string.profile_normal_calculator_title),
                             subtitle = stringResource(R.string.profile_normal_calculator_subtitle),
                             circularIconBadge = false,
-                            onClick = { activeTool = UtilityTool.NORMAL_CALCULATOR },
+                            onClick = { openTool(UtilityTool.NORMAL_CALCULATOR) },
                             testTag = "tools_group_normal_calculator"
                         )
 
@@ -313,7 +350,7 @@ fun ToolsUtilitiesScreen(
                             subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
                             circularIconBadge = true,
                             trailingBadgeText = "Loan",
-                            onClick = { activeTool = UtilityTool.EMI_CALCULATOR },
+                            onClick = { openTool(UtilityTool.EMI_CALCULATOR) },
                             testTag = "tools_group_emi_calculator"
                         )
 
@@ -324,7 +361,7 @@ fun ToolsUtilitiesScreen(
                             subtitle = stringResource(R.string.profile_gst_calculator_subtitle),
                             circularIconBadge = false,
                             trailingBadgeText = "Excl / Incl",
-                            onClick = { activeTool = UtilityTool.GST_CALCULATOR },
+                            onClick = { openTool(UtilityTool.GST_CALCULATOR) },
                             testTag = "tools_group_gst_calculator"
                         )
 
@@ -335,7 +372,7 @@ fun ToolsUtilitiesScreen(
                             subtitle = stringResource(R.string.profile_age_calculator_subtitle),
                             circularIconBadge = true,
                             trailingBadgeText = "Y / M / D",
-                            onClick = { activeTool = UtilityTool.AGE_CALCULATOR },
+                            onClick = { openTool(UtilityTool.AGE_CALCULATOR) },
                             testTag = "tools_group_age_calculator"
                         )
                     }

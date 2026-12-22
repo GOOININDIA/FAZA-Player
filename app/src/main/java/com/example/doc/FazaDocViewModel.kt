@@ -24,7 +24,7 @@ import java.util.UUID
 class FazaDocViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
-    private val storageDir = File(appContext.filesDir, "faza_doc").apply { mkdirs() }
+    private val storageDir = File(appContext.filesDir, "faza_doc")
     private val indexFile = File(storageDir, "faza_doc_index.json")
 
     private val _uiState = MutableStateFlow(FazaDocUiState())
@@ -1102,6 +1102,7 @@ class FazaDocViewModel(application: Application) : AndroidViewModel(application)
 
     private fun loadIndex() {
         viewModelScope.launch(Dispatchers.IO) {
+            runCatching { if (!storageDir.exists()) storageDir.mkdirs() }
             if (!indexFile.exists()) return@launch
             runCatching {
                 val root = JSONObject(indexFile.readText())

@@ -26,6 +26,7 @@ import com.example.data.local.PlaybackHistoryEntity
 import com.example.data.local.SettingsDataStore
 import com.example.data.local.currentLocalDateKey
 import com.example.data.local.millisUntilNextMidnight
+import com.example.data.local.startOfLocalDayMillis
 import com.example.data.model.AccentPreset
 import com.example.data.model.AppSettings
 import com.example.data.model.BreakSettings
@@ -47,6 +48,7 @@ import com.example.util.ApkDownloadState
 import com.example.util.AppUpdateDownloader
 import com.example.util.PhotoAccessLevel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -95,14 +98,19 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
-    val watchedCount: StateFlow<Int> = historyDao.observeWatchedCount()
+    private val _todayDateKey = MutableStateFlow(currentLocalDateKey())
+    private val _todayStartMs = MutableStateFlow(startOfLocalDayMillis())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val watchedCount: StateFlow<Int> = _todayStartMs
+        .flatMapLatest { dayStartMs ->
+            historyDao.observeWatchedCountSince(dayStartMs)
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = 0
         )
-
-    private val _todayDateKey = MutableStateFlow(currentLocalDateKey())
 
     val totalWatchedMs: StateFlow<Long> = combine(
         settingsStore.dailyPlayTimeFlow,
@@ -723,6 +731,10 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         if (_todayDateKey.value != today) {
             _todayDateKey.value = today
         }
+        val dayStartMs = startOfLocalDayMillis()
+        if (_todayStartMs.value != dayStartMs) {
+            _todayStartMs.value = dayStartMs
+        }
         viewModelScope.launch {
             settingsStore.resetDailyPlayTimeIfNewDay()
         }
@@ -733,6 +745,10 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         val today = currentLocalDateKey()
         if (_todayDateKey.value != today) {
             _todayDateKey.value = today
+        }
+        val dayStartMs = startOfLocalDayMillis()
+        if (_todayStartMs.value != dayStartMs) {
+            _todayStartMs.value = dayStartMs
         }
         viewModelScope.launch {
             settingsStore.addDailyPlayTime(deltaMs)
@@ -793,16 +809,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setContinueVideoPlaying(enabled) }
     }
 
-    fun setContinueAudioPlaying(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setContinueAudioPlaying(enabled) }
-    }
-
     fun setContinueVideoDuringCall(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setContinueVideoDuringCall(enabled) }
-    }
-
-    fun setContinueAudioDuringCall(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setContinueAudioDuringCall(enabled) }
     }
 
     fun setAutoCheckUpdates(enabled: Boolean) {

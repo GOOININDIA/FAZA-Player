@@ -31,6 +31,9 @@ val SplineSansMonoFamily: FontFamily = FontFamily(
     Font(R.font.spline_sans_mono, FontWeight.Bold)
 )
 
+// True multi-weight heading family so Bold headings render with genuine Bold strokes across English, Hindi, and Bengali
+val BoldHeadingFontFamily: FontFamily = FontFamily.SansSerif
+
 // Backwards-compatible aliases so every screen across the app upgrades seamlessly
 val OutfitFontFamily: FontFamily = MulishFontFamily
 val PlusJakartaSansFamily: FontFamily = InstrumentSansFamily
@@ -38,49 +41,49 @@ val JetBrainsMonoFamily: FontFamily = SplineSansMonoFamily
 
 val FazaTypography: Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 42.sp,
         letterSpacing = (-0.5).sp
     ),
     displaySmall = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.4).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.4).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.25).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.2).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.15).sp
     ),
     titleMedium = TextStyle(
-        fontFamily = MulishFontFamily,
+        fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp,

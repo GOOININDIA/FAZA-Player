@@ -86,7 +86,6 @@ import kotlinx.coroutines.delay
 enum class FazaScanContext {
     VIDEOS,
     PHOTOS,
-    MUSIC,
     STATUS_SAVER,
     VAULT,
     PHOTO_RESIZE,
@@ -127,13 +126,6 @@ private fun stagesForContext(context: FazaScanContext): List<LoadingStageSpec> =
         LoadingStageSpec(50, 84, LoadingMascot.BOLT, R.string.scan_photos_stage3_title, R.string.scan_photos_stage3_sub, R.string.scan_badge_organizing, 2, 3),
         LoadingStageSpec(85, 99, LoadingMascot.ROCKET, R.string.scan_photos_stage4_title, R.string.scan_photos_stage4_sub, R.string.scan_badge_finishing, 2, 4),
         LoadingStageSpec(100, 100, LoadingMascot.PARTY, R.string.scan_photos_stage5_title, R.string.scan_photos_stage5_sub, R.string.scan_badge_complete, 3, 5)
-    )
-    FazaScanContext.MUSIC -> listOf(
-        LoadingStageSpec(0, 24, LoadingMascot.SLEEPY, R.string.scan_music_stage1_title, R.string.scan_music_stage1_sub, R.string.scan_badge_starting, 0, 1),
-        LoadingStageSpec(25, 49, LoadingMascot.PALETTE, R.string.scan_music_stage2_title, R.string.scan_music_stage2_sub, R.string.scan_badge_discovering, 1, 2),
-        LoadingStageSpec(50, 84, LoadingMascot.BOLT, R.string.scan_music_stage3_title, R.string.scan_music_stage3_sub, R.string.scan_badge_organizing, 2, 3),
-        LoadingStageSpec(85, 99, LoadingMascot.ROCKET, R.string.scan_music_stage4_title, R.string.scan_music_stage4_sub, R.string.scan_badge_finishing, 2, 4),
-        LoadingStageSpec(100, 100, LoadingMascot.PARTY, R.string.scan_music_stage5_title, R.string.scan_music_stage5_sub, R.string.scan_badge_complete, 3, 5)
     )
     FazaScanContext.STATUS_SAVER -> listOf(
         LoadingStageSpec(0, 24, LoadingMascot.SLEEPY, R.string.scan_status_stage1_title, R.string.scan_status_stage1_sub, R.string.scan_badge_starting, 0, 1),

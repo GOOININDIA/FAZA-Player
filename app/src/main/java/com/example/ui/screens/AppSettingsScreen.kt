@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -112,15 +111,12 @@ import kotlinx.coroutines.withContext
 fun AppSettingsScreen(
     settings: AppSettings,
     recentVideoCount: Int,
-    recentMusicCount: Int,
     onSetAutoCheckUpdates: (Boolean) -> Unit,
     onSetDefaultStartTab: (MainTab) -> Unit,
     onSetNewTagPeriodDays: (Int) -> Unit,
     onSetContinueVideoPlaying: (Boolean) -> Unit,
-    onSetContinueAudioPlaying: (Boolean) -> Unit,
     onRescanAllLibraries: () -> Unit,
     onClearVideoHistory: () -> Unit,
-    onClearMusicHistory: () -> Unit,
     onResetAppSettings: () -> Unit,
     onOpenSoundsSettings: () -> Unit = {},
     onBack: () -> Unit
@@ -134,7 +130,6 @@ fun AppSettingsScreen(
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
     var isClearingCache by remember { mutableStateOf(false) }
     var showClearVideoHistoryConfirm by remember { mutableStateOf(false) }
-    var showClearMusicHistoryConfirm by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(AppLocaleManager.getSelectedLanguage(context)) }
@@ -478,18 +473,6 @@ fun AppSettingsScreen(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                AppSettingToggleRow(
-                                    icon = Icons.Rounded.LibraryMusic,
-                                    title = stringResource(R.string.continue_audio_playing_title),
-                                    subtitle = stringResource(R.string.continue_audio_playing_subtitle),
-                                    checked = settings.continueAudioPlaying,
-                                    onCheckedChange = onSetContinueAudioPlaying,
-                                    testTag = "app_setting_continue_audio_toggle"
-                                )
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
                                 AppSettingActionRow(
                                     icon = Icons.Rounded.Refresh,
                                     title = stringResource(R.string.app_setting_rescan_all_title),
@@ -566,23 +549,6 @@ fun AppSettingsScreen(
                                     enabled = recentVideoCount > 0,
                                     onClick = { showClearVideoHistoryConfirm = true },
                                     testTag = "app_setting_clear_video_history_row"
-                                )
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                AppSettingActionRow(
-                                    icon = Icons.Rounded.LibraryMusic,
-                                    title = stringResource(R.string.app_setting_clear_music_history_title),
-                                    subtitle = if (recentMusicCount == 0) {
-                                        "No recently played music tracks"
-                                    } else {
-                                        "$recentMusicCount recently played track(s)"
-                                    },
-                                    trailingBadge = if (recentMusicCount > 0) "$recentMusicCount" else "Empty",
-                                    enabled = recentMusicCount > 0,
-                                    onClick = { showClearMusicHistoryConfirm = true },
-                                    testTag = "app_setting_clear_music_history_row"
                                 )
                             }
                         }
@@ -705,52 +671,6 @@ fun AppSettingsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { showClearVideoHistoryConfirm = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showClearMusicHistoryConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearMusicHistoryConfirm = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.app_setting_clear_music_history_title),
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text("Clear all $recentMusicCount recently played local music entries?")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onClearMusicHistory()
-                        showClearMusicHistoryConfirm = false
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.app_setting_clear_music_history_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("app_setting_confirm_clear_music_history")
-                ) {
-                    Text("Clear")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showClearMusicHistoryConfirm = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Cancel")
