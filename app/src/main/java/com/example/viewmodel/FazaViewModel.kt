@@ -19,6 +19,10 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.birthday.DobBackupCodec
+import com.example.birthday.DobBackupPayload
+import com.example.birthday.DobRestoreResult
+import com.example.birthday.DobSaveResult
 import com.example.BuildConfig
 import com.example.calendar.CalendarFilterType
 import com.example.data.local.FazaDatabase
@@ -774,6 +778,60 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setProfileName(name: String) {
         viewModelScope.launch { settingsStore.setProfileName(name) }
+    }
+
+    fun saveProfileDob(newDobIso: String, onResult: (DobSaveResult) -> Unit) {
+        viewModelScope.launch {
+            val result = settingsStore.saveProfileDob(newDobIso)
+            onResult(result)
+        }
+    }
+
+    fun markBirthdayCelebrated(year: Int) {
+        viewModelScope.launch { settingsStore.markBirthdayCelebrated(year) }
+    }
+
+    fun exportDobBackup(destinationUri: Uri, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = runCatching {
+                val profile = settings.value.profile
+                val json = DobBackupCodec.encode(
+                    DobBackupPayload(
+                        displayName = profile.displayName,
+                        dobIso = profile.dobIso?.takeIf { it.isNotBlank() },
+                        changesUsed = profile.dobChangesUsed,
+                        lastBirthdayCelebratedYear = profile.lastBirthdayCelebratedYear,
+                        exportedAtMs = System.currentTimeMillis()
+                    )
+                )
+                val out = getApplication<Application>().contentResolver.openOutputStream(destinationUri, "w")
+                    ?: error("Could not open backup destination.")
+                out.use { stream ->
+                    stream.write(json.toByteArray(Charsets.UTF_8))
+                    stream.flush()
+                }
+            }
+            withContext(Dispatchers.Main) { onResult(res) }
+        }
+    }
+
+    fun restoreDobBackup(sourceUri: Uri, onResult: (Result<DobBackupPayload>) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = runCatching {
+                val input = getApplication<Application>().contentResolver.openInputStream(sourceUri)
+                    ?: error("Could not read selected backup file.")
+                val raw = input.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val content = reader.readText()
+                    if (content.length > 64 * 1024) error("Backup file is too large.")
+                    content
+                }
+                when (val decoded = DobBackupCodec.decode(raw)) {
+                    is DobRestoreResult.Valid -> settingsStore.restoreDobFromBackup(decoded.payload)
+                    is DobRestoreResult.Error -> error(decoded.message)
+                }
+            }
+            withContext(Dispatchers.Main) { onResult(res) }
+        }
     }
 
     fun setProfileCalendarFilter(filter: CalendarFilterType) {

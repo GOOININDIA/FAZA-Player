@@ -43,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
@@ -51,18 +50,13 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,16 +107,13 @@ fun MeScreen(
     watchedCount: Int,
     folderCount: Int,
     totalWatchedMs: Long,
-    onSaveProfileName: (String) -> Unit,
     onSelectProfilePhoto: (Uri) -> Unit,
     onRemoveProfilePhoto: () -> Unit,
     onSelectProfileEmoji: (String) -> Unit,
     onSelectProfileEmojiTone: (MaterialYouEmojiTone) -> Unit,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
-    var showEditNameDialog by remember { mutableStateOf(false) }
     var showPhotoOptionsSheet by remember { mutableStateOf(false) }
-    var draftName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
 
     val hasCustomPhoto = remember(profile.avatarPath) {
         profile.avatarPath
@@ -249,37 +240,16 @@ fun MeScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // Editable Profile Display Name
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = profile.displayName,
-                                    fontFamily = OutfitFontFamily,
-                                    fontSize = 23.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = heroPalette.onContainer,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                IconButton(
-                                    onClick = {
-                                        draftName = profile.displayName
-                                        showEditNameDialog = true
-                                    },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("edit_profile_name_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Edit,
-                                        contentDescription = "Edit Name",
-                                        tint = heroPalette.badgeIcon,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            // Profile Display Name (editable in Settings -> Profile Setting)
+                            Text(
+                                text = profile.displayName,
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = heroPalette.onContainer,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("profile_display_name")
+                            )
 
                             Spacer(modifier = Modifier.height(10.dp))
 
@@ -673,53 +643,6 @@ fun MeScreen(
                 }
             }
         }
-    }
-
-    if (showEditNameDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditNameDialog = false },
-            title = { Text("Edit Profile Name") },
-            text = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    OutlinedTextField(
-                        value = draftName,
-                        onValueChange = { if (it.length <= 36) draftName = it },
-                        label = { Text("Your Name") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("profile_name_text_field")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSaveProfileName(draftName)
-                        showEditNameDialog = false
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("save_profile_name_button")
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showEditNameDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 }
 

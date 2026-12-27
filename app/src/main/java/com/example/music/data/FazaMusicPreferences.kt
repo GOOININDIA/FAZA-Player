@@ -14,25 +14,15 @@ class FazaMusicPreferences(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadLastMode(): MusicMode {
-        return MusicMode.fromKey(prefs.getString(KEY_LAST_MODE, MusicMode.ONLINE.storageKey))
+        return MusicMode.fromKey(prefs.getString(KEY_LAST_MODE, MusicMode.OFFLINE.storageKey))
     }
 
     fun saveLastMode(mode: MusicMode) {
         prefs.edit().putString(KEY_LAST_MODE, mode.storageKey).apply()
     }
 
-    fun loadOnlineSource(): com.example.music.model.OnlineMusicSource {
-        return com.example.music.model.OnlineMusicSource.fromKey(
-            prefs.getString(KEY_ONLINE_SOURCE, com.example.music.model.OnlineMusicSource.OPEN_STREAM.storageKey)
-        )
-    }
-
-    fun saveOnlineSource(source: com.example.music.model.OnlineMusicSource) {
-        prefs.edit().putString(KEY_ONLINE_SOURCE, source.storageKey).apply()
-    }
-
     fun loadSettings(): MusicSettings {
-        val defaultMode = MusicMode.fromKey(prefs.getString(KEY_DEFAULT_MODE, MusicMode.ONLINE.storageKey))
+        val defaultMode = MusicMode.fromKey(prefs.getString(KEY_DEFAULT_MODE, MusicMode.OFFLINE.storageKey))
         val countryCode = prefs.getString(KEY_COUNTRY_CODE, MusicCountries.DEFAULT_COUNTRY_CODE)
             ?: MusicCountries.DEFAULT_COUNTRY_CODE
         val qualityKey = prefs.getString(KEY_AUDIO_QUALITY, AudioQualityOption.AUTO.storageKey)
@@ -163,7 +153,6 @@ class FazaMusicPreferences(context: Context) {
                             albumId = o.optString("albumId"),
                             artistId = o.optString("artistId"),
                             isPreview = o.optBoolean("isPreview", false),
-                            externalYtMusicUrl = o.optString("externalYtMusicUrl").takeIf { it.isNotBlank() },
                             releaseDate = o.optString("releaseDate").takeIf { it.isNotBlank() },
                             genre = o.optString("genre").takeIf { it.isNotBlank() },
                             playCount = o.optInt("playCount", 1),
@@ -194,7 +183,6 @@ class FazaMusicPreferences(context: Context) {
                     put("albumId", t.albumId)
                     put("artistId", t.artistId)
                     put("isPreview", t.isPreview)
-                    put("externalYtMusicUrl", t.externalYtMusicUrl ?: "")
                     put("releaseDate", t.releaseDate ?: "")
                     put("genre", t.genre ?: "")
                     put("playCount", t.playCount)
@@ -235,7 +223,6 @@ class FazaMusicPreferences(context: Context) {
                                     isOnline = t.optBoolean("isOnline", false),
                                     isPreview = t.optBoolean("isPreview", false),
                                     artistId = t.optString("artistId"),
-                                    externalYtMusicUrl = t.optString("externalYtMusicUrl").takeIf { it.isNotBlank() },
                                     releaseDate = t.optString("releaseDate").takeIf { it.isNotBlank() },
                                     genre = t.optString("genre").takeIf { it.isNotBlank() }
                                 )
@@ -274,7 +261,6 @@ class FazaMusicPreferences(context: Context) {
                         put("isOnline", t.isOnline)
                         put("isPreview", t.isPreview)
                         put("artistId", t.artistId)
-                        put("externalYtMusicUrl", t.externalYtMusicUrl ?: "")
                         put("releaseDate", t.releaseDate ?: "")
                         put("genre", t.genre ?: "")
                     }
@@ -319,8 +305,7 @@ class FazaMusicPreferences(context: Context) {
         private const val KEY_PLAY_COUNTS = "play_counts"
         private const val KEY_RECENTLY_PLAYED = "recently_played"
         private const val KEY_USER_PLAYLISTS = "user_playlists_v1"
-        private const val KEY_ONLINE_SOURCE = "online_source_v1"
-        private const val KEY_ONLINE_CACHE_PREFIX = "online_cache_v2_audius"
+        private const val KEY_ONLINE_CACHE_PREFIX = "online_cache_v3_archive"
         private const val MAX_RECENTLY_PLAYED = 50
     }
 }

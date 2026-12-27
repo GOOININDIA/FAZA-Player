@@ -118,35 +118,35 @@ private enum class GestureTutorialStep(
 ) {
     BRIGHTNESS(
         title = "Slide Left for Brightness",
-        subtitle = "Swipe up or down on the left half to adjust screen brightness smoothly (0%–100%).",
+        subtitle = "Swipe up or down on the left half of the video to adjust screen brightness smoothly (0%–100%).",
         hintAction = "Try sliding up or down on the left zone",
         icon = Icons.Rounded.BrightnessHigh,
         accentColor = Color(0xFFFFB74D)
     ),
     VOLUME(
         title = "Slide Right for Volume",
-        subtitle = "Swipe up or down on the right half for volume — up to 200% boost when Extra Volume is enabled.",
+        subtitle = "Swipe up or down on the right half for volume — unlock up to 200% boost inside Extra Volume settings.",
         hintAction = "Try sliding up or down on the right zone",
         icon = Icons.AutoMirrored.Rounded.VolumeUp,
         accentColor = Color(0xFF4FC3F7)
     ),
     HORIZONTAL_SEEK(
         title = "Swipe Horizontally to Seek",
-        subtitle = "Drag left or right anywhere across the video to scrub the timeline with live time preview.",
+        subtitle = "Drag left or right anywhere across the video to scrub the timeline with live timestamp & delta preview.",
         hintAction = "Try dragging left or right anywhere",
         icon = Icons.Rounded.SwapHoriz,
         accentColor = Color(0xFF81C784)
     ),
     DOUBLE_TAP(
-        title = "Single-Tap Playing UI & Double-Tap",
-        subtitle = "Single-tap shows or hides controls (with optional Tap-to-Hide Playing UI & landscape overlays). Double-tap sides for ±10s or center to Play/Pause.",
+        title = "Tap Playing UI & Double-Tap Seek",
+        subtitle = "Single-tap reveals or hides controls (supports optional Tap-to-Hide Playing UI & landscape overlays). Double-tap sides for stackable ±10s seek or center to Play/Pause.",
         hintAction = "Try double-tapping left, center, or right",
         icon = Icons.Rounded.TouchApp,
         accentColor = Color(0xFFCE93D8)
     ),
     SPEED_AND_ZOOM(
-        title = "Speed Swipe & Pinch Zoom (100%–300%)",
-        subtitle = "Tap & swipe (or hold & swipe) for 0.5×–5× speed. Pinch two fingers to zoom 100%–300% with live % HUD; double-tap center to reset zoom.",
+        title = "Speed Swipe, Zoom (100%–300%) & Quick Bar",
+        subtitle = "Tap & swipe (or hold & swipe) for 0.5×–5× speed. Pinch to zoom 100%–300% with live % HUD; double-tap center to reset. Use Show More in the top bar for Aspect, PiP, Rotate, Lock, CC, Audio & Video EQ.",
         hintAction = "Try holding for 2× speed or pinching 100%–300%",
         icon = Icons.Rounded.Speed,
         accentColor = Color(0xFFFF7043)

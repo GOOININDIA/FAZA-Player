@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Official Privacy & Security Policy for FAZA Player v1.8 (BETA) (apk.faza.go) by Gooin India Pvt. Ltd." />
+  <meta name="description" content="Official Privacy & Security Policy for FAZA Player v1.9 (BETA) (apk.faza.go) by Gooin India Pvt. Ltd." />
   <title>Privacy &amp; Security Policy — FAZA Player</title>
   <style>
     :root {
@@ -471,13 +471,13 @@
       <div class="brand-row">
         <img src="Logo.png" alt="FAZA Player Logo" class="brand-logo" onerror="this.style.display='none'" />
         <div class="badge-group">
-          <span class="badge">FAZA Player • v1.8 (BETA)</span>
-          <span class="badge badge-teal">Local-First • Zero Ads</span>
+          <span class="badge">FAZA Player • v1.9 (BETA)</span>
+          <span class="badge badge-teal">Local-First • Zero App Servers • Zero Ads</span>
         </div>
       </div>
       <h1>Privacy &amp; Security Policy</h1>
       <p class="subtitle">
-        Your media stays on your device. This policy explains how <strong>FAZA Player</strong> handles device permissions, local storage, encrypted Private Vault files, <strong>FAZA Music</strong> (10-band EQ &amp; Open Stream), <strong>FAZA Browser</strong> (optional default browser), <strong>WhatsApp &amp; Business Status Saver</strong>, <strong>Photo Resize &amp; Share</strong>, <strong>FAZA Doc</strong> scanning, optional online utilities, and security reporting.
+        Your media and profile stay private on your device. This policy explains how <strong>FAZA Player</strong> handles permissions, local storage, server-free <strong>Profile Setting</strong> &amp; <strong>DOB Device Backup</strong>, encrypted <strong>Private Vault</strong> files, <strong>FAZA Music</strong> (10-band EQ, <strong>Audius</strong> open-source music &amp; <strong>LRCLIB</strong> lyrics), <strong>FAZA EMI</strong>, <strong>FAZA GPRS</strong>, <strong>FAZA Browser</strong>, <strong>Status Saver</strong>, <strong>Photo Resize</strong>, and <strong>FAZA Doc</strong>.
       </p>
       <div class="meta-grid">
         <div class="meta-item">
@@ -486,7 +486,7 @@
         </div>
         <div class="meta-item">
           <span class="meta-label">Version</span>
-          <span class="meta-value">v1.8 (BETA)</span>
+          <span class="meta-value">v1.9 (BETA) • Build 93</span>
         </div>
         <div class="meta-item">
           <span class="meta-label">Developer</span>
@@ -498,7 +498,7 @@
         </div>
         <div class="meta-item">
           <span class="meta-label">Effective Date</span>
-          <span class="meta-value">December 22, 2026</span>
+          <span class="meta-value">December 27, 2026</span>
         </div>
       </div>
     </header>
@@ -507,121 +507,119 @@
       <section>
         <h2><span class="section-num">1</span>Overview &amp; Privacy Commitment</h2>
         <p>
-          <strong>Gooin India Pvt. Ltd.</strong> ("we", "our", or "us") built <strong>FAZA Player</strong> as a privacy-focused local video, audio, and photo media player for Android. We respect your privacy and design the application to work offline-first on your device without requiring user accounts, logins, or personal data collection.
+          <strong>Gooin India Pvt. Ltd.</strong> ("we", "our", or "us") built <strong>FAZA Player</strong> as a privacy-focused local video, audio, photo, and utility suite for Android. The app is designed to work offline-first with <strong>no user accounts</strong>, <strong>no sign-in</strong>, and <strong>no developer-operated backend servers</strong> collecting your personal data.
         </p>
         <div class="highlight-box">
-          <strong>Key Summary:</strong> FAZA Player does <strong>not</strong> collect, upload, sell, rent, or share your videos, photos, music files, Private Vault contents, transfer history, playback progress, bookmarks, playlists, or personal identity with third-party advertisers or data brokers.
+          <strong>Key Summary:</strong> FAZA Player does <strong>not</strong> collect, upload, sell, rent, or share your videos, photos, music library, Date of Birth (DOB), display name, Private Vault contents, EMI calculations, playback progress, bookmarks, playlists, or personal identity with advertisers or data brokers.
         </div>
       </section>
 
       <section>
         <h2><span class="section-num">2</span>Information Stored Locally on Your Device</h2>
         <p>
-          To provide a fast, seamless media experience, FAZA Player stores app preferences and library metadata strictly <strong>on your device</strong> (using Android private storage such as Room Database and DataStore):
+          To deliver fast offline-first features, FAZA Player stores preferences and library metadata strictly <strong>on your device</strong> inside Android private storage (Room Database and DataStore):
         </p>
         <ul>
-          <li><strong>Playback Progress, Search &amp; NEW Tags:</strong> Played video URIs, titles, durations, last-played timestamps (for <strong>Continue Playing</strong> and the 5-second <strong>Restart</strong> control), and opened folder/video states for configurable <code>NEW</code> period badges. Folder quick-search filtering runs entirely in memory on your device.</li>
-          <li><strong>Video Bookmarks &amp; Notes:</strong> Custom timestamps and chapter labels you save inside videos.</li>
-          <li><strong>Audio, Music &amp; Player Preferences:</strong> <strong>FAZA Music</strong> 10-band equalizer curves (<code>31 Hz–16 kHz</code>), 12 presets, Bass Boost, Virtualizer/3D Surround, Preamp (<code>-12 dB</code> to <code>+12 dB</code>), Stereo Balance (L/R), online music source preference (native <strong>Open Stream</strong> default or optional YouTube Music WebView), mini-player state, 5-band video equalizer presets, optional Extra Volume preference, Tap &amp; Swipe Playback Speed Gesture toggle, <code>100%–300%</code> Pinch-to-Zoom interaction, optional <strong>Tap to Hide Playing UI</strong> &amp; landscape overlay visibility toggles, decoder mode (Automatic / Hardware / Software), subtitle styling, Player UI &amp; Overlays Studio settings, Material You / Dynamic Color theme mode, and Break Timer settings.</li>
-          <li><strong>FAZA Browser Preferences &amp; Local Data:</strong> Your optional link-handling preference (<strong>Use FAZA Browser</strong> or <strong>Use Other Browser</strong>), bookmarks, browsing history, ad/tracker block counts, and custom block rules are stored strictly on your device and never synced to our servers.</li>
-          <li><strong>Custom Media, Status Saver (WhatsApp &amp; Business), Resize &amp; Playlists:</strong> Persistent folder access tokens granted via Android's Storage Access Framework (SAF) — including separate permissions for WhatsApp and WhatsApp Business <code>.Statuses</code> folders — scanned device photo albums, local music playlists, and offline resized photos saved to <code>Pictures/FAZA Player/Resized Photos</code> (leaving originals untouched). Resized images and <strong>FAZA Doc</strong> exports shared via Android's Share Sheet use scoped temporary <code>FileProvider</code> URIs.</li>
-          <li><strong>FAZA Doc Scans:</strong> Multi-page document scans, crops, filters, folders, and PDF/JPG exports are stored strictly inside local app-private storage (including <code>faza_doc</code> and temporary export caches) and never uploaded to any cloud.</li>
-          <li><strong>Calendar Cache:</strong> Synced holiday calendar snapshots are stored locally on your device so tools continue working offline.</li>
-          <li><strong>Private Vault (AES-256-GCM):</strong> Videos, photos, audio files, and documents moved into <strong>Private Vault</strong> are encrypted in 512 KB AES-256-GCM chunks using Android Keystore master keys inside sandboxed app-private storage. Your 4-digit PIN and one-time 8-character recovery code are stored only as salted PBKDF2-HMAC-SHA256 hashes—never in plaintext and never synced to any cloud.</li>
-          <li><strong>Local Profile &amp; FAZA CRAZY Avatar:</strong> Your selected <strong>FAZA CRAZY</strong> Material You vector emoji, tone palette, optional display name, or local photo picked from inside the Material You Emoji sheet via Android Photo Picker in the <strong>Me</strong> tab is stored exclusively on your device.</li>
+          <li><strong>Profile Setting, Name, DOB &amp; Birthday Celebration (Server-Free):</strong> Your display name, Date of Birth (DOB), permanent DOB modification counter (maximum <strong>5 changes</strong>, locked after <code>5/5</code>), and last celebrated birthday year are stored strictly in local DataStore — <strong>never uploaded to any FAZA or developer server</strong>. Yearly birthday animations run completely locally on-device.</li>
+          <li><strong>Profile Device Backup &amp; Integrity:</strong> With Android Auto Backup and Device-to-Device Transfer enabled (<code>backup_rules.xml</code> / <code>data_extraction_rules.xml</code>), your DataStore preferences (including Name, DOB, and change counter) follow Android's encrypted device backup mechanism while <code>private_vault</code> stays strictly excluded. Inside <strong>Setting → Profile Setting</strong>, you may also export or restore a local JSON backup (<code>faza_profile_backup.json</code>) verified with a <code>SHA-256</code> integrity checksum via Android's Storage Access Framework (SAF). Restores merge the DOB change counter monotonically (keeping the higher value) so older backups cannot bypass the 5-change limit.</li>
+          <li><strong>Local Avatar &amp; Stats (Me Tab):</strong> Your selected <strong>FAZA CRAZY</strong> Material You vector emoji, tone palette, optional local photo picked via Android Photo Picker, and local watch statistics stay exclusively on your device.</li>
+          <li><strong>Playback Progress, Search &amp; NEW Tags:</strong> Played video URIs, titles, durations, last-played timestamps (for <strong>Continue Playing</strong> and the 5-second <strong>Restart</strong> control), custom bookmarks, and opened states for configurable <code>NEW</code> badges.</li>
+          <li><strong>Audio, Music &amp; Player Preferences:</strong> <strong>FAZA Music</strong> 10-band equalizer curves (<code>31 Hz–16 kHz</code>), 12 presets, Bass Boost, Virtualizer/3D Surround, Preamp (<code>-12 dB</code> to <code>+12 dB</code>), Stereo Balance (L/R), mini-player state, local playlists, favorites, 5-band video equalizer presets, optional Extra Volume preference, Tap &amp; Swipe Playback Speed Gesture toggle, <code>100%–300%</code> Pinch-to-Zoom settings, optional <strong>Tap to Hide Playing UI</strong> &amp; landscape overlay toggles, decoder mode (Auto / HW / SW), subtitle styling, theme mode, and Break Timer settings.</li>
+          <li><strong>FAZA EMI Calculations &amp; PDF Exports:</strong> Loan, IRR, Flat, and Reducing Balance EMI calculations run <strong>100% offline</strong>. Exported amortization schedules are saved locally to <code>Downloads/FAZA EMI</code> only when you tap export.</li>
+          <li><strong>FAZA GPRS Captures &amp; Preferences:</strong> Location-stamped photos, custom overlay templates, watermark settings, and optional local location history remain on your device. You can disable GPS overlays or pause history anytime inside <strong>FAZA GPRS Settings</strong>.</li>
+          <li><strong>FAZA Browser Preferences &amp; Local Data:</strong> Optional link-handling preference (<strong>Use FAZA Browser</strong> or <strong>Use Other Browser</strong>), bookmarks, browsing history, ad/tracker block counts, and custom block rules remain strictly on your device.</li>
+          <li><strong>Custom Media, Status Saver, Photo Resize &amp; FAZA Doc:</strong> Persistent SAF folder permissions for WhatsApp and WhatsApp Business <code>.Statuses</code> folders, scanned photo albums, resized photos saved to <code>Pictures/FAZA Player/Resized Photos</code>, and multi-page <strong>FAZA Doc</strong> scans inside app-private storage (<code>faza_doc</code>). Shared files use scoped temporary <code>FileProvider</code> URIs only when you tap Share.</li>
+          <li><strong>Private Vault (AES-256-GCM):</strong> Files moved into <strong>Private Vault</strong> are encrypted in 512 KB AES-256-GCM chunks using Android Keystore master keys inside sandboxed app-private storage. Your 4-digit PIN and one-time 8-character recovery code are stored only as salted PBKDF2-HMAC-SHA256 hashes. <strong>Private Vault is explicitly excluded from Android Auto Backup and Device-to-Device Transfer.</strong></li>
         </ul>
-        <p>
-          None of this locally stored information is transmitted to our servers.
-        </p>
       </section>
 
       <section>
         <h2><span class="section-num">3</span>Android Permissions &amp; How They Are Used</h2>
         <p>
-          FAZA Player follows least-privilege access and requests only the permissions required for its core features:
+          FAZA Player follows least-privilege access and declares only the permissions required by its features in <code>AndroidManifest.xml</code>:
         </p>
         <ul>
           <li>
-            <strong>Video, Photo &amp; Audio Media Access</strong> (<code>READ_MEDIA_VIDEO</code>, <code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_AUDIO</code>, <code>READ_MEDIA_VISUAL_USER_SELECTED</code>, and <code>READ_EXTERNAL_STORAGE</code> on Android 12 and earlier): Used exclusively to scan, organize, resize, and play local video, photo, and audio folders stored on your device. Individual selections in Photo Resize, FAZA Doc gallery import, and FAZA CRAZY profile photo also support Android's zero-permission Photo Picker.
+            <strong>Video, Photo &amp; Audio Media Access</strong> (<code>READ_MEDIA_VIDEO</code>, <code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_AUDIO</code>, <code>READ_MEDIA_VISUAL_USER_SELECTED</code>, and <code>READ_EXTERNAL_STORAGE</code> on Android 12 and earlier): Used to scan, organize, resize, and play local video, photo, and audio folders. Individual file picks (Photo Resize, FAZA Doc gallery import, Profile Backup JSON, and FAZA CRAZY photo) also use Android's zero-permission Photo Picker or SAF document picker.
           </li>
           <li>
-            <strong>Optional Default Browser Intent Filters (FAZA Browser)</strong> (<code>ACTION_VIEW</code> with <code>DEFAULT</code> and <code>BROWSABLE</code> categories for <code>http</code> and <code>https</code> URLs on <code>MainActivity</code>): Allows Android to offer <strong>FAZA Browser</strong> as an optional default browser only if you explicitly choose it inside Android's system picker (<code>ROLE_BROWSER</code>). Incoming web links are strictly scheme-validated, and selecting <strong>Use Other Browser</strong> hands links back to your preferred external browser.
+            <strong>Camera (Optional — FAZA Doc &amp; FAZA GPRS)</strong> (<code>CAMERA</code>, with <code>android.hardware.camera</code> marked optional): Requested only when you capture document pages inside <strong>FAZA Doc</strong> or geo-tagged photos inside <strong>FAZA GPRS</strong>. Frames are processed locally and never uploaded.
           </li>
           <li>
-            <strong>Scoped Folder Access &amp; Package Visibility</strong> (Android Storage Access Framework + manifest <code>&lt;queries&gt;</code> for <code>com.whatsapp</code>, <code>com.whatsapp.w4b</code>, <code>com.google.android.apps.youtube.music</code>, and <code>http</code>/<code>https</code> handlers): Used only to check WhatsApp / WhatsApp Business installation for Status Saver SAF access, offer an optional shortcut to open the official YouTube Music app from Safe Mode, and resolve external browsers when handing off web links—without broad unrestricted storage permissions.
+            <strong>Location (Optional — FAZA GPRS)</strong> (<code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code>, with <code>android.hardware.location.gps</code> marked optional): Requested only when you use <strong>FAZA GPRS</strong> to stamp GPS coordinates, display map tiles, or explore nearby coordinates. Coordinates are never tracked in the background or sent to our servers.
           </li>
           <li>
-            <strong>Camera (Optional — FAZA Doc)</strong> (<code>CAMERA</code>, with <code>android.hardware.camera</code> marked optional): Requested only if you tap camera scan inside <strong>FAZA Doc</strong> to capture document pages locally. Camera frames are processed strictly offline and never recorded, stored externally, or uploaded.
+            <strong>Biometric Authentication</strong> (<code>USE_BIOMETRIC</code>, and legacy <code>USE_FINGERPRINT</code> up to Android 9): Used optionally for fingerprint or face unlock inside <strong>Private Vault</strong>, handled entirely by Android's secure biometric APIs.
           </li>
           <li>
-            <strong>Biometric Authentication</strong> (<code>USE_BIOMETRIC</code>, and legacy <code>USE_FINGERPRINT</code> up to Android 9): Used optionally when you enable fingerprint or face unlock for <strong>Private Vault</strong>. Biometric verification is handled entirely by Android's secure system APIs; FAZA Player never reads or stores biometric data.
+            <strong>Optional Default Browser Intent Filters (FAZA Browser)</strong> (<code>ACTION_VIEW</code> with <code>DEFAULT</code> and <code>BROWSABLE</code> for <code>http</code>/<code>https</code>): Allows Android to list <strong>FAZA Browser</strong> in the system default-browser picker (<code>ROLE_BROWSER</code>) only if you opt in.
           </li>
           <li>
-            <strong>Foreground Media Playback Service</strong> (<code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code>): Used to continue playing offline and Open Stream music in the background and display Android system media controls.
+            <strong>Scoped Folder Access &amp; Package Visibility</strong> (SAF + <code>&lt;queries&gt;</code> for <code>com.whatsapp</code>, <code>com.whatsapp.w4b</code>, <code>geo</code>, <code>http</code>, <code>https</code>, and share targets): Used only for Status Saver folder access, external maps/browser handoff, and Android Share Sheet resolution.
           </li>
           <li>
-            <strong>Notifications</strong> (<code>POST_NOTIFICATIONS</code>): Used for optional Break Timer eye-rest reminders, active media playback controls, and confirmation alerts when saving resized photos.
+            <strong>Foreground Service &amp; Notifications</strong> (<code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>, <code>POST_NOTIFICATIONS</code>): Supports active background transfer/sync tasks, optional Break Timer eye-rest alerts, playback controls, and save confirmations.
           </li>
           <li>
-            <strong>Internet &amp; Network Status</strong> (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>): Used for <strong>FAZA Browser</strong> web pages you visit, optional <strong>FAZA Music</strong> Open Stream / YouTube Music WebView sessions, official GitHub Release checks/downloads, optional public calendar holiday updates, Firebase App Check initialization, loading this Privacy Policy inside the in-app web viewer, and external links you tap.
+            <strong>Internet &amp; Network Status</strong> (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>): Used strictly for user-initiated features: <strong>FAZA Music Online</strong> via the keyless public <strong>Audius REST API v1</strong>, synced lyrics via <strong>LRCLIB</strong>, <strong>FAZA Browser</strong> web pages you visit, <strong>FAZA GPRS</strong> map tiles/geocoding/weather lookups, optional <strong>Online Calendar Sync</strong>, official GitHub Release update checks/downloads, loading this Privacy Policy, and external links you tap.
           </li>
         </ul>
       </section>
 
       <section>
-        <h2><span class="section-num">4</span>Automatic App Updates &amp; Optional Network Requests</h2>
+        <h2><span class="section-num">4</span>Open-Source Music, Updates &amp; Optional Network Requests</h2>
         <p>
-          FAZA Player connects to the official GitHub repository (<a href="https://github.com/GOOININDIA/FAZA-Player" target="_blank" rel="noopener noreferrer">github.com/GOOININDIA/FAZA-Player</a>) via the read-only GitHub Releases API to check the latest official release and notify you when an update is available.
+          Certain optional features connect directly to public HTTPS APIs with no FAZA account or tracking layer in between:
         </p>
         <ul>
-          <li>Only standard HTTP request metadata (such as your IP address and the app's version string in the <code>User-Agent</code> header) is sent to GitHub's servers as part of normal web requests.</li>
-          <li>Optional utilities such as <strong>Online Calendar Sync</strong> contact external endpoints only for requested holiday data, with local offline fallback.</li>
-          <li>No personal media, Private Vault files, bookmarks, or playlists are ever transmitted during update checks, calendar sync, or APK downloads.</li>
-          <li>When you initiate an update download, Android's built-in <code>DownloadManager</code> downloads the official latest release APK directly from GitHub into your device's <strong>Downloads</strong> folder.</li>
+          <li><strong>Audius Open-Source Music (<code>api.audius.co/v1</code>):</strong> <strong>FAZA Music Online</strong> fetches trending tracks, playlists, artists, search results, and direct HTTPS audio streams directly from the public, keyless <strong>Audius</strong> REST API v1 (with fallback to <code>discoveryprovider.audius.co/v1</code>) and in-memory caching. No account login, API key, or personal profile is sent.</li>
+          <li><strong>LRCLIB Synced Lyrics (<code>lrclib.net</code>):</strong> Requests time-synced lyrics using only track title, artist, and duration metadata.</li>
+          <li><strong>GitHub Releases API:</strong> Checks <code>GOOININDIA/FAZA-Player</code> (read-only) for newer official APKs and downloads updates into your <strong>Downloads</strong> folder via Android <code>DownloadManager</code> only when you request it.</li>
+          <li><strong>FAZA GPRS Map &amp; Location Lookups:</strong> When you open the map or request location details inside <strong>FAZA GPRS</strong>, only the active map tile coordinates or lookup parameters are sent over HTTPS.</li>
+          <li><strong>Online Calendar Sync:</strong> Fetches optional holiday data with local offline fallback.</li>
         </ul>
+        <p>
+          None of your local media, Private Vault files, Name, DOB, or EMI calculations are ever transmitted during any network request.
+        </p>
       </section>
 
       <section>
         <h2><span class="section-num">5</span>Third-Party Services &amp; External Links</h2>
         <p>
-          FAZA Player displays <strong>zero third-party advertisements</strong> and integrates no invasive tracking SDKs. Certain optional shortcuts inside the app—such as opening <strong>GitHub Releases</strong>, <strong>Apache License 2.0</strong>, <strong>Buy Me a Coffee</strong>, or developer contact links (Gmail, Facebook, Instagram, Telegram)—will open external apps or websites in your browser.
-        </p>
-        <p>
-          Those external platforms operate independently and are governed by their own privacy policies. We encourage you to review the privacy policies of any third-party service you choose to visit.
+          FAZA Player displays <strong>zero third-party advertisements</strong> and integrates no invasive tracking or analytics SDKs. Optional external shortcuts—such as <strong>GitHub Releases</strong>, <strong>Apache License 2.0</strong>, <strong>Buy Me a Coffee</strong>, or contact links (Gmail, Facebook, Instagram, Telegram)—open outside FAZA Player and are governed by those platforms' own privacy policies.
         </p>
       </section>
 
       <section>
         <h2><span class="section-num">6</span>Data Control, Security &amp; Vulnerability Reporting</h2>
         <p>
-          Because your data stays locally on your device, you remain in complete control at all times:
+          Because your media, profile, and vault remain on your device, you remain in complete control:
         </p>
         <ul>
-          <li><strong>Delete Local Data Anytime:</strong> Remove saved bookmarks, custom folders, and your local profile photo directly inside FAZA Player.</li>
-          <li><strong>Manage Permissions:</strong> Modify or revoke media and notification permissions anytime in <em>Android Settings → Apps → FAZA Player → Permissions</em>.</li>
-          <li><strong>Complete Removal &amp; Private Vault Caution:</strong> Clearing app storage in Android Settings or uninstalling FAZA Player permanently removes all local app databases, preferences, and encrypted Private Vault files. Always restore locked Private Vault items back to device storage before uninstalling or switching devices.</li>
-          <li><strong>In-App Private Vault Policy:</strong> You can also review Private Vault's dedicated Privacy &amp; Policy anytime directly inside <em>Private Vault → Privacy &amp; Policy</em>.</li>
-          <li><strong>Official APK Verification:</strong> Always download FAZA Player exclusively from our official <a href="https://github.com/GOOININDIA/FAZA-Player/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> page to ensure you are installing an untampered release.</li>
+          <li><strong>Manage Profile &amp; Backups:</strong> Edit your Name or DOB (within the 5-change DOB limit) and export/restore your local SHA-256-verified JSON backup anytime inside <em>Setting → Profile Setting</em>.</li>
+          <li><strong>Manage Permissions:</strong> Modify or revoke media, camera, location, and notification permissions anytime in <em>Android Settings → Apps → FAZA Player → Permissions</em>.</li>
+          <li><strong>Complete Removal &amp; Private Vault Caution:</strong> Clearing app storage or uninstalling permanently deletes local databases, preferences, and encrypted <strong>Private Vault</strong> items (which are never backed up). Always restore locked Private Vault files before uninstalling or switching devices.</li>
+          <li><strong>Official APK Verification:</strong> Always download FAZA Player exclusively from our official <a href="https://github.com/GOOININDIA/FAZA-Player/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> page.</li>
         </ul>
         <div class="security-box">
-          <strong>Private Security Reporting:</strong> If you discover a security or privacy issue in FAZA Player, please email <a href="mailto:heyrajbir.me@gmail.com">heyrajbir.me@gmail.com</a> with the subject <code>FAZA Player Security Report</code> rather than posting it publicly. See <a href="https://github.com/GOOININDIA/FAZA-Player/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a> for full disclosure details.
+          <strong>Private Security Reporting:</strong> If you discover a security or privacy issue in FAZA Player, please email <a href="mailto:heyrajbir.me@gmail.com">heyrajbir.me@gmail.com</a> with the subject <code>FAZA Player Security Report</code> rather than posting publicly. See <a href="https://github.com/GOOININDIA/FAZA-Player/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a> for full disclosure details.
         </div>
       </section>
 
       <section>
         <h2><span class="section-num">7</span>Open-Source License (Apache 2.0)</h2>
         <p>
-          <strong>FAZA Player</strong> is licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License, Version 2.0</a>. You can view the full license terms in the repository's <a href="https://github.com/GOOININDIA/FAZA-Player/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a> file or directly inside the app under <strong>Setting → About &amp; Update → License (Apache 2.0)</strong>.
+          <strong>FAZA Player</strong> is licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License, Version 2.0</a>. View the full text in <a href="https://github.com/GOOININDIA/FAZA-Player/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a> or inside the app under <strong>Setting → About &amp; Update → License (Apache 2.0)</strong>.
         </p>
       </section>
 
       <section>
         <h2><span class="section-num">8</span>Children's Privacy &amp; Policy Updates</h2>
         <p>
-          FAZA Player is a general-purpose offline media player and does not knowingly collect personal information from children under the age of 13 (or the minimum legal age in your country). If you believe a child has shared personal information with us via email support, please contact us so we can delete it promptly.
+          FAZA Player does not knowingly collect personal information from children under the age of 13 (or the minimum legal age in your country). Because DOB and Name remain strictly local on your device and are never sent to our servers, we never receive them. If a child has shared personal information with us via email support, please contact us so we can delete it promptly.
         </p>
         <p>
-          We may update this Privacy &amp; Security Policy from time to time to reflect new features, Android platform updates, or legal requirements. Revisions are published on this page with an updated Effective Date.
+          We may update this Privacy &amp; Security Policy to reflect new features, Android updates, or legal requirements. Revisions are published on this page with an updated Effective Date.
         </p>
       </section>
 
@@ -656,7 +654,7 @@
     </main>
 
     <footer>
-      &copy; 2026 <a href="https://gooinindia.github.io/Gooin-India-Pvt.-Ltd.-/" target="_blank" rel="noopener noreferrer">Gooin India Pvt. Ltd.</a> &bull; FAZA Player (<code>apk.faza.go</code>) &bull; v1.8 (BETA)<br />
+      &copy; 2026 <a href="https://gooinindia.github.io/Gooin-India-Pvt.-Ltd.-/" target="_blank" rel="noopener noreferrer">Gooin India Pvt. Ltd.</a> &bull; FAZA Player (<code>apk.faza.go</code>) &bull; v1.9 (BETA)<br />
       Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License, Version 2.0</a>
     </footer>
   </div>

@@ -38,7 +38,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Close
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -106,6 +109,7 @@ private enum class GuideCategory(val label: String) {
     PRIVATE_VAULT("Private Vault"),
     AUDIO_EQ("Audio & EQ"),
     TOOLS("Tools & Widgets"),
+    PROFILE("Profile & DOB"),
     SETTINGS("Settings")
 }
 
@@ -238,31 +242,31 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "private_vault_policy",
-        title = "Private Vault & Privacy Policy",
-        summary = "Encrypt private videos, photos, audio & files with AES-256-GCM, PIN, biometrics, and recovery code",
+        title = "Private Vault & Redesigned PIN Entry",
+        summary = "Encrypt private videos, photos, audio & files with AES-256-GCM, refreshed PIN UI, biometrics & recovery code",
         category = GuideCategory.PRIVATE_VAULT,
         icon = Icons.Rounded.Shield,
         steps = listOf(
-            "Open Private Vault from the Slide Bar or Me tab and create a 4-digit PIN using the randomized anti-shoulder-surfing keypad.",
+            "Open Private Vault from the Slide Bar or Me tab to unlock with the redesigned 4-digit PIN entry keypad and anti-shoulder-surfing layout.",
             "Save your one-time 8-character Recovery Code (XXXX-XXXX) in a safe place; enable Fingerprint / Face unlock anytime from the vault settings menu.",
             "Tap Add Files to move videos, photos, audio, or documents into AES-256-GCM encrypted app-private storage, hidden from public galleries and Recents previews.",
-            "Tap Privacy & Policy on the lock screen, empty vault view, or top-right settings menu to review Private Vault's full offline security guarantees and uninstall warnings."
+            "Tap Privacy & Policy on the lock screen, empty vault view, or top-right settings menu to review Private Vault's offline security guarantees and uninstall warnings."
         ),
-        proTip = "Private Vault has no cloud backup—always restore your locked files back to device storage before uninstalling FAZA Player or clearing app data."
+        proTip = "Private Vault is intentionally excluded from Android device backups and has no cloud copy—always restore locked files before uninstalling FAZA Player or clearing app data."
     ),
     GuideTopic(
         id = "faza_music_player",
-        title = "FAZA Music — Offline, Open Stream & Mini-Player",
-        summary = "Play offline & online Open Stream songs, YouTube Music Safe Mode & clear (X) mini-player",
+        title = "FAZA Music — Offline, Audius Online & Mini-Player",
+        summary = "Stream open-source music via Audius REST API v1 with synced LRCLIB lyrics, playlists & clear (X) mini-player",
         category = GuideCategory.AUDIO_EQ,
         icon = Icons.Rounded.MusicNote,
         steps = listOf(
-            "Switch to the Music tab to browse Offline Music (Home, Album, Artist, Folder) or discover Online Music using native ExoPlayer Open Stream by default.",
-            "Optional YouTube Music WebView includes automatic Safe Mode on devices without hardware GPU rendering, with quick buttons to switch back to Open Stream or open the official YouTube Music app.",
-            "Use the persistent mini-player bar at the bottom to Play/Pause, skip Next, reopen Now Playing, or tap the Close (X) button to cleanly stop playback and dismiss the bar without deleting your songs.",
-            "All music controls stay integrated with notifications, Bluetooth/headset buttons, queue management, and Sleep Timer."
+            "Switch to the Music tab to play Offline device music (Home, Album, Artist, Folder) or browse Online open-source music powered by the keyless public Audius REST API v1.",
+            "Explore trending songs, playlists, artists, and search results with direct HTTPS streaming via ExoPlayer (with cross-protocol redirect support) and smart in-memory caching — no account or API key required.",
+            "Follow along with synced lyrics powered by LRCLIB, organize favorite tracks and custom playlists locally on your device, and check active provider status in FAZA Music Settings.",
+            "Use the persistent mini-player bar at the bottom to Play/Pause, skip Next, reopen Now Playing, or tap Close (X) to cleanly stop playback and dismiss the bar without deleting your songs."
         ),
-        proTip = "Open FAZA Music Settings -> Equalizer to shape both Offline and Online Open Stream playback with the 10-band Audio Equalizer."
+        proTip = "Open FAZA Music Settings -> Equalizer to shape both Offline and Audius Online playback with the 10-band Audio Equalizer."
     ),
     GuideTopic(
         id = "audio_equalizer",
@@ -272,7 +276,7 @@ private val APP_GUIDE_TOPICS = listOf(
         icon = Icons.Rounded.Equalizer,
         steps = listOf(
             "In FAZA Music Settings -> Equalizer, tune 10 vertical frequency sliders (31 Hz to 16 kHz, -12 dB to +12 dB) with 12 presets including Normal, Bass Boost, Vocal, Rock, Pop, Jazz, Classical, Dance, Hip-Hop, Acoustic & Custom.",
-            "Fine-tune Bass Boost, Virtualizer / 3D Surround, Preamp (-12 dB to +12 dB), and Left/Right Stereo Balance — Stereo Balance and Preamp run directly inside ExoPlayer across Offline and Open Stream tracks.",
+            "Fine-tune Bass Boost, Virtualizer / 3D Surround, Preamp (-12 dB to +12 dB), and Left/Right Stereo Balance — Stereo Balance and Preamp run directly inside ExoPlayer across Offline and Online tracks.",
             "While watching a video, tap the Equalizer icon in the player controls to open the live 5-band Video Equalizer (60Hz–14kHz) and optional Bass Boost slider.",
             "Enable Extra Volume optionally inside Setting -> Player UI & Break Studio -> Extra Volume to unlock the Extra Vol control and up to 200% swipe volume boost."
         ),
@@ -334,32 +338,74 @@ private val APP_GUIDE_TOPICS = listOf(
         proTip = "FAZA Browser also includes built-in ad/tracker/popup blocking, custom block rules, Bookmarks, History, Downloads, and automatic WebView Safe Mode crash protection."
     ),
     GuideTopic(
+        id = "faza_emi_suite",
+        title = "FAZA EMI — Loan, IRR & Flat/Reducing Calculators",
+        summary = "Standard EMI, IRR Rate EMI, and Flat / Reducing Balance calculators with amortization schedules & PDF export",
+        category = GuideCategory.TOOLS,
+        icon = Icons.Rounded.AccountBalance,
+        steps = listOf(
+            "Open the Work tab -> Smart Utilities -> FAZA EMI to launch the three-calculator financial suite designed in FAZA Player's default Light/Dark theme.",
+            "Use Standard EMI Calculator for principal, annual interest rate, tenure (Months/Years), and optional processing fee with real-time Indian Rupee (₹) results and a monthly amortization breakdown.",
+            "Use IRR Rate EMI Calculator to compute effective monthly and annualized Internal Rate of Return (IRR) from actual borrower cash flows including processing fees, advance EMI, and other charges.",
+            "Switch between Flat Rate and Reducing Balance modes inside Flat / Reducing EMI Calculator, then share, copy results, or export a clean repayment schedule as PDF to Downloads/FAZA EMI."
+        ),
+        proTip = "All FAZA EMI formulas run 100% offline with zero-interest handling, decimal precision, and Reset / Clear All controls."
+    ),
+    GuideTopic(
+        id = "faza_gprs",
+        title = "FAZA GPRS — GPS Map Camera",
+        summary = "Stamp live GPS coordinates, maps, weather & custom templates onto photos with an integrated map explorer",
+        category = GuideCategory.TOOLS,
+        icon = Icons.Rounded.LocationOn,
+        steps = listOf(
+            "Open the Work tab -> FAZA GPRS and grant Camera and optional Location permissions when prompted to capture geo-tagged photos.",
+            "Choose overlay templates, map types, custom watermark text, and location fields directly on the camera viewfinder.",
+            "Browse the Map Explorer to inspect locations, search places, and review saved geo-tagged photos in the built-in FAZA GPRS gallery.",
+            "Adjust GPS info, save folder name, and privacy controls anytime inside FAZA GPRS Settings — location history can be paused whenever you prefer."
+        ),
+        proTip = "FAZA GPRS works strictly when opened and lets you disable GPS overlays or pause history anytime inside its settings."
+    ),
+    GuideTopic(
         id = "tools_utilities",
         title = "Built-in Tools, Utilities & Widgets",
-        summary = "Multi-Calendar (with online sync), Normal, EMI (with IRR), GST, and Age Calculators",
+        summary = "Multi-Calendar (with online sync), Normal, GST, Age Calculators & Home Screen widgets",
         category = GuideCategory.TOOLS,
         icon = Icons.Rounded.Calculate,
         steps = listOf(
-            "Open the Work tab (or More Options) to launch Calendar and calculators instantly.",
+            "Open the Work tab (or More Options) to launch Calendar, FAZA EMI, FAZA GPRS, and calculators instantly.",
             "Use Calendar for English, Bangla & multi-calendar dates with optional online holiday sync and automatic offline fallback.",
-            "Use Normal Calculator for everyday math, EMI Calculator for loan schedules & optional IRR, GST Calculator for Exclusive/Inclusive CGST/SGST/IGST splits, and Age Calculator for exact Y/M/D age & birthday countdowns.",
+            "Use Normal Calculator for everyday math, GST Calculator for Exclusive/Inclusive CGST/SGST/IGST splits, and Age Calculator for exact Y/M/D age & birthday countdowns.",
             "Tap the Widget pill next to Tools & Utilities to pin a quick-launch bar straight to your Android Home Screen."
         ),
         proTip = "Every calculator includes one-tap summary copy so you can share results easily."
     ),
     GuideTopic(
+        id = "profile_setting_birthday",
+        title = "Profile Setting, DOB Limit & Birthday Wishes",
+        summary = "Edit Name & DOB (strict 5-change limit), private device Backup/Restore & yearly Material 3 birthday celebration",
+        category = GuideCategory.PROFILE,
+        icon = Icons.Rounded.Cake,
+        steps = listOf(
+            "Open Setting -> Profile Setting to edit your Display Name, set or update your Date of Birth (DOB), and manage private local profile backups.",
+            "DOB uses a Material 3 Date Picker with future-date validation and a confirmation prompt. Your first entry counts as 0/5 changes; each update consumes 1 of 5 permanent changes and locks after 5/5.",
+            "Export or restore Name & DOB anytime as a SHA-256-verified JSON file (faza_profile_backup.json) via Android's zero-permission file picker, backed by Android Auto Backup & Device-to-Device Transfer with zero app servers.",
+            "When your DOB matches today (Feb 29 celebrates on Feb 28 in non-leap years), FAZA Player triggers a personalized Material 3 Birthday Celebration once per year with confetti, balloons, sparkles, animated candles, and a Celebrate replay button."
+        ),
+        proTip = "Restoring an older backup merges the change counter monotonically using the higher value so the 5-change DOB limit can never be bypassed."
+    ),
+    GuideTopic(
         id = "me_profile_stats",
         title = "Me Tab & FAZA CRAZY Material You Emojis",
-        summary = "Customize your Material You emoji avatar or photo and view local watch stats",
-        category = GuideCategory.SETTINGS,
+        summary = "Clean personal dashboard with FAZA CRAZY emoji or photo avatar, local watch stats & privacy summary",
+        category = GuideCategory.PROFILE,
         icon = Icons.Rounded.Person,
         steps = listOf(
-            "Switch to the Me tab in the bottom navigation bar to view your clean personal dashboard and local media statistics.",
-            "Tap your FAZA CRAZY avatar or the Material You Emoji button to pick from 16 geometric vector emojis and 5 dynamic Material You Tone palettes.",
-            "Need a custom photo instead? Open the Material You Emoji sheet and select Choose Photo via Android's zero-permission Photo Picker.",
-            "Track your watched videos count, discovered video folders, and total watch time — calculated purely on your device."
+            "Switch to the Me tab in the bottom navigation bar to view your streamlined dashboard, display name, local media stats, and Privacy card.",
+            "Tap your FAZA CRAZY avatar or the Material You Emoji button to pick from 16 geometric vector emojis and 5 dynamic Material You Tone palettes — or choose a photo via Android Photo Picker.",
+            "Track your watched videos count, discovered video folders, and total watch time — calculated purely on your device.",
+            "To edit your Name, edit your DOB, or Back Up / Restore your profile, open Setting -> Profile Setting."
         ),
-        proTip = "Your FAZA CRAZY avatar, name, and watch stats stay 100% local on your phone with no account or sign-in required."
+        proTip = "Your FAZA CRAZY avatar, display name, DOB, and watch stats stay 100% private on your device with no account or cloud server."
     ),
     GuideTopic(
         id = "dynamic_color_themes",
@@ -397,8 +443,8 @@ private val APP_GUIDE_TOPICS = listOf(
         steps = listOf(
             "FAZA Player automatically checks official GitHub releases on launch, network reconnect, and when returning to the app.",
             "When a newer release is published, tap Download Now in the Update Available popup to download the APK directly inside the app with live progress, then tap Open Downloads to install.",
-            "After updating to a new version, What's New opens automatically once with the full changelog — and you can revisit it anytime in About & Update -> What's New.",
-            "Inside About & Update, open Privacy & Policy to read the official policy in the built-in web viewer, or open License (Apache 2.0) to view the open-source license terms."
+            "After updating to a new version, What's New opens automatically once with the full changelog — revisit it anytime in About & Update -> What's New (including all v1.9 (BETA) additions and fixes).",
+            "Inside About & Update, open Privacy & Policy to read the updated policy in the built-in web viewer, or open License (Apache 2.0) to view open-source license terms."
         ),
         proTip = "Tap Background during an in-app update download to keep watching videos while Android finishes downloading in the notification bar."
     ),

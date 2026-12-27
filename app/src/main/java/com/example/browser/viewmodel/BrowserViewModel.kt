@@ -27,6 +27,7 @@ import com.example.browser.model.BrowserHomepageMode
 import com.example.browser.model.BrowserOverlayScreen
 import com.example.browser.model.BrowserSettings
 import com.example.browser.model.BrowserTabState
+import com.example.browser.model.DownloadAccelerationMode
 import com.example.browser.model.ExternalLinkPrompt
 import com.example.browser.model.PendingDownloadRequest
 import com.example.browser.model.SearchEngine
@@ -567,6 +568,30 @@ class BrowserViewModel @Inject constructor(
 
     fun setCustomDownloadLocation(treeUri: String, displayName: String) {
         viewModelScope.launch { settingsStore.setCustomDownloadLocation(treeUri, displayName) }
+    }
+
+    fun setDownloadAccelerationMode(mode: DownloadAccelerationMode) {
+        viewModelScope.launch { settingsStore.setDownloadAccelerationMode(mode) }
+    }
+
+    fun setParallelDownloadsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setParallelDownloadsEnabled(enabled) }
+    }
+
+    fun setMaxSimultaneousDownloads(count: Int) {
+        viewModelScope.launch { settingsStore.setMaxSimultaneousDownloads(count) }
+    }
+
+    fun setWifiOnlyDownloads(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setWifiOnlyDownloads(enabled) }
+    }
+
+    fun setShowDownloadSpeed(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setShowDownloadSpeed(enabled) }
+    }
+
+    fun setShowRemainingTime(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setShowRemainingTime(enabled) }
     }
 
     fun setJavaScriptEnabled(enabled: Boolean) {

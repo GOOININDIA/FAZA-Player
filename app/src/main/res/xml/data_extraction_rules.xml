@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Encrypted Android device backup preserves DataStore (including DOB & 5-change counter) with no app server -->
         <exclude domain="file" path="private_vault" />
         <exclude domain="file" path="private_vault/" />
     </cloud-backup>
     <device-transfer>
+        <!-- Direct device-to-device transfer preserves DataStore (including DOB & 5-change counter) -->
         <exclude domain="file" path="private_vault" />
         <exclude domain="file" path="private_vault/" />
     </device-transfer>

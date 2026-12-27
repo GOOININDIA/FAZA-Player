@@ -128,38 +128,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Tile 3: EMI Calculator -->
-        <LinearLayout
-            android:id="@+id/widget_tile_emi"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_tile_bg"
-            android:contentDescription="@string/profile_emi_calculator_title"
-            android:gravity="center"
-            android:minHeight="52dp"
-            android:orientation="vertical"
-            android:padding="6dp">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_emi" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="@string/widget_tool_emi"
-                android:textColor="#ECEFF1"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Tile 4: GST Calculator -->
+        <!-- Tile 3: GST Calculator -->
         <LinearLayout
             android:id="@+id/widget_tile_gst"
             android:layout_width="0dp"
@@ -190,7 +159,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Tile 5: Age Calculator -->
+        <!-- Tile 4: Age Calculator -->
         <LinearLayout
             android:id="@+id/widget_tile_age"
             android:layout_width="0dp"

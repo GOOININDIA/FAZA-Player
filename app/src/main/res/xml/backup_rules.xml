@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <!-- DataStore files (including private DOB & change counter) are backed up via Android Device Backup -->
     <exclude domain="file" path="private_vault" />
     <exclude domain="file" path="private_vault/" />
 </full-backup-content>

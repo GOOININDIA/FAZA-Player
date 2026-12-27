@@ -47,9 +47,11 @@ object BrowserModule {
     @BrowserHttpClient
     fun provideBrowserHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
-            .connectTimeout(25, TimeUnit.SECONDS)
+            .connectionPool(okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()

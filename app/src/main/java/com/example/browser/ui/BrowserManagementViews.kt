@@ -1,7 +1,10 @@
 package com.example.browser.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,20 +22,27 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -46,9 +56,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +122,8 @@ internal fun BrowserOverlayTopBar(
 fun BrowserDownloadsOverlay(
     downloads: List<BrowserDownloadItem>,
     downloadFolderLabel: String,
+    showDownloadSpeed: Boolean = true,
+    showRemainingTime: Boolean = true,
     onBack: () -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
@@ -119,6 +134,18 @@ fun BrowserDownloadsOverlay(
     onDelete: (String) -> Unit,
     onClearFinished: () -> Unit
 ) {
+    val activeItems = remember(downloads) {
+        downloads.filter { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
+    }
+    val pausedItems = remember(downloads) {
+        downloads.filter { it.status == DownloadStatus.PAUSED }
+    }
+    val failedItems = remember(downloads) {
+        downloads.filter { it.status == DownloadStatus.FAILED || it.status == DownloadStatus.CANCELLED }
+    }
+    val completedItems = remember(downloads) {
+        downloads.filter { it.status == DownloadStatus.COMPLETED }
+    }
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -191,17 +218,93 @@ fun BrowserDownloadsOverlay(
                         )
                     }
                 } else {
-                    items(downloads, key = { it.id }) { item ->
-                        DownloadItemCard(
-                            item = item,
-                            onPause = { onPause(item.id) },
-                            onResume = { onResume(item.id) },
-                            onRetry = { onRetry(item.id) },
-                            onCancel = { onCancel(item.id) },
-                            onOpen = { onOpen(item) },
-                            onShare = { onShare(item) },
-                            onDelete = { onDelete(item.id) }
-                        )
+                    if (activeItems.isNotEmpty()) {
+                        item(key = "section_downloading") {
+                            DownloadSectionHeader(
+                                title = stringResource(R.string.browser_download_section_downloading),
+                                count = activeItems.size
+                            )
+                        }
+                        items(activeItems, key = { it.id }) { item ->
+                            DownloadItemCard(
+                                item = item,
+                                showDownloadSpeed = showDownloadSpeed,
+                                showRemainingTime = showRemainingTime,
+                                onPause = { onPause(item.id) },
+                                onResume = { onResume(item.id) },
+                                onRetry = { onRetry(item.id) },
+                                onCancel = { onCancel(item.id) },
+                                onOpen = { onOpen(item) },
+                                onShare = { onShare(item) },
+                                onDelete = { onDelete(item.id) }
+                            )
+                        }
+                    }
+                    if (pausedItems.isNotEmpty()) {
+                        item(key = "section_paused") {
+                            DownloadSectionHeader(
+                                title = stringResource(R.string.browser_download_section_paused),
+                                count = pausedItems.size
+                            )
+                        }
+                        items(pausedItems, key = { it.id }) { item ->
+                            DownloadItemCard(
+                                item = item,
+                                showDownloadSpeed = showDownloadSpeed,
+                                showRemainingTime = showRemainingTime,
+                                onPause = { onPause(item.id) },
+                                onResume = { onResume(item.id) },
+                                onRetry = { onRetry(item.id) },
+                                onCancel = { onCancel(item.id) },
+                                onOpen = { onOpen(item) },
+                                onShare = { onShare(item) },
+                                onDelete = { onDelete(item.id) }
+                            )
+                        }
+                    }
+                    if (failedItems.isNotEmpty()) {
+                        item(key = "section_failed") {
+                            DownloadSectionHeader(
+                                title = stringResource(R.string.browser_download_section_failed),
+                                count = failedItems.size
+                            )
+                        }
+                        items(failedItems, key = { it.id }) { item ->
+                            DownloadItemCard(
+                                item = item,
+                                showDownloadSpeed = showDownloadSpeed,
+                                showRemainingTime = showRemainingTime,
+                                onPause = { onPause(item.id) },
+                                onResume = { onResume(item.id) },
+                                onRetry = { onRetry(item.id) },
+                                onCancel = { onCancel(item.id) },
+                                onOpen = { onOpen(item) },
+                                onShare = { onShare(item) },
+                                onDelete = { onDelete(item.id) }
+                            )
+                        }
+                    }
+                    if (completedItems.isNotEmpty()) {
+                        item(key = "section_completed") {
+                            DownloadSectionHeader(
+                                title = stringResource(R.string.browser_download_section_completed),
+                                count = completedItems.size
+                            )
+                        }
+                        items(completedItems, key = { it.id }) { item ->
+                            DownloadItemCard(
+                                item = item,
+                                showDownloadSpeed = showDownloadSpeed,
+                                showRemainingTime = showRemainingTime,
+                                onPause = { onPause(item.id) },
+                                onResume = { onResume(item.id) },
+                                onRetry = { onRetry(item.id) },
+                                onCancel = { onCancel(item.id) },
+                                onOpen = { onOpen(item) },
+                                onShare = { onShare(item) },
+                                onDelete = { onDelete(item.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -210,8 +313,57 @@ fun BrowserDownloadsOverlay(
 }
 
 @Composable
+private fun DownloadSectionHeader(
+    title: String,
+    count: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+private fun fileTypeIcon(fileName: String, mimeType: String): ImageVector {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    val mime = mimeType.lowercase()
+    return when {
+        mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg") -> Icons.Rounded.Image
+        mime.startsWith("video/") || ext in setOf("mp4", "mkv", "webm", "avi", "mov", "3gp") -> Icons.Rounded.VideoFile
+        mime.startsWith("audio/") || ext in setOf("mp3", "m4a", "flac", "wav", "ogg", "aac") -> Icons.Rounded.AudioFile
+        ext in setOf("apk", "apks", "xapk") || mime == "application/vnd.android.package-archive" -> Icons.Rounded.Android
+        ext in setOf("zip", "rar", "7z", "tar", "gz") -> Icons.Rounded.FolderZip
+        mime.startsWith("application/pdf") || ext in setOf("pdf", "doc", "docx", "txt", "ppt", "pptx", "xls", "xlsx", "epub") -> Icons.Rounded.Description
+        else -> Icons.AutoMirrored.Rounded.InsertDriveFile
+    }
+}
+
+@Composable
 private fun DownloadItemCard(
     item: BrowserDownloadItem,
+    showDownloadSpeed: Boolean,
+    showRemainingTime: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
@@ -220,20 +372,53 @@ private fun DownloadItemCard(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val statusLabel = when (item.status) {
-        DownloadStatus.QUEUED -> stringResource(R.string.browser_download_status_queued)
-        DownloadStatus.DOWNLOADING -> stringResource(R.string.browser_download_status_downloading)
+    val speedLabel = if (item.hasSpeedSample && item.currentSpeedBytesPerSec > 0L) {
+        BrowserUrlHelper.formatSpeed(item.currentSpeedBytesPerSec)
+    } else null
+    val avgSpeedLabel = if (item.averageSpeedBytesPerSec > 0L) {
+        BrowserUrlHelper.formatSpeed(item.averageSpeedBytesPerSec)
+    } else null
+
+    val statusHeadline = when (item.status) {
+        DownloadStatus.QUEUED -> if (item.waitingForWifi) {
+            stringResource(R.string.browser_download_waiting_wifi)
+        } else {
+            stringResource(R.string.browser_download_status_queued)
+        }
+        DownloadStatus.DOWNLOADING -> if (showDownloadSpeed && speedLabel != null) {
+            "Downloading... $speedLabel"
+        } else {
+            "Downloading..."
+        }
         DownloadStatus.PAUSED -> stringResource(R.string.browser_download_status_paused)
-        DownloadStatus.COMPLETED -> stringResource(R.string.browser_download_status_completed)
+        DownloadStatus.COMPLETED -> if (item.completedDurationMs > 0L) {
+            "Completed in ${BrowserUrlHelper.formatDurationWords(item.completedDurationMs)}"
+        } else {
+            stringResource(R.string.browser_download_status_completed)
+        }
         DownloadStatus.FAILED -> stringResource(R.string.browser_download_status_failed)
         DownloadStatus.CANCELLED -> stringResource(R.string.browser_download_status_cancelled)
     }
 
     val sizeSummary = if (item.totalBytes > 0L) {
-        "${BrowserUrlHelper.formatBytes(item.downloadedBytes)} / ${BrowserUrlHelper.formatBytes(item.totalBytes)}"
+        "${item.progressPercent}% • ${BrowserUrlHelper.formatBytes(item.downloadedBytes)} / ${BrowserUrlHelper.formatBytes(item.totalBytes)}"
     } else {
         BrowserUrlHelper.formatBytes(item.downloadedBytes)
     }
+
+    val etaLine = if (showRemainingTime && item.status == DownloadStatus.DOWNLOADING) {
+        val etaText = BrowserUrlHelper.formatEta(
+            etaSeconds = item.etaSeconds,
+            totalBytes = item.totalBytes,
+            hasSpeedSample = item.hasSpeedSample
+        )
+        "Remaining time: $etaText"
+    } else null
+
+    val smoothProgress by animateFloatAsState(
+        targetValue = (item.progressPercent / 100f).coerceIn(0f, 1f),
+        label = "download_progress_${item.id}"
+    )
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -249,8 +434,23 @@ private fun DownloadItemCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = fileTypeIcon(item.fileName, item.mimeType),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.fileName,
@@ -261,14 +461,15 @@ private fun DownloadItemCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$statusLabel • $sizeSummary • ${item.displayFolder}",
+                        text = statusHeadline,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (item.status == DownloadStatus.FAILED) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        fontWeight = FontWeight.Medium,
+                        color = when (item.status) {
+                            DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
+                            DownloadStatus.DOWNLOADING -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -288,22 +489,71 @@ private fun DownloadItemCard(
                 item.status == DownloadStatus.PAUSED
             ) {
                 if (item.totalBytes > 0L) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    LinearProgressIndicator(
+                        progress = { smoothProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                } else if (item.status != DownloadStatus.PAUSED) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$sizeSummary • ${item.displayFolder}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (item.isParallel && item.status == DownloadStatus.DOWNLOADING) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
-                        LinearProgressIndicator(
-                            progress = { item.progressPercent / 100f },
-                            modifier = Modifier.weight(1f)
-                        )
                         Text(
-                            text = "${item.progressPercent}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            text = "${item.segmentsActive}× Parallel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
-                } else if (item.status != DownloadStatus.PAUSED) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            if (etaLine != null || (showDownloadSpeed && avgSpeedLabel != null && item.status == DownloadStatus.DOWNLOADING)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (etaLine != null) {
+                        Text(
+                            text = etaLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (showDownloadSpeed && avgSpeedLabel != null && item.status == DownloadStatus.DOWNLOADING) {
+                        Text(
+                            text = "Avg: $avgSpeedLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 

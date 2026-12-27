@@ -441,9 +441,9 @@ fun FazaMusicEqualizerScreen(
                         )
                         Text(
                             text = if (support.equalizerSupported) {
-                                "Native Android Equalizer attached (${support.hardwareBandCount} hardware bands mapped from 10-band curve). Effects apply live to both Offline local files and Online Open Stream playback."
+                                "Native Android Equalizer attached (${support.hardwareBandCount} hardware bands mapped from 10-band curve). Effects apply live to both Offline local files and Online playback."
                             } else {
-                                "Start playing any Offline or Online Open Stream song to attach the native audio engine. Stereo Balance and Preamp run directly inside ExoPlayer; hardware effects depend on device support."
+                                "Start playing any Offline or Online song to attach the native audio engine. Stereo Balance and Preamp run directly inside ExoPlayer; hardware effects depend on device support."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

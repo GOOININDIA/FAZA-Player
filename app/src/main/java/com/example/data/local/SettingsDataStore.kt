@@ -10,6 +10,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.birthday.BirthdayLogic
+import com.example.birthday.DobBackupCodec
+import com.example.birthday.DobBackupPayload
+import com.example.birthday.DobSaveResult
 import com.example.calendar.CalendarFilterType
 import com.example.data.model.AccentColorSource
 import com.example.data.model.AccentPreset
@@ -95,6 +99,9 @@ class SettingsDataStore(private val context: Context) {
         val PROFILE_AVATAR_PATH = stringPreferencesKey("profile_avatar_path")
         val PROFILE_AVATAR_EMOJI = stringPreferencesKey("profile_avatar_emoji")
         val PROFILE_AVATAR_EMOJI_TONE = stringPreferencesKey("profile_avatar_emoji_tone")
+        val PROFILE_DOB_ISO = stringPreferencesKey("profile_dob_iso")
+        val PROFILE_DOB_CHANGES_USED = intPreferencesKey("profile_dob_changes_used")
+        val PROFILE_LAST_BIRTHDAY_YEAR = intPreferencesKey("profile_last_birthday_year")
         val SAVED_FOLDER_URIS = stringSetPreferencesKey("saved_folder_uris")
         val SAVED_PHOTO_FOLDER_URIS = stringSetPreferencesKey("saved_photo_folder_uris")
         val SAVED_PICKED_PHOTO_URIS = stringSetPreferencesKey("saved_picked_photo_uris")
@@ -247,7 +254,10 @@ class SettingsDataStore(private val context: Context) {
                 avatarEmoji = prefs[Keys.PROFILE_AVATAR_EMOJI]?.takeIf { it.isNotBlank() } ?: "🤪",
                 avatarEmojiTone = prefs[Keys.PROFILE_AVATAR_EMOJI_TONE]
                     ?.let { runCatching { MaterialYouEmojiTone.valueOf(it) }.getOrNull() }
-                    ?: MaterialYouEmojiTone.DYNAMIC
+                    ?: MaterialYouEmojiTone.DYNAMIC,
+                dobIso = prefs[Keys.PROFILE_DOB_ISO]?.takeIf { it.isNotBlank() },
+                dobChangesUsed = (prefs[Keys.PROFILE_DOB_CHANGES_USED] ?: 0).coerceIn(0, BirthdayLogic.MAX_DOB_CHANGES),
+                lastBirthdayCelebratedYear = (prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] ?: 0).coerceAtLeast(0)
             ),
             playerUi = PlayerUiSettings(
                 showOnScreenControls = prefs[Keys.SHOW_CONTROLS] ?: defaultUi.showOnScreenControls,
@@ -451,6 +461,73 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setProfileName(name: String) {
         context.fazaDataStore.edit { it[Keys.PROFILE_NAME] = name.trim().ifEmpty { "FAZA User" } }
+    }
+
+    suspend fun saveProfileDob(newDobIso: String): DobSaveResult {
+        var outcome: DobSaveResult = DobSaveResult.InvalidDate("Please select a valid date.")
+        context.fazaDataStore.edit { prefs ->
+            val currentDob = prefs[Keys.PROFILE_DOB_ISO]
+            val currentChanges = prefs[Keys.PROFILE_DOB_CHANGES_USED] ?: 0
+            val evaluated = BirthdayLogic.evaluateDobChange(
+                currentDobIso = currentDob,
+                currentChangesUsed = currentChanges,
+                newDobIso = newDobIso
+            )
+            outcome = evaluated
+            if (evaluated is DobSaveResult.Saved) {
+                prefs[Keys.PROFILE_DOB_ISO] = evaluated.dobIso
+                prefs[Keys.PROFILE_DOB_CHANGES_USED] = evaluated.changesUsed
+                // Reset last celebrated year if the user moved their DOB to a new month/day
+                val prevParsed = BirthdayLogic.parseIsoDate(currentDob)
+                val nextParsed = BirthdayLogic.parseIsoDate(evaluated.dobIso)
+                if (prevParsed != null && nextParsed != null &&
+                    (prevParsed.month != nextParsed.month || prevParsed.day != nextParsed.day)
+                ) {
+                    prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] = 0
+                }
+            }
+        }
+        return outcome
+    }
+
+    suspend fun markBirthdayCelebrated(year: Int) {
+        context.fazaDataStore.edit { prefs ->
+            val current = prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] ?: 0
+            if (year > current) {
+                prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] = year
+            }
+        }
+    }
+
+    suspend fun restoreDobFromBackup(payload: DobBackupPayload): DobBackupPayload {
+        var applied = payload
+        context.fazaDataStore.edit { prefs ->
+            val currentName = prefs[Keys.PROFILE_NAME] ?: "FAZA User"
+            val nextName = payload.displayName
+                ?.let(DobBackupCodec::sanitizeDisplayName)
+                ?: currentName
+            prefs[Keys.PROFILE_NAME] = nextName
+
+            val currentChanges = prefs[Keys.PROFILE_DOB_CHANGES_USED] ?: 0
+            val mergedChanges = DobBackupCodec.mergeChangesUsed(currentChanges, payload.changesUsed)
+            val currentYear = prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] ?: 0
+            val mergedYear = maxOf(currentYear, payload.lastBirthdayCelebratedYear)
+
+            val restoredDob = payload.dobIso?.takeIf { it.isNotBlank() }
+            if (restoredDob != null) {
+                prefs[Keys.PROFILE_DOB_ISO] = restoredDob
+            }
+            prefs[Keys.PROFILE_DOB_CHANGES_USED] = mergedChanges
+            prefs[Keys.PROFILE_LAST_BIRTHDAY_YEAR] = mergedYear
+
+            applied = payload.copy(
+                displayName = nextName,
+                dobIso = restoredDob ?: prefs[Keys.PROFILE_DOB_ISO],
+                changesUsed = mergedChanges,
+                lastBirthdayCelebratedYear = mergedYear
+            )
+        }
+        return applied
     }
 
     suspend fun setProfileAvatarPath(path: String?) {

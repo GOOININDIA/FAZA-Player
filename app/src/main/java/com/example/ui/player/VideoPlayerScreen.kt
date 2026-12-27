@@ -167,6 +167,7 @@ import com.example.data.model.VideoEqualizerSettings
 import com.example.data.model.VideoItem
 import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.AutoFitText
+import com.example.ui.components.BreakTimerWordLoader
 import com.example.ui.components.ChannelWatermarkLayout
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
@@ -3091,6 +3092,8 @@ private fun AutomaticBreakOverlay(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
+                        BreakTimerWordLoader(compact = true)
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Rest your eyes for a moment",
                             style = MaterialTheme.typography.titleMedium,
@@ -3232,6 +3235,10 @@ private fun AutomaticBreakOverlay(
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
+
+                    BreakTimerWordLoader(compact = false)
+
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = "Rest your eyes for a moment",

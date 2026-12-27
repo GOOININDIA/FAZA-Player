@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -62,7 +61,6 @@ import com.example.calendar.CalendarFilterType
 import com.example.calendar.MultiCalendarEngine
 import com.example.ui.components.AgeCalculatorView
 import com.example.ui.components.BentoTone
-import com.example.ui.components.EmiCalculatorView
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
@@ -90,12 +88,6 @@ enum class UtilityTool(
         titleResId = R.string.profile_normal_calculator_title,
         subtitleResId = R.string.profile_normal_calculator_subtitle
     ),
-    EMI_CALCULATOR(
-        title = "EMI Calculator",
-        shortLabel = "EMI",
-        titleResId = R.string.profile_emi_calculator_title,
-        subtitleResId = R.string.profile_emi_calculator_subtitle
-    ),
     GST_CALCULATOR(
         title = "GST Calculator",
         shortLabel = "GST",
@@ -113,7 +105,6 @@ enum class UtilityTool(
         fun fromWidgetKey(key: String?): UtilityTool? = when (key) {
             ToolsUtilitiesWidgetProvider.TOOL_CALENDAR -> CALENDAR
             ToolsUtilitiesWidgetProvider.TOOL_NORMAL_CALCULATOR -> NORMAL_CALCULATOR
-            ToolsUtilitiesWidgetProvider.TOOL_EMI_CALCULATOR -> EMI_CALCULATOR
             ToolsUtilitiesWidgetProvider.TOOL_GST_CALCULATOR -> GST_CALCULATOR
             ToolsUtilitiesWidgetProvider.TOOL_AGE_CALCULATOR -> AGE_CALCULATOR
             else -> null
@@ -140,17 +131,14 @@ fun UtilityToolScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-        val isEmiTool = tool == UtilityTool.EMI_CALCULATOR
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .displayCutoutPadding()
-                .let { base ->
-                    if (isEmiTool) base else base.navigationBarsPadding()
-                }
         ) {
             FreshSubScreenHeader(
                 title = stringResource(tool.titleResId),
@@ -197,13 +185,6 @@ fun UtilityToolScreen(
 
                     UtilityTool.NORMAL_CALCULATOR -> {
                         NormalCalculatorView(modifier = Modifier.fillMaxSize())
-                    }
-
-                    UtilityTool.EMI_CALCULATOR -> {
-                        EmiCalculatorView(
-                            modifier = Modifier.fillMaxSize(),
-                            bottomContentPadding = PaddingValues(bottom = 16.dp)
-                        )
                     }
 
                     UtilityTool.GST_CALCULATOR -> {
@@ -341,17 +322,6 @@ fun ToolsUtilitiesScreen(
                             circularIconBadge = false,
                             onClick = { openTool(UtilityTool.NORMAL_CALCULATOR) },
                             testTag = "tools_group_normal_calculator"
-                        )
-
-                        FreshActionCard(
-                            tone = BentoTone.ICE_CYAN,
-                            icon = Icons.Rounded.AccountBalance,
-                            title = stringResource(R.string.profile_emi_calculator_title),
-                            subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
-                            circularIconBadge = true,
-                            trailingBadgeText = "Loan",
-                            onClick = { openTool(UtilityTool.EMI_CALCULATOR) },
-                            testTag = "tools_group_emi_calculator"
                         )
 
                         FreshActionCard(

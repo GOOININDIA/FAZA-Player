@@ -38,7 +38,6 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -54,7 +53,6 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
@@ -100,11 +98,13 @@ import com.example.R
 import com.example.data.model.GitHubReleaseEntry
 import com.example.data.model.UpdateInfo
 import com.example.data.repository.UpdateRepository
+import com.example.ui.components.FazaPlayer2ComingSoonCard
 import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.BentoTone
 import com.example.ui.components.FazaLogoBadge
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.SocialContactButtons
 import com.example.ui.components.openEmailIntent
 import com.example.ui.components.openExternalUrl
 import com.example.ui.components.rememberAdaptiveMetrics
@@ -204,7 +204,7 @@ fun AboutUpdateScreen(
                 subtitle = "Releases, support & legal info",
                 onBack = onBack,
                 backTestTag = "about_back_button",
-                badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.8" },
+                badgeText = BuildConfig.VERSION_NAME.substringBefore(" ").ifBlank { "v1.9" },
                 modifier = Modifier.widthIn(max = 580.dp)
             )
 
@@ -372,6 +372,11 @@ fun AboutUpdateScreen(
                 )
             }
 
+            // 2.5 Upcoming Major Release Announcement (strictly separate from installed build)
+            item(key = "faza_v2_coming_soon") {
+                FazaPlayer2ComingSoonCard()
+            }
+
             // 3. Guide & Support (Grouped List Card)
             item(key = "guide_support_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -521,20 +526,6 @@ fun AboutUpdateScreen(
                             )
                             HorizontalDivider(color = dividerColor)
                             ContactLinkRow(
-                                label = "Facebook",
-                                handle = "facebook.com/share/1Dh3nV7AC8",
-                                icon = Icons.Rounded.Public,
-                                onClick = { openExternalUrl(context, FazaContactLinks.FACEBOOK) }
-                            )
-                            HorizontalDivider(color = dividerColor)
-                            ContactLinkRow(
-                                label = "Instagram",
-                                handle = "@heyrajbir_",
-                                icon = Icons.Rounded.CameraAlt,
-                                onClick = { openExternalUrl(context, FazaContactLinks.INSTAGRAM) }
-                            )
-                            HorizontalDivider(color = dividerColor)
-                            ContactLinkRow(
                                 label = "Telegram",
                                 handle = "t.me/fazaplayer",
                                 icon = Icons.AutoMirrored.Rounded.Send,
@@ -549,6 +540,11 @@ fun AboutUpdateScreen(
                             )
                         }
                     }
+
+                    SocialContactButtons(
+                        onFacebookClick = { openExternalUrl(context, FazaContactLinks.FACEBOOK) },
+                        onInstagramClick = { openExternalUrl(context, FazaContactLinks.INSTAGRAM) }
+                    )
                 }
             }
 
@@ -1911,7 +1907,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                                 text = item.description,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = 3,
                                 softWrap = true,
                                 overflow = TextOverflow.Ellipsis
                             )

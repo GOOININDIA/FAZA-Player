@@ -21,23 +21,20 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -47,7 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,10 +58,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.music.model.MusicAlbum
 import com.example.music.model.MusicArtist
+import com.example.music.model.MusicDownloadProgress
 import com.example.music.model.MusicPlaylist
 import com.example.music.model.MusicTrack
 import com.example.music.model.OnlineLoadState
-import com.example.music.model.OnlineMusicSource
 import com.example.music.model.OnlineMusicTab
 import com.example.music.viewmodel.FazaMusicUiState
 
@@ -74,9 +70,6 @@ fun FazaMusicOnlineContent(
     state: FazaMusicUiState,
     selectedTab: OnlineMusicTab,
     bottomContentPadding: Dp,
-    onSelectOnlineSource: (OnlineMusicSource) -> Unit,
-    onOpenYouTubeMusicWeb: (String, OnlineMusicTab?) -> Unit,
-    onClearYtMusicSession: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onOpenAlbum: (MusicAlbum) -> Unit,
     onCloseAlbum: () -> Unit,
@@ -87,52 +80,13 @@ fun FazaMusicOnlineContent(
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit,
     onOpenCountrySettings: () -> Unit,
     onRetry: () -> Unit,
-    onSwitchOffline: () -> Unit
+    onSwitchOffline: () -> Unit,
+    onDownloadTrack: (MusicTrack) -> Unit = {},
+    onRetrySearch: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Online source switcher (YouTube Music official web vs Open Stream native player)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OnlineMusicSource.entries.forEach { source ->
-                val selected = state.onlineSource == source
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelectOnlineSource(source) },
-                    label = {
-                        Text(
-                            text = source.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    modifier = Modifier.testTag("online_source_chip_${source.storageKey}")
-                )
-            }
-        }
-
-        // Primary YouTube Music official web integration
-        if (state.onlineSource == OnlineMusicSource.YOUTUBE_MUSIC) {
-            YouTubeMusicWebView(
-                targetUrl = state.ytMusicWebUrl,
-                countryFlag = state.selectedCountry.flag,
-                countryName = state.selectedCountry.name,
-                onOpenInApp = { url -> onOpenInYouTubeMusic("YouTube Music", url) },
-                onSwitchOffline = onSwitchOffline,
-                onSwitchToOpenStream = { onSelectOnlineSource(OnlineMusicSource.OPEN_STREAM) },
-                modifier = Modifier.weight(1f)
-            )
-            return@Column
-        }
-
         // Detail: Selected online album
         val album = state.selectedOnlineAlbum
         if (album != null) {
@@ -144,6 +98,7 @@ fun FazaMusicOnlineContent(
                 currentTrackId = state.currentTrack?.id,
                 isPlaying = state.isPlaying,
                 favoriteIds = state.favoriteIds,
+                trackDownloads = state.trackDownloads,
                 bottomContentPadding = bottomContentPadding,
                 onBack = onCloseAlbum,
                 onPlayTrack = onPlayTrack,
@@ -151,7 +106,7 @@ fun FazaMusicOnlineContent(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onDownloadTrack = onDownloadTrack
             )
             return@Column
         }
@@ -176,27 +131,21 @@ fun FazaMusicOnlineContent(
                 onToggleFavorite = onToggleFavorite,
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
-                onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onAddToPlaylist = onAddToPlaylist
             )
             return@Column
         }
 
-        // Dedicated Library tab for Open Stream + YouTube Music account entry
+        // Dedicated Library tab for saved playlists and favorites
         if (selectedTab == OnlineMusicTab.LIBRARY) {
             OnlineLibraryView(
                 state = state,
                 bottomContentPadding = bottomContentPadding,
-                onOpenYouTubeMusicLibrary = {
-                    onOpenYouTubeMusicWeb("https://music.youtube.com/library", OnlineMusicTab.LIBRARY)
-                },
-                onClearYtMusicSession = onClearYtMusicSession,
                 onPlayTrack = onPlayTrack,
                 onToggleFavorite = onToggleFavorite,
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
-                onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onAddToPlaylist = onAddToPlaylist
             )
             return@Column
         }
@@ -214,7 +163,9 @@ fun FazaMusicOnlineContent(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onDownloadTrack = onDownloadTrack,
+                onRetrySearch = onRetrySearch,
+                onSwitchOffline = onSwitchOffline
             )
             return@Column
         }
@@ -231,7 +182,9 @@ fun FazaMusicOnlineContent(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onDownloadTrack = onDownloadTrack,
+                onRetrySearch = onRetrySearch,
+                onSwitchOffline = onSwitchOffline
             )
             return@Column
         }
@@ -267,10 +220,10 @@ fun FazaMusicOnlineContent(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic,
                 onOpenCountrySettings = onOpenCountrySettings,
                 onRetry = onRetry,
-                onSwitchOffline = onSwitchOffline
+                onSwitchOffline = onSwitchOffline,
+                onDownloadTrack = onDownloadTrack
             )
             OnlineMusicTab.ALBUM -> OnlineAlbumsGridView(
                 state = state,
@@ -295,34 +248,13 @@ fun FazaMusicOnlineContent(
 private fun OnlineLibraryView(
     state: FazaMusicUiState,
     bottomContentPadding: Dp,
-    onOpenYouTubeMusicLibrary: () -> Unit,
-    onClearYtMusicSession: () -> Unit,
     onPlayTrack: (MusicTrack, List<MusicTrack>?) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
-    onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit
+    onAddToPlaylist: (MusicTrack) -> Unit
 ) {
     var selectedPlaylist by remember { mutableStateOf<MusicPlaylist?>(null) }
-    var showSignOutConfirm by remember { mutableStateOf(false) }
-
-    if (showSignOutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showSignOutConfirm = false },
-            title = { Text("Sign Out of YouTube Music Web?") },
-            text = { Text("This clears the embedded YouTube Music web session cookies inside FAZA Music. Your saved FAZA playlists and local music are not affected.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSignOutConfirm = false
-                    onClearYtMusicSession()
-                }) { Text("Sign Out") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancel") }
-            }
-        )
-    }
 
     val openPlaylist = selectedPlaylist
     if (openPlaylist != null) {
@@ -377,10 +309,7 @@ private fun OnlineLibraryView(
                         onToggleFavorite = { onToggleFavorite(track.id) },
                         onPlayNext = { onPlayNext(track) },
                         onAddToQueue = { onAddToQueue(track) },
-                        onAddToPlaylist = { onAddToPlaylist(track) },
-                        onOpenInYouTubeMusic = {
-                            onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                        }
+                        onAddToPlaylist = { onAddToPlaylist(track) }
                     )
                 }
             } else {
@@ -406,74 +335,6 @@ private fun OnlineLibraryView(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // YouTube Music Account & Library card
-        item {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                modifier = Modifier.fillMaxWidth().testTag("online_ytmusic_account_card")
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountCircle,
-                            contentDescription = "YouTube Music Account",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "YouTube Music Account",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (state.hasYtMusicCookieSession) {
-                                    "Web session active on music.youtube.com"
-                                } else {
-                                    "Sign in inside the official YouTube Music web player"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Sign-in happens directly on Google's official page. FAZA never requests or stores your Google password, and keeps your FAZA Online and Offline libraries separate.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onOpenYouTubeMusicLibrary,
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Text("Open YT Library", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (state.hasYtMusicCookieSession) {
-                            OutlinedButton(
-                                onClick = { showSignOutConfirm = true },
-                                modifier = Modifier.height(48.dp)
-                            ) {
-                                Icon(Icons.Rounded.Logout, contentDescription = "Sign out", modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         // User-created custom playlists
         item {
             MusicSectionHeader(
@@ -541,7 +402,7 @@ private fun OnlineLibraryView(
                 MusicStateCard(
                     icon = Icons.Rounded.Favorite,
                     title = "No Online Favorites Yet",
-                    message = "Tap the heart icon on any Open Stream track to save it here."
+                    message = "Tap the heart icon on any online track to save it here."
                 )
             }
         } else {
@@ -555,10 +416,7 @@ private fun OnlineLibraryView(
                     onToggleFavorite = { onToggleFavorite(track.id) },
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
-                    onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    onAddToPlaylist = { onAddToPlaylist(track) }
                 )
             }
         }
@@ -576,10 +434,10 @@ private fun OnlineHomeView(
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit,
     onOpenCountrySettings: () -> Unit,
     onRetry: () -> Unit,
-    onSwitchOffline: () -> Unit
+    onSwitchOffline: () -> Unit,
+    onDownloadTrack: (MusicTrack) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -640,7 +498,7 @@ private fun OnlineHomeView(
                     }
 
                     Text(
-                        text = "Stream full-length songs free via the open Audius catalog directly inside FAZA Music, or open any title in YouTube Music.",
+                        text = "Streaming open-source music via ${state.activeOnlineProviderName} • Synced lyrics via LRCLIB.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -678,9 +536,8 @@ private fun OnlineHomeView(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    downloadProgress = state.trackDownloads[track.id],
+                    onDownload = if (track.isDownloadable) ({ onDownloadTrack(track) }) else null
                 )
             }
         }
@@ -749,9 +606,8 @@ private fun OnlineHomeView(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    downloadProgress = state.trackDownloads[track.id],
+                    onDownload = if (track.isDownloadable) ({ onDownloadTrack(track) }) else null
                 )
             }
         }
@@ -770,15 +626,15 @@ private fun OnlineSearchTabView(
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit
+    onDownloadTrack: (MusicTrack) -> Unit,
+    onRetrySearch: () -> Unit,
+    onSwitchOffline: () -> Unit
 ) {
-    val quickTags = listOf("Bollywood", "Punjabi", "Hindi", "Lofi", "Pop", "Hip-Hop", "Chill", "Electronic")
-
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.searchQuery,
             onValueChange = onSearchQueryChange,
-            placeholder = { Text("Search songs, albums, artists…") },
+            placeholder = { Text("Search online music…") },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = if (state.searchQuery.isNotEmpty()) {
                 {
@@ -795,35 +651,19 @@ private fun OnlineSearchTabView(
                 .testTag("music_online_search_tab_input")
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            quickTags.forEach { tag ->
-                FilterChip(
-                    selected = state.searchQuery.equals(tag, ignoreCase = true),
-                    onClick = { onSearchQueryChange(tag) },
-                    label = { Text(tag) }
-                )
-            }
-        }
-
         if (state.searchQuery.trim().isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MusicStateCard(
-                        icon = Icons.Rounded.Search,
-                        title = "Search Online Music",
-                        message = "Find full-length songs, collections, and artists across the open Audius catalog, or tap a quick category above."
-                    )
-                }
+                MusicStateCard(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = "Search Open Source Music",
+                    message = "Search songs, playlists, and independent artists streaming free via ${state.activeOnlineProviderName}. No account or API key required.",
+                    primaryActionLabel = "Open Offline Music",
+                    onPrimaryAction = onSwitchOffline
+                )
             }
         } else {
             OnlineSearchResultsView(
@@ -836,7 +676,9 @@ private fun OnlineSearchTabView(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
-                onOpenInYouTubeMusic = onOpenInYouTubeMusic
+                onDownloadTrack = onDownloadTrack,
+                onRetrySearch = onRetrySearch,
+                onSwitchOffline = onSwitchOffline
             )
         }
     }
@@ -925,11 +767,13 @@ private fun OnlineSearchResultsView(
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit
+    onDownloadTrack: (MusicTrack) -> Unit,
+    onRetrySearch: () -> Unit,
+    onSwitchOffline: () -> Unit
 ) {
     val results = state.onlineSearchResults
     if (results.isLoading) {
-        MusicLoadingState("Searching \"${state.searchQuery}\"…")
+        MusicLoadingState("Searching for \"${state.searchQuery}\"…")
         return
     }
     if (!results.error.isNullOrBlank()) {
@@ -938,8 +782,8 @@ private fun OnlineSearchResultsView(
                 icon = Icons.Rounded.Search,
                 title = "Search Unavailable",
                 message = results.error,
-                primaryActionLabel = "Search in YouTube Music",
-                onPrimaryAction = { onOpenInYouTubeMusic(state.searchQuery, null) }
+                primaryActionLabel = "Open Offline Music",
+                onPrimaryAction = onSwitchOffline
             )
         }
         return
@@ -949,9 +793,7 @@ private fun OnlineSearchResultsView(
             MusicStateCard(
                 icon = Icons.Rounded.Search,
                 title = "No Online Matches",
-                message = "Try a different song, album, or artist name — or search directly in YouTube Music.",
-                primaryActionLabel = "Search in YouTube Music",
-                onPrimaryAction = { onOpenInYouTubeMusic(state.searchQuery, null) }
+                message = "Try a different song, album, or artist name, or switch to Offline mode."
             )
         }
         return
@@ -990,7 +832,7 @@ private fun OnlineSearchResultsView(
             item {
                 MusicSectionHeader(
                     title = "Songs",
-                    subtitle = "${results.songs.size} full-length tracks"
+                    subtitle = "${results.songs.size} tracks"
                 )
             }
             items(results.songs, key = { it.id }) { track ->
@@ -1004,9 +846,8 @@ private fun OnlineSearchResultsView(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    downloadProgress = state.trackDownloads[track.id],
+                    onDownload = if (track.isDownloadable) ({ onDownloadTrack(track) }) else null
                 )
             }
         }
@@ -1022,6 +863,7 @@ private fun OnlineAlbumDetailView(
     currentTrackId: String?,
     isPlaying: Boolean,
     favoriteIds: Set<String>,
+    trackDownloads: Map<String, MusicDownloadProgress>,
     bottomContentPadding: Dp,
     onBack: () -> Unit,
     onPlayTrack: (MusicTrack, List<MusicTrack>?) -> Unit,
@@ -1029,7 +871,7 @@ private fun OnlineAlbumDetailView(
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit
+    onDownloadTrack: (MusicTrack) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1074,36 +916,19 @@ private fun OnlineAlbumDetailView(
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (tracks.any { it.uriString.isNotBlank() }) {
-                    Button(
-                        onClick = {
-                            tracks.firstOrNull { it.uriString.isNotBlank() }?.let { onPlayTrack(it, tracks) }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Play All")
-                    }
-                }
-                OutlinedButton(
+        if (tracks.any { it.uriString.isNotBlank() }) {
+            item {
+                Button(
                     onClick = {
-                        onOpenInYouTubeMusic("${album.title} ${album.artist} album", album.externalYtMusicUrl)
+                        tracks.firstOrNull { it.uriString.isNotBlank() }?.let { onPlayTrack(it, tracks) }
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("YouTube Music", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Play All")
                 }
             }
         }
@@ -1115,11 +940,7 @@ private fun OnlineAlbumDetailView(
                 MusicStateCard(
                     icon = Icons.Rounded.Album,
                     title = "Tracks Unavailable",
-                    message = error,
-                    primaryActionLabel = "Open in YouTube Music",
-                    onPrimaryAction = {
-                        onOpenInYouTubeMusic("${album.title} ${album.artist}", album.externalYtMusicUrl)
-                    }
+                    message = error
                 )
             }
         } else {
@@ -1134,9 +955,8 @@ private fun OnlineAlbumDetailView(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    downloadProgress = trackDownloads[track.id],
+                    onDownload = if (track.isDownloadable) ({ onDownloadTrack(track) }) else null
                 )
             }
         }
@@ -1158,8 +978,7 @@ private fun OnlineArtistDetailView(
     onToggleFavorite: (String) -> Unit,
     onPlayNext: (MusicTrack) -> Unit,
     onAddToQueue: (MusicTrack) -> Unit,
-    onAddToPlaylist: (MusicTrack) -> Unit,
-    onOpenInYouTubeMusic: (String, String?) -> Unit
+    onAddToPlaylist: (MusicTrack) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1199,21 +1018,6 @@ private fun OnlineArtistDetailView(
             }
         }
 
-        item {
-            OutlinedButton(
-                onClick = {
-                    onOpenInYouTubeMusic("${artist.name} artist", artist.externalYtMusicUrl)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Open Artist in YouTube Music")
-            }
-        }
-
         if (isLoading && artist.tracks.isEmpty()) {
             item { MusicLoadingState("Loading artist tracks & albums…") }
         } else if (!error.isNullOrBlank() && artist.tracks.isEmpty() && artist.albums.isEmpty()) {
@@ -1221,11 +1025,7 @@ private fun OnlineArtistDetailView(
                 MusicStateCard(
                     icon = Icons.Rounded.Person,
                     title = "Couldn't Load Artist",
-                    message = error,
-                    primaryActionLabel = "Open in YouTube Music",
-                    onPrimaryAction = {
-                        onOpenInYouTubeMusic(artist.name, artist.externalYtMusicUrl)
-                    }
+                    message = error
                 )
             }
         }
@@ -1255,10 +1055,7 @@ private fun OnlineArtistDetailView(
                     onToggleFavorite = { onToggleFavorite(track.id) },
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
-                    onAddToPlaylist = { onAddToPlaylist(track) },
-                    onOpenInYouTubeMusic = {
-                        onOpenInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
-                    }
+                    onAddToPlaylist = { onAddToPlaylist(track) }
                 )
             }
         }

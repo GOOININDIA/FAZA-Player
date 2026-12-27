@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SettingsApplications
@@ -56,6 +56,7 @@ fun SettingsScreen(
     onOpenHwEngine: () -> Unit,
     onOpenPlayerUiSettings: () -> Unit,
     onOpenAppSettings: () -> Unit = {},
+    onOpenProfileSettings: () -> Unit = {},
     onOpenAbout: () -> Unit,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
@@ -214,6 +215,17 @@ fun SettingsScreen(
                             circularIconBadge = true,
                             onClick = onOpenAppSettings,
                             testTag = "settings_app_setting_row"
+                        )
+
+                        // Profile Setting Card (Sage Green) — Name Edit, DOB Edit & Profile Backup/Restore
+                        FreshActionCard(
+                            tone = BentoTone.SAGE_GREEN,
+                            icon = Icons.Rounded.ManageAccounts,
+                            title = stringResource(R.string.settings_profile_title),
+                            subtitle = stringResource(R.string.settings_profile_row_subtitle),
+                            circularIconBadge = true,
+                            onClick = onOpenProfileSettings,
+                            testTag = "settings_profile_setting_row"
                         )
                     }
                 }

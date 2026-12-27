@@ -30,4 +30,22 @@
     <external-files-path
         name="faza_browser_ext_downloads"
         path="Download/FAZA Browser/" />
+    <files-path
+        name="faza_extra_files"
+        path="faza_extra/" />
+    <cache-path
+        name="faza_extra_exports"
+        path="faza_extra_exports/" />
+    <cache-path
+        name="faza_extra_camera"
+        path="faza_extra_camera/" />
+    <files-path
+        name="faza_gprs_files"
+        path="faza_gprs/" />
+    <cache-path
+        name="faza_gprs_share"
+        path="faza_gprs_share/" />
+    <cache-path
+        name="faza_emi_exports"
+        path="faza_emi_exports/" />
 </paths>

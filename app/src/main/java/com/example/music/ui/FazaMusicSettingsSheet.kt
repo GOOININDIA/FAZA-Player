@@ -27,15 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.HighQuality
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -79,7 +78,6 @@ fun FazaMusicSettingsScreen(
     eqBands: List<MusicEqualizerBandInfo>,
     eqSupported: Boolean,
     hasAudioPermission: Boolean,
-    hasYtMusicSession: Boolean,
     onBack: () -> Unit,
     onUpdateDefaultMode: (MusicMode) -> Unit,
     onUpdateCountry: (MusicCountry) -> Unit,
@@ -88,15 +86,12 @@ fun FazaMusicSettingsScreen(
     onOpenEqualizer: () -> Unit,
     onPickSafFolder: () -> Unit,
     onRequestAudioPermission: () -> Unit,
-    onOpenYouTubeMusicLibrary: () -> Unit,
-    onClearYtMusicSession: () -> Unit,
     onClearHistory: () -> Unit,
     onResetSettings: () -> Unit
 ) {
     val context = LocalContext.current
     var showCountryPicker by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
-    var showClearYtSessionDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
 
     BackHandler {
@@ -135,29 +130,6 @@ fun FazaMusicSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showClearYtSessionDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearYtSessionDialog = false },
-            title = { Text("Sign Out of YouTube Music Web?") },
-            text = { Text("Clears the embedded YouTube Music web session cookies inside FAZA Music. Your saved FAZA playlists and local music remain untouched.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearYtSessionDialog = false
-                        onClearYtMusicSession()
-                    }
-                ) {
-                    Text("Sign Out")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearYtSessionDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -296,28 +268,21 @@ fun FazaMusicSettingsScreen(
                     )
                 }
 
-                // YouTube Music Account & Session
-                SettingsSectionCard(title = "YouTube Music Account & Session") {
-                    SettingsActionRow(
-                        icon = Icons.Rounded.AccountCircle,
-                        title = "Open YouTube Music Library / Sign In",
-                        subtitle = if (hasYtMusicSession) {
-                            "Google web session active in FAZA Music"
-                        } else {
-                            "Sign in directly on music.youtube.com"
-                        },
-                        onClick = onOpenYouTubeMusicLibrary
+                // Online Music Providers (read-only status)
+                SettingsSectionCard(title = "Online Music Providers") {
+                    ProviderStatusRow(
+                        name = "Audius",
+                        badge = "Active • Open Source",
+                        description = "Streams full-length open-source and independent music directly via the public Audius REST API v1. No account or API key required.",
+                        isActive = true,
+                        testTag = "provider_status_audius"
                     )
-                    SettingsActionRow(
-                        icon = Icons.Rounded.Logout,
-                        title = "Sign Out (Clear Web Session)",
-                        subtitle = "Removes embedded YouTube Music web cookies",
-                        onClick = { showClearYtSessionDialog = true }
-                    )
-                    Text(
-                        text = "Google sign-in happens directly inside the official music.youtube.com web page. FAZA Music never asks for or stores your Google password, and does not perform unauthorized third-party API sync.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ProviderStatusRow(
+                        name = "LRCLIB",
+                        badge = "Active • Lyrics",
+                        description = "Automatically loads time-synced LRC lyrics and lyrics search for Online and Offline playback via lrclib.net. Does not host or stream audio.",
+                        isActive = true,
+                        testTag = "provider_status_lrclib"
                     )
                 }
 
@@ -347,7 +312,7 @@ fun FazaMusicSettingsScreen(
                         }
                     }
                     Text(
-                        text = settings.audioQuality.description + " (Online songs stream full tracks from the open Audius catalog where available.)",
+                        text = settings.audioQuality.description,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -367,9 +332,9 @@ fun FazaMusicSettingsScreen(
                     )
                     Text(
                         text = if (eqSupported) {
-                            "Native audio engine active for Offline and Online Open Stream playback."
+                            "Native audio engine active for Offline and Online playback."
                         } else {
-                            "Applies automatically when playing Offline or Online Open Stream audio."
+                            "Applies automatically when playing Offline or Online audio."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -535,6 +500,95 @@ private fun SettingsActionRow(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderStatusRow(
+    name: String,
+    badge: String,
+    description: String,
+    isActive: Boolean,
+    testTag: String = if (isActive) "provider_status_active" else "provider_status_inactive"
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isActive) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudQueue,
+                        contentDescription = null,
+                        tint = if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (isActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -4,9 +4,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,14 +45,13 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -73,22 +81,81 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.AutoFitText
-import com.example.ui.components.BentoOrganicShape
-import com.example.ui.components.BentoTone
-import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.rememberAdaptiveMetrics
-import com.example.ui.components.rememberBentoPalette
+import com.example.ui.theme.AfacadFluxFamily
+import com.example.ui.theme.InstrumentSansFamily
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.SplineSansMonoFamily
 import com.example.vault.VaultLockState
 import com.example.vault.formatVaultLockoutDuration
 import java.security.SecureRandom
+
+private data class VaultPinPalette(
+    val isDark: Boolean,
+    val vaultBurgundy: Color,
+    val background: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val primary: Color,
+    val primaryContainer: Color,
+    val accentIcon: Color,
+    val dotFilled: Color,
+    val surfaceContainerLow: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val surfaceContainerHighest: Color,
+    val outlineVariant: Color,
+    val error: Color
+)
+
+@Composable
+private fun rememberVaultPinPalette(): VaultPinPalette {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return remember(isDark) {
+        if (isDark) {
+            VaultPinPalette(
+                isDark = true,
+                vaultBurgundy = Color(0xFF4C2432),
+                background = Color(0xFF14121B),
+                onSurface = Color(0xFFE6E0ED),
+                onSurfaceVariant = Color(0xFFD4C2C6),
+                primary = Color(0xFFFFDCE4),
+                primaryContainer = Color(0xFFF5B8CA),
+                accentIcon = Color(0xFFF5B8CA),
+                dotFilled = Color(0xFFF5B8CA),
+                surfaceContainerLow = Color(0xFF1C1A24),
+                surfaceContainer = Color(0xFF201E28),
+                surfaceContainerHigh = Color(0xFF2B2932),
+                surfaceContainerHighest = Color(0xFF36333D),
+                outlineVariant = Color(0xFF36333D),
+                error = Color(0xFFFFB4AB)
+            )
+        } else {
+            VaultPinPalette(
+                isDark = false,
+                vaultBurgundy = Color(0xFF4C2432),
+                background = Color(0xFFFDF7FF),
+                onSurface = Color(0xFF1C1A24),
+                onSurfaceVariant = Color(0xFF504447),
+                primary = Color(0xFF805060),
+                primaryContainer = Color(0xFFF5B8CA),
+                accentIcon = Color(0xFF805060),
+                dotFilled = Color(0xFF805060),
+                surfaceContainerLow = Color(0xFFF7F1FF),
+                surfaceContainer = Color(0xFFF2EBF9),
+                surfaceContainerHigh = Color(0xFFECE6F3),
+                surfaceContainerHighest = Color(0xFFE6E0ED),
+                outlineVariant = Color(0xFFD4C2C6),
+                error = Color(0xFFBA1A1A)
+            )
+        }
+    }
+}
 
 @Composable
 fun PrivateVaultLockScreen(
@@ -183,420 +250,649 @@ fun PrivateVaultLockScreen(
         }
     }
 
-    val palette = rememberVaultUiPalette()
+    val palette = rememberVaultPinPalette()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.backgroundBrush)
+            .background(palette.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .displayCutoutPadding()
-            .imePadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Photos-style Minimal Top Header
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .widthIn(max = 448.dp)
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            VaultCircularAction(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back",
-                palette = palette,
-                testTag = "vault_lock_back_button",
-                onClick = onBack
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            AutoFitText(
-                text = "Private Vault",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    letterSpacing = (-0.2).sp
-                ),
-                color = palette.inkPrimary,
-                minVisualSizeDp = 11.dp,
-                modifier = Modifier.weight(1f)
-            )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.chipBg,
-                border = BorderStroke(1.dp, palette.border),
-                shadowElevation = if (palette.isDark) 0.dp else 1.dp
+            // Top Navigation Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(14.dp)
+                    val backInteraction = remember { MutableInteractionSource() }
+                    val backPressed by backInteraction.collectIsPressedAsState()
+                    val backScale by animateFloatAsState(
+                        targetValue = if (backPressed) 0.95f else 1f,
+                        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+                        label = "vault_back_scale"
                     )
-                    AutoFitText(
-                        text = "AES-256",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.inkPrimary,
-                        minVisualSizeDp = 7.5.dp
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-            val keySize = if (metrics.isCompactHeight || metrics.isNarrowPhone) 56.dp else 68.dp
-            val rowGap = if (metrics.isCompactHeight) 10.dp else 14.dp
-            val colGap = if (metrics.isCompactHeight || metrics.isNarrowPhone) 16.dp else 22.dp
-            val containerMaxWidth = if (metrics.isTabletOrFoldable) 420.dp else 360.dp
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = containerMaxWidth)
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (metrics.isNarrowPhone) 16.dp else 24.dp,
-                            vertical = if (metrics.isCompactHeight) 12.dp else 20.dp
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                // Photos-style Layered Theme Shield Emblem
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.65f else 0.85f)),
-                    contentAlignment = Alignment.Center
-                ) {
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(palette.primary),
+                            .size(48.dp)
+                            .graphicsLayer {
+                                scaleX = backScale
+                                scaleY = backScale
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
-                            contentDescription = "Private Vault Lock",
-                            tint = palette.onPrimary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = when {
-                        isConfirmingSetup -> "Confirm 4-Digit PIN"
-                        isSetupMode -> "Create Vault PIN"
-                        isLockedOut && requirePasscodeAfterLockout -> "Private Vault Locked"
-                        !isLockedOut && requirePasscodeAfterLockout -> "Use Your Passcode"
-                        else -> "Enter Vault PIN"
-                    },
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.inkPrimary,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = when {
-                        isConfirmingSetup -> "Re-enter your 4-digit PIN to confirm"
-                        isSetupMode -> "Protect private videos, audio, photos & files with encrypted local storage"
-                        isLockedOut && requirePasscodeAfterLockout -> "Locked for 24 hours after 10 wrong attempts. Try again in ${formatVaultLockoutDuration(lockoutRemainingSeconds)}."
-                        !isLockedOut && requirePasscodeAfterLockout -> "24-hour lock complete. Use your password or passcode to unlock Private Vault."
-                        biometricReady -> "Use $biometricLabel or enter your 4-digit PIN"
-                        else -> "Unlock encrypted files hidden from public folders"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (!isLockedOut && requirePasscodeAfterLockout) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontWeight = if (!isLockedOut && requirePasscodeAfterLockout) FontWeight.Medium else FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("vault_lock_subtitle")
-                )
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                // 4-Digit PIN Dots
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.testTag("vault_pin_dots")
-                ) {
-                    repeat(4) { index ->
-                        val filled = index < enteredPin.length
-                        Box(
+                        Surface(
+                            onClick = onBack,
+                            interactionSource = backInteraction,
+                            shape = CircleShape,
+                            color = palette.surfaceContainer,
+                            border = BorderStroke(1.dp, palette.outlineVariant),
                             modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        displayedError != null -> MaterialTheme.colorScheme.error.copy(alpha = if (filled) 1f else 0.25f)
-                                        filled -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                    }
+                                .size(48.dp)
+                                .testTag("vault_lock_back_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Go back",
+                                    tint = palette.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                            }
+                        }
+                    }
+
+                    AutoFitText(
+                        text = "Private Vault",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = AfacadFluxFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp,
+                            lineHeight = 26.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = palette.onSurface,
+                        minVisualSizeDp = 12.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // AES-256 Status Pill Badge
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.surfaceContainer,
+                    border = BorderStroke(1.dp, palette.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = palette.accentIcon,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        AutoFitText(
+                            text = "AES-256",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = SplineSansMonoFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                letterSpacing = 0.4.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = palette.onSurface,
+                            minVisualSizeDp = 8.dp
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            // Main PIN Content
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
+                val keySize = if (metrics.isCompactHeight || metrics.isNarrowPhone) 56.dp else 64.dp
+                val sectionGap = if (metrics.isCompactHeight) 16.dp else 24.dp
+                val rowGap = if (metrics.isCompactHeight) 12.dp else 16.dp
 
                 Box(
-                    modifier = Modifier.heightIn(min = 40.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isAuthBusy) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (metrics.isCompactHeight) 8.dp else 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(sectionGap)
+                    ) {
+                        // Hero Security Emblem + Heading + Subtitle
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (isSetupMode) "Securing Vault…" else "Verifying PIN…",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else if (!displayedError.isNullOrBlank()) {
-                        Text(
-                            text = displayedError,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("vault_pin_error_text")
-                        )
-                    } else if (!isSetupMode && !isLockedOut && requirePasscodeAfterLockout) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                            modifier = Modifier.testTag("vault_post_lockout_passcode_notice")
-                        ) {
-                            Text(
-                                text = "Use your password or passcode to unlock",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
-                        }
-                    } else if (isConfirmingSetup) {
-                        TextButton(
-                            onClick = {
-                                firstSetupPin = null
-                                enteredPin = ""
-                                localError = null
-                                reshuffleKeypad()
+                            Box(
+                                modifier = Modifier
+                                    .size(80.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(palette.vaultBurgundy)
+                                    .border(
+                                        width = 1.dp,
+                                        color = palette.outlineVariant,
+                                        shape = RoundedCornerShape(28.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(palette.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
+                                        contentDescription = "Private Vault Lock",
+                                        tint = palette.vaultBurgundy,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
                             }
-                        ) {
-                            Text("Start Over", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isConfirmingSetup -> "Confirm 4-Digit PIN"
+                                        isSetupMode -> "Create Vault PIN"
+                                        isLockedOut && requirePasscodeAfterLockout -> "Private Vault Locked"
+                                        !isLockedOut && requirePasscodeAfterLockout -> "Use Your Passcode"
+                                        else -> "Enter Vault PIN"
+                                    },
+                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                        fontFamily = AfacadFluxFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 28.sp,
+                                        lineHeight = 34.sp,
+                                        letterSpacing = (-0.2).sp
+                                    ),
+                                    color = palette.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
 
-                // Randomized Security Numeric Keypad (anti-shoulder-surfing & anti-smudge layout)
-                val rows = listOf(
-                    shuffledDigits.subList(0, 3),
-                    shuffledDigits.subList(3, 6),
-                    shuffledDigits.subList(6, 9)
-                )
-                val bottomDigit = shuffledDigits[9]
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = palette.panel,
-                    border = BorderStroke(1.dp, palette.border),
-                    shadowElevation = if (palette.isDark) 0.dp else 3.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = if (metrics.isCompactHeight) 14.dp else 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(rowGap),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    rows.forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(colGap)) {
-                            row.forEach { digit ->
-                                PinDigitKey(
-                                    label = digit.toString(),
-                                    keySize = keySize,
-                                    enabled = !keypadDisabled,
-                                    onClick = { handleDigit(digit) }
+                                Text(
+                                    text = when {
+                                        isConfirmingSetup -> "Re-enter your 4-digit PIN to confirm"
+                                        isSetupMode -> "Protect private videos, audio, photos & files with encrypted local storage"
+                                        isLockedOut && requirePasscodeAfterLockout -> "Locked for 24 hours after 10 wrong attempts. Try again in ${formatVaultLockoutDuration(lockoutRemainingSeconds)}."
+                                        !isLockedOut && requirePasscodeAfterLockout -> "24-hour lock complete. Use your password or passcode to unlock Private Vault."
+                                        biometricReady -> "Use $biometricLabel or enter your 4-digit PIN"
+                                        else -> "Unlock encrypted files hidden from public folders"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = InstrumentSansFamily,
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        letterSpacing = 0.1.sp,
+                                        fontWeight = if (!isLockedOut && requirePasscodeAfterLockout) FontWeight.Medium else FontWeight.Normal
+                                    ),
+                                    color = if (!isLockedOut && requirePasscodeAfterLockout) {
+                                        palette.accentIcon
+                                    } else {
+                                        palette.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .widthIn(max = 320.dp)
+                                        .testTag("vault_lock_subtitle")
                                 )
                             }
                         }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(colGap),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.size(keySize),
-                            contentAlignment = Alignment.Center
+
+                        // 4-Digit PIN Indicator Pill + Live Status
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            when {
-                                !isSetupMode && biometricReady -> {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                        border = BorderStroke(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                        ),
-                                        modifier = Modifier
-                                            .size(keySize)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = !keypadDisabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                localError = null
-                                                onClearError()
-                                                onTriggerBiometric()
-                                            }
-                                            .testTag("vault_biometric_unlock_button")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Fingerprint,
-                                                contentDescription = "Unlock with $biometricLabel",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(28.dp)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.surfaceContainerLow,
+                                border = BorderStroke(1.dp, palette.outlineVariant),
+                                modifier = Modifier.testTag("vault_pin_dots")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    repeat(4) { index ->
+                                        val filled = index < enteredPin.length
+                                        val dotScale by animateFloatAsState(
+                                            targetValue = if (filled) 1.1f else 1f,
+                                            animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+                                            label = "vault_pin_dot_scale_$index"
+                                        )
+                                        val dotColor by animateColorAsState(
+                                            targetValue = when {
+                                                displayedError != null -> palette.error.copy(alpha = if (filled) 1f else 0.25f)
+                                                filled -> palette.dotFilled
+                                                else -> palette.surfaceContainerHighest
+                                            },
+                                            animationSpec = tween(durationMillis = 100),
+                                            label = "vault_pin_dot_color_$index"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .graphicsLayer {
+                                                    scaleX = dotScale
+                                                    scaleY = dotScale
+                                                }
+                                                .clip(CircleShape)
+                                                .background(dotColor)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier.heightIn(min = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    isAuthBusy -> {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = palette.accentIcon,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (isSetupMode) "Securing Vault…" else "Verifying PIN…",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = InstrumentSansFamily,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    letterSpacing = 0.2.sp
+                                                ),
+                                                color = palette.onSurfaceVariant
                                             )
                                         }
                                     }
-                                }
 
-                                !isSetupMode -> {
-                                    TextButton(
-                                        onClick = { showRecoveryDialog = true },
-                                        enabled = !isAuthBusy,
-                                        modifier = Modifier
-                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                            .testTag("vault_forgot_pin_button")
-                                    ) {
-                                        AutoFitText(
-                                            text = "Reset",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            minVisualSizeDp = 8.dp
+                                    !displayedError.isNullOrBlank() -> {
+                                        Text(
+                                            text = displayedError,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = InstrumentSansFamily,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                letterSpacing = 0.2.sp
+                                            ),
+                                            color = palette.error,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.testTag("vault_pin_error_text")
+                                        )
+                                    }
+
+                                    !isSetupMode && !isLockedOut && requirePasscodeAfterLockout -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = palette.accentIcon.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, palette.accentIcon.copy(alpha = 0.35f)),
+                                            modifier = Modifier.testTag("vault_post_lockout_passcode_notice")
+                                        ) {
+                                            Text(
+                                                text = "Use your password or passcode to unlock",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = InstrumentSansFamily,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 12.sp
+                                                ),
+                                                color = palette.accentIcon,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+
+                                    isConfirmingSetup -> {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            val remaining = 4 - enteredPin.length
+                                            val caption = when {
+                                                enteredPin.isEmpty() -> "Re-enter your 4-digit PIN"
+                                                remaining > 0 -> "$remaining ${if (remaining == 1) "digit" else "digits"} remaining"
+                                                else -> "PIN ready — tap backspace to edit"
+                                            }
+                                            Text(
+                                                text = caption,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = InstrumentSansFamily,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    letterSpacing = 0.2.sp
+                                                ),
+                                                color = palette.onSurfaceVariant
+                                            )
+                                            TextButton(
+                                                onClick = {
+                                                    firstSetupPin = null
+                                                    enteredPin = ""
+                                                    localError = null
+                                                    reshuffleKeypad()
+                                                },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Start Over",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = InstrumentSansFamily,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    ),
+                                                    color = palette.accentIcon
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    else -> {
+                                        val remaining = 4 - enteredPin.length
+                                        val caption = when {
+                                            enteredPin.isEmpty() -> if (isSetupMode) "Enter a 4-digit PIN" else "Enter your 4-digit PIN"
+                                            remaining > 0 -> "$remaining ${if (remaining == 1) "digit" else "digits"} remaining"
+                                            else -> "PIN ready — tap backspace to edit"
+                                        }
+                                        Text(
+                                            text = caption,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = InstrumentSansFamily,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                letterSpacing = 0.2.sp
+                                            ),
+                                            color = palette.onSurfaceVariant
                                         )
                                     }
                                 }
                             }
                         }
-                        PinDigitKey(
-                            label = bottomDigit.toString(),
-                            keySize = keySize,
-                            enabled = !keypadDisabled,
-                            onClick = { handleDigit(bottomDigit) }
+
+                        // Borderless Randomized Secure Keypad Grid
+                        val rows = listOf(
+                            shuffledDigits.subList(0, 3),
+                            shuffledDigits.subList(3, 6),
+                            shuffledDigits.subList(6, 9)
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        val bottomDigit = shuffledDigits[9]
+
+                        Column(
                             modifier = Modifier
-                                .size(keySize)
-                                .clip(CircleShape)
-                                .clickable(enabled = !keypadDisabled) { handleBackspace() }
-                                .testTag("vault_pin_backspace")
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(sectionGap),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                                    contentDescription = "Backspace",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(rowGap),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                rows.forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        row.forEach { digit ->
+                                            PinDigitKey(
+                                                label = digit.toString(),
+                                                keySize = keySize,
+                                                enabled = !keypadDisabled,
+                                                palette = palette,
+                                                onClick = { handleDigit(digit) }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(keySize),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        when {
+                                            !isSetupMode && biometricReady -> {
+                                                val bioInteraction = remember { MutableInteractionSource() }
+                                                val bioPressed by bioInteraction.collectIsPressedAsState()
+                                                val bioScale by animateFloatAsState(
+                                                    targetValue = if (bioPressed) 0.95f else 1f,
+                                                    animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+                                                    label = "vault_bio_scale"
+                                                )
+                                                Surface(
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        localError = null
+                                                        onClearError()
+                                                        onTriggerBiometric()
+                                                    },
+                                                    enabled = !keypadDisabled,
+                                                    interactionSource = bioInteraction,
+                                                    shape = CircleShape,
+                                                    color = palette.accentIcon.copy(alpha = 0.14f),
+                                                    border = BorderStroke(
+                                                        width = 1.dp,
+                                                        color = palette.accentIcon.copy(alpha = 0.45f)
+                                                    ),
+                                                    modifier = Modifier
+                                                        .size(keySize)
+                                                        .graphicsLayer {
+                                                            scaleX = bioScale
+                                                            scaleY = bioScale
+                                                        }
+                                                        .testTag("vault_biometric_unlock_button")
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Fingerprint,
+                                                            contentDescription = "Unlock with $biometricLabel",
+                                                            tint = palette.accentIcon,
+                                                            modifier = Modifier.size(28.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            !isSetupMode -> {
+                                                TextButton(
+                                                    onClick = { showRecoveryDialog = true },
+                                                    enabled = !isAuthBusy,
+                                                    modifier = Modifier
+                                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                        .testTag("vault_forgot_pin_button")
+                                                ) {
+                                                    AutoFitText(
+                                                        text = "Reset",
+                                                        style = MaterialTheme.typography.labelMedium.copy(
+                                                            fontFamily = InstrumentSansFamily,
+                                                            fontWeight = FontWeight.Medium
+                                                        ),
+                                                        color = palette.onSurfaceVariant,
+                                                        minVisualSizeDp = 8.dp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    PinDigitKey(
+                                        label = bottomDigit.toString(),
+                                        keySize = keySize,
+                                        enabled = !keypadDisabled,
+                                        palette = palette,
+                                        onClick = { handleDigit(bottomDigit) }
+                                    )
+
+                                    val backKeyInteraction = remember { MutableInteractionSource() }
+                                    val backKeyPressed by backKeyInteraction.collectIsPressedAsState()
+                                    val backKeyScale by animateFloatAsState(
+                                        targetValue = if (backKeyPressed) 0.95f else 1f,
+                                        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+                                        label = "vault_backspace_scale"
+                                    )
+                                    Surface(
+                                        onClick = { handleBackspace() },
+                                        enabled = !keypadDisabled,
+                                        interactionSource = backKeyInteraction,
+                                        shape = CircleShape,
+                                        color = palette.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, palette.outlineVariant),
+                                        modifier = Modifier
+                                            .size(keySize)
+                                            .graphicsLayer {
+                                                scaleX = backKeyScale
+                                                scaleY = backKeyScale
+                                            }
+                                            .testTag("vault_pin_backspace")
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                                                contentDescription = "Delete last digit",
+                                                tint = if (!keypadDisabled) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!isSetupMode && biometricReady) {
+                                TextButton(
+                                    onClick = { showRecoveryDialog = true },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("vault_forgot_pin_button")
+                                ) {
+                                    Text(
+                                        text = "Forgot PIN / Reset Vault",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = InstrumentSansFamily,
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        color = palette.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            // Privacy & Policy Pill
+                            val privacyInteraction = remember { MutableInteractionSource() }
+                            val privacyPressed by privacyInteraction.collectIsPressedAsState()
+                            val privacyScale by animateFloatAsState(
+                                targetValue = if (privacyPressed) 0.95f else 1f,
+                                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+                                label = "vault_privacy_scale"
+                            )
+                            Surface(
+                                onClick = onOpenPrivacyPolicy,
+                                interactionSource = privacyInteraction,
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.surfaceContainer,
+                                border = BorderStroke(1.dp, palette.outlineVariant),
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = privacyScale
+                                        scaleY = privacyScale
+                                    }
+                                    .heightIn(min = 48.dp)
+                                    .testTag("vault_lock_privacy_policy_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VerifiedUser,
+                                        contentDescription = stringResource(R.string.vault_privacy_policy_title),
+                                        tint = palette.accentIcon,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.vault_privacy_policy_button_label),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = InstrumentSansFamily,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            letterSpacing = 0.2.sp
+                                        ),
+                                        color = palette.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
-
-                    if (!isSetupMode && biometricReady) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        TextButton(
-                            onClick = { showRecoveryDialog = true },
-                            modifier = Modifier.testTag("vault_forgot_pin_button")
-                        ) {
-                            Text(
-                                text = "Forgot PIN / Reset Vault",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Surface(
-                        onClick = onOpenPrivacyPolicy,
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.card,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = palette.border
-                        ),
-                        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("vault_lock_privacy_policy_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PrivacyTip,
-                                contentDescription = stringResource(R.string.vault_privacy_policy_title),
-                                tint = palette.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.vault_privacy_policy_button_label),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = OutfitFontFamily),
-                                fontWeight = FontWeight.Medium,
-                                color = palette.inkSecondary
-                            )
-                        }
-                    }
-                }
                 }
             }
+
+            // Subtle Bottom Safe-Area Indicator
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(112.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.outlineVariant)
+                )
             }
         }
     }
@@ -621,33 +917,49 @@ fun PrivateVaultLockScreen(
 @Composable
 private fun PinDigitKey(
     label: String,
-    keySize: Dp = 68.dp,
+    keySize: Dp = 64.dp,
     enabled: Boolean,
+    palette: VaultPinPalette,
     onClick: () -> Unit
 ) {
-    val palette = rememberVaultUiPalette()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.95f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "vault_pin_key_scale_$label"
+    )
     Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
         shape = CircleShape,
-        color = palette.card,
+        color = palette.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = palette.border
+            color = palette.outlineVariant
         ),
-        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
         modifier = Modifier
             .size(keySize)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .testTag("vault_pin_key_$label")
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = JetBrainsMonoFamily,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) palette.inkPrimary
-                else palette.inkSecondary.copy(alpha = 0.4f)
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = AfacadFluxFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                    letterSpacing = (-0.1).sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (enabled) palette.onSurface
+                else palette.onSurfaceVariant.copy(alpha = 0.4f)
             )
         }
     }

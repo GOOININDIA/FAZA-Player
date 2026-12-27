@@ -18,12 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
@@ -40,6 +41,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -62,12 +64,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.music.data.formatMusicDownloadSpeed
 import com.example.music.model.MusicAlbum
 import com.example.music.model.MusicArtist
+import com.example.music.model.MusicDownloadProgress
 import com.example.music.model.MusicFolder
 import com.example.music.model.MusicMode
 import com.example.music.model.MusicPlaylist
 import com.example.music.model.MusicTrack
+import com.example.music.model.MusicTrackDownloadStatus
 
 internal fun formatMusicDuration(ms: Long): String {
     if (ms <= 0L) return "0:00"
@@ -252,7 +257,8 @@ internal fun MusicTrackRow(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: (() -> Unit)? = null,
-    onOpenInYouTubeMusic: (() -> Unit)? = null,
+    downloadProgress: MusicDownloadProgress? = null,
+    onDownload: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -349,6 +355,80 @@ internal fun MusicTrackRow(
                             maxLines = 1
                         )
                     }
+                    if (!track.audioQualityLabel.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = track.audioQualityLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                if (downloadProgress?.status == MusicTrackDownloadStatus.DOWNLOADING) {
+                    val fraction = downloadProgress.fraction
+                    val percentLabel = fraction?.let { "${(it * 100).toInt()}% • " }.orEmpty()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        if (fraction != null) {
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                            )
+                        }
+                        Text(
+                            text = "${percentLabel}${formatMusicDownloadSpeed(downloadProgress.speedBytesPerSec)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (track.isDownloadable && onDownload != null) {
+                IconButton(
+                    onClick = onDownload,
+                    enabled = downloadProgress?.status != MusicTrackDownloadStatus.DOWNLOADING,
+                    modifier = Modifier.testTag("music_download_btn_${track.id}")
+                ) {
+                    when (downloadProgress?.status) {
+                        MusicTrackDownloadStatus.DOWNLOADING -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        MusicTrackDownloadStatus.COMPLETED -> Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Downloaded",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        else -> Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Download authorized audio",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -408,13 +488,22 @@ internal fun MusicTrackRow(
                             }
                         )
                     }
-                    if (onOpenInYouTubeMusic != null) {
+                    if (track.isDownloadable && onDownload != null) {
                         DropdownMenuItem(
-                            text = { Text("Open in YouTube Music") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                            text = {
+                                Text(
+                                    if (downloadProgress?.status == MusicTrackDownloadStatus.COMPLETED) {
+                                        "Downloaded"
+                                    } else {
+                                        "Download"
+                                    }
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.Download, null) },
+                            enabled = downloadProgress?.status != MusicTrackDownloadStatus.DOWNLOADING,
                             onClick = {
                                 menuExpanded = false
-                                onOpenInYouTubeMusic()
+                                onDownload()
                             }
                         )
                     }

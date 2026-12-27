@@ -453,7 +453,10 @@ data class UserProfile(
     val displayName: String = "FAZA User",
     val avatarPath: String? = null,
     val avatarEmoji: String = "🤪",
-    val avatarEmojiTone: MaterialYouEmojiTone = MaterialYouEmojiTone.DYNAMIC
+    val avatarEmojiTone: MaterialYouEmojiTone = MaterialYouEmojiTone.DYNAMIC,
+    val dobIso: String? = null,
+    val dobChangesUsed: Int = 0,
+    val lastBirthdayCelebratedYear: Int = 0
 )
 
 enum class PhotosSortOption(

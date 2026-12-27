@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.lifecycle.AndroidViewModel
@@ -15,20 +14,29 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.example.music.data.FazaMusicPreferences
+import com.example.music.data.LrcLibLyrics
+import com.example.music.data.LrcLibRepository
+import com.example.music.data.LyricsUiState
 import com.example.music.data.MusicCountries
+import com.example.music.data.MusicDownloadResult
+import com.example.music.data.MusicTrackDownloader
 import com.example.music.data.OfflineMusicRepository
 import com.example.music.data.OnlineFetchResult
-import com.example.music.data.OnlineMusicRepository
+import com.example.music.data.OnlineNetworkHelper
 import com.example.music.model.AudioEffectsSupport
 import com.example.music.model.AudioQualityOption
 import com.example.music.model.MusicAlbum
 import com.example.music.model.MusicArtist
 import com.example.music.model.MusicCountry
+import com.example.music.model.MusicDownloadProgress
 import com.example.music.model.MusicEqPreset
 import com.example.music.model.MusicEqualizerBandInfo
 import com.example.music.model.MusicFolder
@@ -38,15 +46,17 @@ import com.example.music.model.MusicRepeatMode
 import com.example.music.model.MusicSearchResults
 import com.example.music.model.MusicSettings
 import com.example.music.model.MusicTrack
+import com.example.music.model.MusicTrackDownloadStatus
 import com.example.music.model.OfflineMusicTab
 import com.example.music.model.OnlineHomeContent
 import com.example.music.model.OnlineLoadState
-import com.example.music.model.OnlineMusicSource
 import com.example.music.model.OnlineMusicTab
 import com.example.music.playback.FazaMusicActionBus
 import com.example.music.playback.FazaMusicEqualizerManager
 import com.example.music.playback.FazaMusicNotificationHelper
 import com.example.music.playback.FazaStereoBalanceAudioProcessor
+import com.example.music.provider.AudiusMusicProvider
+import com.example.music.provider.OnlineMusicDataManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,12 +67,9 @@ import kotlinx.coroutines.launch
 
 data class FazaMusicUiState(
     // Dual mode & navigation
-    val activeMode: MusicMode = MusicMode.ONLINE,
-    val onlineSource: OnlineMusicSource = OnlineMusicSource.YOUTUBE_MUSIC,
+    val activeMode: MusicMode = MusicMode.OFFLINE,
     val offlineTab: OfflineMusicTab = OfflineMusicTab.HOME,
     val onlineTab: OnlineMusicTab = OnlineMusicTab.HOME,
-    val ytMusicWebUrl: String = "https://music.youtube.com",
-    val hasYtMusicCookieSession: Boolean = false,
 
     // Settings & region
     val settings: MusicSettings = MusicSettings(),
@@ -75,6 +82,7 @@ data class FazaMusicUiState(
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
     val onlineSearchResults: MusicSearchResults = MusicSearchResults(),
+    val trackDownloads: Map<String, MusicDownloadProgress> = emptyMap(),
 
     // Offline library
     val hasAudioPermission: Boolean = false,
@@ -97,6 +105,7 @@ data class FazaMusicUiState(
     val selectedOnlineArtist: MusicArtist? = null,
     val isLoadingOnlineArtist: Boolean = false,
     val onlineArtistError: String? = null,
+    val activeOnlineProviderName: String = "None",
 
     // Shared playback & library history
     val recentlyPlayed: List<MusicTrack> = emptyList(),
@@ -114,7 +123,11 @@ data class FazaMusicUiState(
     val repeatMode: MusicRepeatMode = MusicRepeatMode.ALL,
     val isShuffleEnabled: Boolean = false,
     val playbackError: String? = null,
-    val showNowPlayingSheet: Boolean = false
+    val showNowPlayingSheet: Boolean = false,
+    val lyricsState: LyricsUiState = LyricsUiState.Idle,
+    val lyricsSearchResults: List<LrcLibLyrics> = emptyList(),
+    val isSearchingLyrics: Boolean = false,
+    val lyricsSearchError: String? = null
 ) {
     val recentlyPlayedOffline: List<MusicTrack>
         get() = recentlyPlayed.filter { !it.isOnline }
@@ -141,9 +154,13 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
     private val appContext = application.applicationContext
     private val preferences = FazaMusicPreferences(appContext)
     private val offlineRepository = OfflineMusicRepository(appContext)
-    private val onlineRepository = OnlineMusicRepository(appContext, preferences)
+    private val onlineDataManager = OnlineMusicDataManager(
+        providers = listOf(AudiusMusicProvider(appContext))
+    )
+    private val trackDownloader = MusicTrackDownloader(appContext)
     private val notificationHelper = FazaMusicNotificationHelper(appContext)
     private val equalizerManager = FazaMusicEqualizerManager()
+    private val lrcLibRepository = LrcLibRepository()
 
     @OptIn(UnstableApi::class)
     private val balanceAudioProcessor = FazaStereoBalanceAudioProcessor()
@@ -167,7 +184,20 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
                     .build()
             }
         }
-    ).build().apply {
+    )
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(
+                DefaultDataSource.Factory(
+                    appContext,
+                    DefaultHttpDataSource.Factory()
+                        .setUserAgent("FAZA-Music/1.9 (Android; Audius Open Music Client)")
+                        .setAllowCrossProtocolRedirects(true)
+                        .setConnectTimeoutMs(12_000)
+                        .setReadTimeoutMs(15_000)
+                )
+            )
+        )
+        .build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -188,6 +218,8 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
                         _uiState.update { it.copy(isBuffering = true) }
                     }
                     Player.STATE_READY -> {
+                        onlineRetryCount = 0
+                        retryJob?.cancel()
                         val currentSettings = _uiState.value.settings
                         val eqOk = equalizerManager.attachToSession(audioSessionId)
                         applyAllAudioEffects(currentSettings)
@@ -214,12 +246,43 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val track = _uiState.value.currentTrack
+                if (track?.isOnline == true && OnlineNetworkHelper.isNetworkAvailable(appContext) && onlineRetryCount < 1) {
+                    onlineRetryCount += 1
+                    _uiState.update { it.copy(isBuffering = true, playbackError = null) }
+                    retryJob?.cancel()
+                    retryJob = viewModelScope.launch {
+                        delay(600L)
+                        val refreshed = runCatching { onlineDataManager.resolveFreshTrack(track) }.getOrNull()
+                        val targetUri = refreshed?.uriString?.takeIf { it.isNotBlank() } ?: track.uriString
+                        if (refreshed != null && refreshed.uriString != track.uriString && refreshed.uriString.isNotBlank()) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    currentTrack = state.currentTrack?.let { cur ->
+                                        if (cur.id == track.id) cur.copy(uriString = refreshed.uriString) else cur
+                                    },
+                                    queue = state.queue.map { q ->
+                                        if (q.id == track.id) q.copy(uriString = refreshed.uriString) else q
+                                    }
+                                )
+                            }
+                        }
+                        runCatching {
+                            exoPlayer.stop()
+                            exoPlayer.clearMediaItems()
+                            exoPlayer.setMediaItem(MediaItem.fromUri(targetUri))
+                            exoPlayer.prepare()
+                            exoPlayer.play()
+                        }
+                    }
+                    return
+                }
                 _uiState.update {
                     it.copy(
                         isPlaying = false,
                         isBuffering = false,
-                        playbackError = if (it.currentTrack?.isOnline == true) {
-                            "Online stream unavailable right now. Please try another track or open in YouTube Music."
+                        playbackError = if (track?.isOnline == true) {
+                            "Online stream unavailable right now. Please try another track."
                         } else {
                             "Could not play this local audio file."
                         }
@@ -232,11 +295,14 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var progressJob: Job? = null
     private var searchJob: Job? = null
+    private var retryJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var lyricsSearchJob: Job? = null
+    private var onlineRetryCount: Int = 0
 
     init {
         val savedSettings = preferences.loadSettings()
         val lastMode = preferences.loadLastMode()
-        val savedOnlineSource = preferences.loadOnlineSource()
         val country = MusicCountries.byCode(savedSettings.countryCode)
         val favorites = preferences.loadFavoriteIds()
         val safUris = preferences.loadSafFolderUris()
@@ -247,8 +313,6 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update {
             it.copy(
                 activeMode = lastMode,
-                onlineSource = savedOnlineSource,
-                hasYtMusicCookieSession = false,
                 settings = savedSettings,
                 selectedCountry = country,
                 favoriteIds = favorites,
@@ -258,7 +322,8 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
                 userPlaylists = userPlaylists,
                 hasAudioPermission = offlineRepository.hasAudioPermission(),
                 eqBands = equalizerManager.getBands(savedSettings),
-                audioEffectsSupport = equalizerManager.support
+                audioEffectsSupport = equalizerManager.support,
+                activeOnlineProviderName = onlineDataManager.activeProvider?.displayName ?: "None"
             )
         }
         applyAllAudioEffects(savedSettings)
@@ -302,96 +367,7 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setOnlineTab(tab: OnlineMusicTab) {
-        _uiState.update { state ->
-            val nextUrl = if (state.onlineSource == OnlineMusicSource.YOUTUBE_MUSIC) {
-                ytMusicUrlForTab(tab, state.searchQuery)
-            } else {
-                state.ytMusicWebUrl
-            }
-            state.copy(
-                onlineTab = tab,
-                ytMusicWebUrl = nextUrl
-            )
-        }
-    }
-
-    fun setOnlineSource(source: OnlineMusicSource) {
-        if (_uiState.value.onlineSource == source) return
-        preferences.saveOnlineSource(source)
-        if (source == OnlineMusicSource.YOUTUBE_MUSIC && exoPlayer.isPlaying) {
-            exoPlayer.pause()
-            syncNotification()
-        }
-        _uiState.update { state ->
-            state.copy(
-                onlineSource = source,
-                isSearchActive = if (source == OnlineMusicSource.YOUTUBE_MUSIC) false else state.isSearchActive,
-                searchQuery = if (source == OnlineMusicSource.YOUTUBE_MUSIC) "" else state.searchQuery,
-                onlineSearchResults = if (source == OnlineMusicSource.YOUTUBE_MUSIC) MusicSearchResults() else state.onlineSearchResults,
-                ytMusicWebUrl = if (source == OnlineMusicSource.YOUTUBE_MUSIC) {
-                    ytMusicUrlForTab(state.onlineTab, "")
-                } else state.ytMusicWebUrl,
-                hasYtMusicCookieSession = hasYouTubeMusicCookie()
-            )
-        }
-        if (source == OnlineMusicSource.OPEN_STREAM && _uiState.value.onlineHome.trendingSongs.isEmpty()) {
-            refreshOnlineMusic(force = false)
-        }
-    }
-
-    fun openYouTubeMusicWeb(url: String = "https://music.youtube.com", tab: OnlineMusicTab? = null) {
-        preferences.saveLastMode(MusicMode.ONLINE)
-        preferences.saveOnlineSource(OnlineMusicSource.YOUTUBE_MUSIC)
-        if (exoPlayer.isPlaying) {
-            exoPlayer.pause()
-            syncNotification()
-        }
-        _uiState.update { state ->
-            state.copy(
-                activeMode = MusicMode.ONLINE,
-                onlineSource = OnlineMusicSource.YOUTUBE_MUSIC,
-                onlineTab = tab ?: state.onlineTab,
-                ytMusicWebUrl = url,
-                isSearchActive = false,
-                selectedOnlineAlbum = null,
-                selectedOnlineArtist = null,
-                hasYtMusicCookieSession = hasYouTubeMusicCookie()
-            )
-        }
-    }
-
-    fun clearYouTubeMusicWebSession() {
-        runCatching {
-            val cm = CookieManager.getInstance()
-            cm.removeAllCookies(null)
-            cm.flush()
-        }
-        _uiState.update { it.copy(hasYtMusicCookieSession = false) }
-        Toast.makeText(appContext, "YouTube Music web session cleared", Toast.LENGTH_SHORT).show()
-    }
-
-    fun refreshYouTubeMusicSessionHint() {
-        _uiState.update { it.copy(hasYtMusicCookieSession = hasYouTubeMusicCookie()) }
-    }
-
-    private fun hasYouTubeMusicCookie(): Boolean = runCatching {
-        val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
-        cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=") || cookies.contains("LOGIN_INFO=")
-    }.getOrDefault(false)
-
-    private fun ytMusicUrlForTab(tab: OnlineMusicTab, query: String): String = when (tab) {
-        OnlineMusicTab.HOME -> "https://music.youtube.com"
-        OnlineMusicTab.ALBUM -> "https://music.youtube.com/explore"
-        OnlineMusicTab.ARTIST -> "https://music.youtube.com/explore"
-        OnlineMusicTab.SEARCH -> {
-            val trimmed = query.trim()
-            if (trimmed.isNotEmpty()) {
-                "https://music.youtube.com/search?q=${Uri.encode(trimmed)}"
-            } else {
-                "https://music.youtube.com/explore"
-            }
-        }
-        OnlineMusicTab.LIBRARY -> "https://music.youtube.com/library"
+        _uiState.update { it.copy(onlineTab = tab) }
     }
 
     fun setSearchActive(active: Boolean) {
@@ -418,13 +394,112 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(onlineSearchResults = MusicSearchResults()) }
                 return
             }
-            searchJob = viewModelScope.launch {
-                _uiState.update {
-                    it.copy(onlineSearchResults = it.onlineSearchResults.copy(query = trimmed, isLoading = true, error = null))
+            triggerOnlineSearch(trimmed, debounceMs = 420L)
+        }
+    }
+
+    fun retryOnlineSearch() {
+        val query = _uiState.value.searchQuery.trim()
+        if (query.isEmpty()) return
+        triggerOnlineSearch(query, debounceMs = 0L)
+    }
+
+    private fun triggerOnlineSearch(
+        query: String,
+        debounceMs: Long
+    ) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    onlineSearchResults = it.onlineSearchResults.copy(
+                        query = query,
+                        isLoading = true,
+                        error = null
+                    )
+                )
+            }
+            if (debounceMs > 0L) {
+                delay(debounceMs)
+            }
+            val results = onlineDataManager.search(
+                query = query,
+                countryCode = _uiState.value.selectedCountry.code
+            )
+            _uiState.update { it.copy(onlineSearchResults = results) }
+        }
+    }
+
+    fun downloadTrack(track: MusicTrack) {
+        if (!track.isDownloadable) {
+            Toast.makeText(appContext, "Download not authorized for this source.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val existing = _uiState.value.trackDownloads[track.id]
+        if (existing?.status == MusicTrackDownloadStatus.DOWNLOADING) {
+            Toast.makeText(appContext, "Download already in progress.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        _uiState.update { state ->
+            state.copy(
+                trackDownloads = state.trackDownloads + (
+                    track.id to MusicDownloadProgress(
+                        trackId = track.id,
+                        status = MusicTrackDownloadStatus.DOWNLOADING
+                    )
+                )
+            )
+        }
+        viewModelScope.launch {
+            val result = trackDownloader.downloadTrack(
+                track = track,
+                safFolderUris = _uiState.value.safFolderUris,
+                onProgress = { progress ->
+                    _uiState.update { state ->
+                        state.copy(trackDownloads = state.trackDownloads + (track.id to progress))
+                    }
                 }
-                delay(420L)
-                val results = onlineRepository.searchOnline(trimmed, _uiState.value.selectedCountry.code)
-                _uiState.update { it.copy(onlineSearchResults = results) }
+            )
+            when (result) {
+                is MusicDownloadResult.Success -> {
+                    Toast.makeText(
+                        appContext,
+                        "Saved \"${result.displayName}\" to ${result.savedLocation}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    scanLocalMusic()
+                }
+                is MusicDownloadResult.AlreadyExists -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            trackDownloads = state.trackDownloads + (
+                                track.id to MusicDownloadProgress(
+                                    trackId = track.id,
+                                    status = MusicTrackDownloadStatus.COMPLETED
+                                )
+                            )
+                        )
+                    }
+                    Toast.makeText(
+                        appContext,
+                        "Already downloaded: ${result.displayName}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is MusicDownloadResult.Failure -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            trackDownloads = state.trackDownloads + (
+                                track.id to MusicDownloadProgress(
+                                    trackId = track.id,
+                                    status = MusicTrackDownloadStatus.FAILED,
+                                    errorMessage = result.message
+                                )
+                            )
+                        )
+                    }
+                    Toast.makeText(appContext, result.message, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -459,8 +534,15 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun addSafFolder(treeUri: Uri) {
         runCatching {
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-            appContext.contentResolver.takePersistableUriPermission(treeUri, flags)
+            val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            appContext.contentResolver.takePersistableUriPermission(treeUri, rwFlags)
+        }.onFailure {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
         }
         val updated = _uiState.value.safFolderUris + treeUri.toString()
         preferences.saveSafFolderUris(updated)
@@ -479,7 +561,7 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         val countryCode = _uiState.value.selectedCountry.code
         viewModelScope.launch {
             _uiState.update { it.copy(onlineLoadState = OnlineLoadState.Loading) }
-            when (val result = onlineRepository.fetchHomeContent(countryCode, forceRefresh = force)) {
+            when (val result = onlineDataManager.fetchHomeContent(countryCode, forceRefresh = force)) {
                 is OnlineFetchResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -513,7 +595,7 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         }
         if (album.tracks.isNotEmpty()) return
         viewModelScope.launch {
-            when (val res = onlineRepository.fetchAlbumTracks(album.id, _uiState.value.selectedCountry.code)) {
+            when (val res = onlineDataManager.fetchAlbumTracks(album.id, _uiState.value.selectedCountry.code)) {
                 is OnlineFetchResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -555,7 +637,7 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         viewModelScope.launch {
-            when (val res = onlineRepository.fetchArtistDetail(artist, _uiState.value.selectedCountry.code)) {
+            when (val res = onlineDataManager.fetchArtistDetails(artist, _uiState.value.selectedCountry.code)) {
                 is OnlineFetchResult.Success -> {
                     _uiState.update {
                         it.copy(
@@ -587,10 +669,6 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openInYouTubeMusic(query: String, directUrl: String? = null) {
-        OnlineMusicRepository.openInYouTubeMusic(appContext, query, directUrl)
-    }
-
     fun setShowNowPlayingSheet(show: Boolean) {
         _uiState.update { it.copy(showNowPlayingSheet = show) }
     }
@@ -600,10 +678,10 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update {
                 it.copy(
                     currentTrack = track,
-                    playbackError = "Direct stream unavailable — opening official YouTube Music link."
+                    playbackError = "Direct stream unavailable for this track."
                 )
             }
-            openInYouTubeMusic("${track.title} ${track.artist}", track.externalYtMusicUrl)
+            Toast.makeText(appContext, "Stream unavailable for this track", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -652,6 +730,8 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
 
+        onlineRetryCount = 0
+        retryJob?.cancel()
         runCatching {
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
@@ -660,6 +740,7 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
             exoPlayer.play()
         }
         syncNotification()
+        fetchLyricsForTrack(recordedTrack)
     }
 
     fun togglePlayPause() {
@@ -679,6 +760,28 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
         _uiState.update { it.copy(currentPositionMs = positionMs.coerceAtLeast(0L)) }
         syncNotification()
+    }
+
+    fun stopPlayback() {
+        retryJob?.cancel()
+        runCatching {
+            exoPlayer.stop()
+            exoPlayer.seekTo(0L)
+        }
+        notificationHelper.cancel()
+        _uiState.update {
+            it.copy(
+                isPlaying = false,
+                isBuffering = false,
+                currentPositionMs = 0L,
+                playbackError = null
+            )
+        }
+    }
+
+    fun retryCurrentTrack() {
+        val current = _uiState.value.currentTrack ?: return
+        playTrack(current, _uiState.value.queue.ifEmpty { null })
     }
 
     fun playNext() {
@@ -1104,11 +1207,102 @@ class FazaMusicViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun fetchLyricsForTrack(track: MusicTrack) {
+        lyricsJob?.cancel()
+        lyricsSearchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                lyricsState = LyricsUiState.Loading,
+                lyricsSearchResults = emptyList(),
+                isSearchingLyrics = false,
+                lyricsSearchError = null
+            )
+        }
+        lyricsJob = viewModelScope.launch {
+            val result = lrcLibRepository.fetchLyricsForTrack(
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                durationMs = track.durationMs
+            )
+            _uiState.update { it.copy(lyricsState = result) }
+        }
+    }
+
+    fun refreshCurrentLyrics() {
+        val current = _uiState.value.currentTrack ?: return
+        fetchLyricsForTrack(current)
+    }
+
+    fun searchLyrics(query: String) {
+        lyricsSearchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            _uiState.update {
+                it.copy(
+                    lyricsSearchResults = emptyList(),
+                    isSearchingLyrics = false,
+                    lyricsSearchError = null
+                )
+            }
+            return
+        }
+        lyricsSearchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isSearchingLyrics = true, lyricsSearchError = null) }
+            delay(380L)
+            val result = lrcLibRepository.searchLyrics(trimmed)
+            result.fold(
+                onSuccess = { list ->
+                    _uiState.update {
+                        it.copy(
+                            lyricsSearchResults = list,
+                            isSearchingLyrics = false,
+                            lyricsSearchError = null
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSearchingLyrics = false,
+                            lyricsSearchError = err.localizedMessage ?: "Failed to search LRCLIB."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun selectLyricsResult(lyrics: LrcLibLyrics) {
+        _uiState.update {
+            it.copy(
+                lyricsState = LyricsUiState.Loaded(lyrics),
+                lyricsSearchResults = emptyList(),
+                isSearchingLyrics = false,
+                lyricsSearchError = null
+            )
+        }
+    }
+
+    fun clearLyricsSearch() {
+        lyricsSearchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                lyricsSearchResults = emptyList(),
+                isSearchingLyrics = false,
+                lyricsSearchError = null
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         FazaMusicActionBus.listener = null
         progressJob?.cancel()
         searchJob?.cancel()
+        retryJob?.cancel()
+        lyricsJob?.cancel()
+        lyricsSearchJob?.cancel()
         equalizerManager.release()
         notificationHelper.release()
         exoPlayer.release()

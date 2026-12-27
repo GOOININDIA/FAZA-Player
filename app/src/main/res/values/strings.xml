@@ -52,7 +52,7 @@
     <string name="gesture_tutorial_start_watching">Start Watching</string>
     <string name="gesture_tutorial_next">Next</string>
     <string name="gesture_tutorial_settings_title">Interactive Gesture Guide</string>
-    <string name="gesture_tutorial_settings_subtitle" formatted="false">Practice brightness, volume, seek, double-tap, pinch zoom (100%–300%) &amp; 2× speed</string>
+    <string name="gesture_tutorial_settings_subtitle" formatted="false">Practice brightness, volume (200%), seek, Tap-to-Hide, double-tap, pinch zoom (100%–300%) &amp; 0.5×–5× speed</string>
     <string name="gesture_tutorial_settings_cta">Practice</string>
     <string name="channel_font_style_title">Font Style</string>
     <string name="channel_colour_options_title">Channel Name Colour</string>
@@ -75,42 +75,18 @@
     <string name="profile_tools_group_title">Tools &amp; Utilities</string>
     <string name="profile_normal_calculator_title">Normal Calculator</string>
     <string name="profile_normal_calculator_subtitle">Standard arithmetic, percentage &amp; quick history</string>
-    <string name="profile_emi_calculator_title">EMI Calculator</string>
-    <string name="profile_emi_calculator_subtitle">Monthly loan EMI, interest chart &amp; optional IRR</string>
-    <string name="emi_irr_title">Internal Rate of Return (IRR)</string>
-    <string name="emi_irr_optional_badge">Optional</string>
-    <string name="emi_irr_inactive_subtitle">Turn on to replace Annual Interest Rate with IRR</string>
-    <string name="emi_irr_active_subtitle">Active — Annual Interest Rate is off &amp; replaced by IRR</string>
-    <string name="emi_irr_mode_badge">IRR Mode</string>
-    <string name="emi_irr_disbursed_short">Disbursed</string>
-    <string name="emi_irr_rate_label" formatted="false">Internal Rate of Return (% p.a.)</string>
-    <string name="emi_irr_processing_fee_pct" formatted="false">Processing Fee (% optional)</string>
-    <string name="emi_irr_processing_fee_amt">Processing Fee (%1$s optional)</string>
-    <string name="emi_irr_effective_short">IRR</string>
-    <string name="emi_irr_nominal_annual">Flat Rate</string>
-    <string name="emi_irr_monthly_rate">Monthly Rate</string>
-    <string name="emi_irr_net_disbursed">Loan Amount</string>
-    <string name="emi_irr_credit_cost">Interest</string>
-    <string name="emi_down_payment_label">Down Payment (%1$s optional)</string>
-    <string name="emi_down_payment_title">Down Payment</string>
-    <string name="emi_margin_money_title">Margin Money</string>
-    <string name="emi_margin_money_auto_formula">Auto: Down Payment − Processing Fee</string>
-    <string name="emi_margin_money_fee_exceeds">Processing fee exceeds down payment</string>
-    <string name="emi_ltv_title">Loan to Value</string>
-    <string name="emi_asset_price_label">Asset / Loan Amount (%1$s)</string>
-    <string name="emi_irr_breakdown_heading">Loan &amp; IRR Breakdown</string>
-    <string name="emi_your_emi_is">Your EMI is</string>
-    <string name="emi_per_month">per Month</string>
-    <string name="emi_installments_subtitle">for %1$d monthly installments</string>
-    <string name="emi_total_payable">Total Payable</string>
-    <string name="emi_reset_defaults">Reset Defaults</string>
+    <string name="work_emi_calculator_title">FAZA EMI</string>
+    <string name="work_emi_calculator_subtitle">Standard EMI, IRR Rate &amp; Flat / Reducing calculators</string>
+    <string name="emi_mod_menu_title">FAZA EMI</string>
+    <string name="emi_mod_menu_subtitle">Choose a loan calculator</string>
+    <string name="emi_mod_menu_section">Financial Calculators</string>
+    <string name="emi_mod_standard_title">EMI Calculator</string>
+    <string name="emi_mod_standard_desc">Monthly loan EMI, processing fee &amp; repayment schedule</string>
+    <string name="emi_mod_irr_title">IRR Rate EMI Calculator</string>
+    <string name="emi_mod_irr_desc">Actual monthly &amp; annualized IRR from cash flows</string>
+    <string name="emi_mod_flat_reducing_title">Flat / Reducing EMI Calculator</string>
+    <string name="emi_mod_flat_reducing_desc">Compare Flat Rate &amp; Reducing Balance loan EMIs</string>
     <string name="emi_currency_label">Currency</string>
-    <string name="emi_loan_amount_label">Loan Amount</string>
-    <string name="emi_interest_rate_label" formatted="false">Annual Interest Rate (% p.a.)</string>
-    <string name="emi_tenure_years_label">Tenure (Years)</string>
-    <string name="emi_tenure_months_label">Tenure (Months)</string>
-    <string name="emi_unit_yr">Yr</string>
-    <string name="emi_unit_mo">Mo</string>
     <string name="emi_currency_inr" translatable="false">INR</string>
     <string name="emi_currency_bdt" translatable="false">BDT</string>
     <string name="emi_currency_usd" translatable="false">USD</string>
@@ -169,11 +145,10 @@
     <string name="age_turning_format">Turns %1$d</string>
     <string name="age_copy_summary">Copy Summary</string>
     <string name="widget_tools_label">Tools &amp; Utilities</string>
-    <string name="widget_tools_description">Quick access to Calendar, Normal Calculator, EMI, GST &amp; Age Calculator from your home screen</string>
-    <string name="widget_tools_default_date">Calendar • Calc • EMI • GST • Age</string>
+    <string name="widget_tools_description">Quick access to Calendar, Normal Calculator, GST &amp; Age Calculator from your home screen</string>
+    <string name="widget_tools_default_date">Calendar • Calc • GST • Age</string>
     <string name="widget_tool_calendar">Calendar</string>
     <string name="widget_tool_calc">Calc</string>
-    <string name="widget_tool_emi">EMI</string>
     <string name="widget_tool_gst">GST</string>
     <string name="widget_tool_age">Age</string>
     <string name="widget_add_button">Widget</string>
@@ -195,7 +170,7 @@
     <string name="slide_bar_rescan_videos_title">Rescan Video Library</string>
     <string name="slide_bar_rescan_videos_subtitle">Refresh folders from device storage</string>
     <string name="slide_bar_tools_title">Tools &amp; Utilities</string>
-    <string name="slide_bar_tools_subtitle">Calendar, Calculator, EMI &amp; GST</string>
+    <string name="slide_bar_tools_subtitle">Calendar, Calculator, GST &amp; Age</string>
     <string name="slide_bar_player_ui_title">Player UI &amp; Break Studio</string>
     <string name="slide_bar_player_ui_subtitle">Overlays, gestures &amp; mindful breaks</string>
     <string name="slide_bar_about_title">About &amp; Update</string>
@@ -258,9 +233,9 @@
     <string name="video_eq_toast_enabled">EQ: %1$s</string>
     <string name="video_eq_toast_disabled">Equalizer Off</string>
     <string name="app_guide_title">Application Guide</string>
-    <string name="app_guide_card_subtitle">Themes, Continue Playing, gestures, EQ, updates, UPI &amp; tools</string>
+    <string name="app_guide_card_subtitle">Audius music, FAZA EMI, FAZA GPRS, Profile &amp; DOB, gestures, EQ &amp; tools</string>
     <string name="app_guide_header_subtitle">FAZA Player %1$s • Complete Walkthrough</string>
-    <string name="app_guide_search_hint">Search themes, gestures, EQ, updates, UPI, tools…</string>
+    <string name="app_guide_search_hint">Search Audius, EMI, GPRS, DOB, birthday, gestures, EQ…</string>
     <string name="app_guide_clear_search">Clear search</string>
     <string name="app_guide_gestures_quick_title">Quick Playback Gestures</string>
     <string name="app_guide_no_results_title">No matching guide topics</string>
@@ -997,6 +972,27 @@
     <string name="browser_notif_download_complete_body">%1$s saved to %2$s</string>
     <string name="browser_notif_download_failed_title">Download Failed</string>
     <string name="browser_notif_download_failed_body">Could not finish downloading %1$s</string>
+    <string name="browser_notif_progress_channel_name">Active Download Progress</string>
+    <string name="browser_notif_progress_channel_desc">Silent live speed, percentage, and remaining time updates for active downloads</string>
+    <string name="browser_settings_downloads_title">Downloads</string>
+    <string name="browser_settings_download_acceleration">Download Acceleration</string>
+    <string name="browser_settings_download_acceleration_desc">Automatic uses smart parallel segments when supported</string>
+    <string name="browser_settings_parallel_downloads">Parallel Downloads</string>
+    <string name="browser_settings_parallel_downloads_desc">Split large resumable files into multi-connection segments</string>
+    <string name="browser_settings_max_simultaneous">Maximum Simultaneous Downloads</string>
+    <string name="browser_settings_wifi_only">Wi-Fi Only Downloads</string>
+    <string name="browser_settings_wifi_only_desc">Pause queued downloads automatically on mobile data</string>
+    <string name="browser_settings_show_speed">Show Download Speed</string>
+    <string name="browser_settings_show_speed_desc">Display live KB/s or MB/s and average speed</string>
+    <string name="browser_settings_show_eta">Show Remaining Time</string>
+    <string name="browser_settings_show_eta_desc">Display dynamic estimated completion time (ETA)</string>
+    <string name="browser_download_section_downloading">Downloading</string>
+    <string name="browser_download_section_paused">Paused</string>
+    <string name="browser_download_section_failed">Failed</string>
+    <string name="browser_download_section_completed">Completed</string>
+    <string name="browser_download_duplicate_error">This file is already in your active downloads</string>
+    <string name="browser_download_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="browser_download_insufficient_storage">Not enough storage space available for this download</string>
 
     <!-- FAZA Browser Ads Block -->
     <string name="browser_adblock_section_title">Ads Block</string>
@@ -1070,7 +1066,6 @@
     <string name="faza_music_tab_folder">Folder</string>
     <string name="faza_music_settings_title">FAZA Music Settings</string>
     <string name="faza_music_country_title">Online Music Country / Region</string>
-    <string name="faza_music_open_ytmusic">Open in YouTube Music</string>
     <string name="faza_music_preview_badge">Preview</string>
     <string name="browser_default_section_title">Default Browser</string>
     <string name="browser_default_status_faza">FAZA Browser is your device\'s default browser.</string>
@@ -1083,4 +1078,66 @@
     <string name="browser_default_pref_faza_saved">Links will now open in FAZA Browser.</string>
     <string name="browser_default_pref_other_saved">Links will open in your other browser.</string>
     <string name="browser_default_system_unavailable">Default browser settings are unavailable on this device.</string>
+
+    <!-- FAZA Extra -->
+    <string name="work_faza_extra_title">FAZA Extra</string>
+    <string name="work_faza_extra_subtitle">PDF to Excel &amp; Word, Office to PDF, OCR &amp; Editor</string>
+
+    <!-- FAZA GPRS -->
+    <string name="work_faza_gprs_title">FAZA GPRS</string>
+    <string name="work_faza_gprs_subtitle">GPS Map Camera, Live Templates, Stamps &amp; Field Log</string>
+    <string name="gprs_back_desc">Back</string>
+    <string name="gprs_capture_desc">Capture GPS Photo</string>
+    <string name="gprs_switch_camera_desc">Switch camera</string>
+    <string name="gprs_flash_desc">Toggle flash mode</string>
+    <string name="gprs_gallery_desc">Open GPS gallery</string>
+    <string name="gprs_templates_desc">Choose template</string>
+    <string name="gprs_map_desc">Open live GPS map</string>
+    <string name="gprs_settings_desc">Open FAZA GPRS settings</string>
+    <string name="gprs_privacy_info">All captured photos, custom templates, favourites, and location history stay strictly on your device. Location is read only while FAZA GPRS is open. Map tiles, address search, and weather use keyless HTTPS services when online.</string>
+
+    <!-- Profile DOB & Automatic Birthday Wishes -->
+    <string name="dob_section_title">DOB (Date of Birth)</string>
+    <string name="dob_not_set">Date of Birth not set</string>
+    <string name="dob_prompt_subtitle">Add your DOB to receive automatic birthday wishes</string>
+    <string name="dob_today_is_birthday">Today is your special day! \uD83C\uDF82</string>
+    <string name="dob_tomorrow_birthday">Your birthday is tomorrow!</string>
+    <string name="dob_days_until">Next birthday in %1$d days</string>
+    <string name="dob_changes_used_format">%1$d/%2$d changes used</string>
+    <string name="dob_remaining_changes_format">%1$d changes remaining</string>
+    <string name="dob_limit_reached_message">You have reached the maximum limit of 5 DOB changes.</string>
+    <string name="dob_add_cta">Add DOB</string>
+    <string name="dob_edit_cta">Edit</string>
+    <string name="dob_save_cta">Save</string>
+    <string name="dob_celebrate_cta">Celebrate</string>
+    <string name="dob_local_storage_note">Private &amp; server-free • Backed up on device. Manage backup in Settings.</string>
+    <string name="dob_backup_cta">Backup DOB</string>
+    <string name="dob_restore_cta">Restore</string>
+    <string name="settings_section_privacy_backup">PRIVACY &amp; BACKUP</string>
+    <string name="settings_dob_backup_title">DOB Device Backup</string>
+    <string name="settings_dob_backup_subtitle_set">Saved DOB: %1$s (%2$d/%3$d changes used). Export or restore privately without any server.</string>
+    <string name="settings_dob_backup_subtitle_empty">Private server-free backup &amp; restore for your Date of Birth and change counter.</string>
+    <string name="settings_profile_title">Profile Setting</string>
+    <string name="settings_profile_row_subtitle">Edit name, DOB &amp; private profile backup or restore</string>
+    <string name="settings_profile_screen_subtitle">Manage name, Date of Birth &amp; device backup</string>
+    <string name="settings_profile_name_section">PROFILE NAME</string>
+    <string name="settings_profile_name_hint">Shown in your Profile and birthday wishes</string>
+    <string name="settings_profile_backup_title">Profile Backup (Name &amp; DOB)</string>
+    <string name="settings_profile_backup_subtitle">Export or restore your Name, DOB, and change counter privately on device — no server used.</string>
+    <string name="profile_backup_cta">Backup Profile</string>
+    <string name="dob_confirm_update_title">Update Date of Birth?</string>
+    <string name="dob_confirm_update_body">Set DOB to %1$s? This will count as change %2$d of %3$d.</string>
+    <string name="dob_confirm_update_warning">After saving, you will have %1$d DOB change(s) remaining.</string>
+    <string name="dob_update_confirm_cta">Update DOB</string>
+    <string name="birthday_wish_message">Wishing you a day filled with happiness, love and endless memories. Have an amazing year ahead!</string>
+    <string name="birthday_turning_age">Turning %1$d today!</string>
+    <string name="birthday_dismiss_cta">Thank You &amp; Celebrate</string>
+    <string name="faza_v2_eyebrow">NEXT-GEN MAJOR RELEASE</string>
+    <string name="faza_v2_title">FAZA PLAYER 2.0</string>
+    <string name="faza_v2_coming_soon">🚀 COMING SOON</string>
+    <string name="faza_v2_tagline">SOMETHING CRAZY WILL SOON!</string>
+    <string name="faza_v2_version_code">Version Code: v1.0.0</string>
+    <string name="faza_v2_build_type">Build Type: RELEASE BUILD</string>
+    <string name="faza_v2_tap_hint">Stay tuned — the next-gen release isn\'t available to download yet.</string>
+    <string name="faza_v2_card_cd">FAZA Player 2.0 Coming Soon announcement. Something crazy will soon. Version Code v1.0.0, Release Build. Tap for animation.</string>
 </resources>

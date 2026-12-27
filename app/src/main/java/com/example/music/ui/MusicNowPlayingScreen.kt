@@ -2,6 +2,7 @@ package com.example.music.ui
 
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -38,14 +39,15 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.music.data.LrcLibRepository
+import com.example.music.data.LyricsUiState
 import com.example.music.model.MusicRepeatMode
 import com.example.music.viewmodel.FazaMusicViewModel
 
@@ -83,13 +87,34 @@ fun MusicNowPlayingScreen(
     val isFavorite = currentTrack != null && currentTrack.id in uiState.favoriteIds
     var showQueueSheet by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
 
     BackHandler {
         when {
+            showLyrics -> showLyrics = false
             showEqualizer -> showEqualizer = false
             showQueueSheet -> showQueueSheet = false
             else -> onDismiss()
         }
+    }
+
+    if (showLyrics) {
+        MusicLyricsScreen(
+            trackTitle = currentTrack?.title.orEmpty(),
+            trackArtist = currentTrack?.artist.orEmpty(),
+            lyricsState = uiState.lyricsState,
+            currentPositionMs = uiState.currentPositionMs,
+            searchResults = uiState.lyricsSearchResults,
+            isSearching = uiState.isSearchingLyrics,
+            searchError = uiState.lyricsSearchError,
+            onBack = { showLyrics = false },
+            onRefresh = viewModel::refreshCurrentLyrics,
+            onSeekTo = viewModel::seekTo,
+            onSearch = viewModel::searchLyrics,
+            onSelectResult = viewModel::selectLyricsResult,
+            onClearSearch = viewModel::clearLyricsSearch
+        )
+        return
     }
 
     if (showEqualizer) {
@@ -180,6 +205,20 @@ fun MusicNowPlayingScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { showLyrics = true },
+                        modifier = Modifier.testTag("now_playing_lyrics_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lyrics,
+                            contentDescription = "Lyrics",
+                            tint = if (uiState.lyricsState is LyricsUiState.Loaded) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            }
+                        )
+                    }
                     IconButton(
                         onClick = { showEqualizer = true },
                         modifier = Modifier.testTag("now_playing_eq_btn")
@@ -274,6 +313,65 @@ fun MusicNowPlayingScreen(
                 }
             }
 
+            if (currentTrack != null) {
+                val previewText = when (val lState = uiState.lyricsState) {
+                    is LyricsUiState.Loaded -> {
+                        val l = lState.lyrics
+                        when {
+                            l.hasSyncedLyrics -> {
+                                val idx = LrcLibRepository.activeLineIndex(l.syncedLines, uiState.currentPositionMs)
+                                if (idx >= 0) l.syncedLines[idx].text else l.syncedLines.first().text
+                            }
+                            l.instrumental -> "Instrumental • Tap to search lyrics"
+                            l.hasPlainLyrics -> "Lyrics available • Tap to read"
+                            else -> "Search LRCLIB lyrics"
+                        }
+                    }
+                    LyricsUiState.Loading -> "Fetching synced lyrics from LRCLIB…"
+                    is LyricsUiState.NotFound, is LyricsUiState.Error, LyricsUiState.Idle -> "Tap to view or search LRCLIB lyrics"
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    onClick = { showLyrics = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("now_playing_lyrics_preview")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lyrics,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = previewText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "LRCLIB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
             if (!uiState.playbackError.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
@@ -281,13 +379,32 @@ fun MusicNowPlayingScreen(
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = uiState.playbackError.orEmpty(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = uiState.playbackError.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 4.dp)
+                        )
+                        TextButton(
+                            onClick = viewModel::retryCurrentTrack,
+                            modifier = Modifier.testTag("now_playing_retry_btn")
+                        ) {
+                            Text(
+                                text = "Retry",
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -434,29 +551,18 @@ fun MusicNowPlayingScreen(
                     modifier = Modifier.width(36.dp),
                     textAlign = TextAlign.End
                 )
-            }
-
-            if (currentTrack?.isOnline == true) {
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = {
-                        viewModel.openInYouTubeMusic(
-                            "${currentTrack.title} ${currentTrack.artist}",
-                            currentTrack.externalYtMusicUrl
+                if (currentTrack != null) {
+                    IconButton(
+                        onClick = viewModel::stopPlayback,
+                        modifier = Modifier.testTag("now_playing_stop_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Stop,
+                            contentDescription = "Stop playback",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
                         )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("now_playing_ytmusic_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open in YouTube Music")
+                    }
                 }
             }
 

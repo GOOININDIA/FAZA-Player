@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -79,6 +81,9 @@ fun WorkScreen(
     onOpenFazaQr: () -> Unit = {},
     onOpenFazaBrowser: () -> Unit = {},
     onOpenFazaMusic: () -> Unit = {},
+    onOpenFazaExtra: () -> Unit = {},
+    onOpenFazaGprs: () -> Unit = {},
+    onOpenEmiCalculator: () -> Unit = {},
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 110.dp)
 ) {
     val context = LocalContext.current
@@ -213,15 +218,46 @@ fun WorkScreen(
                             }
                         )
 
+                        AdaptiveSplitOrStack(
+                            shouldStack = shouldStackCards,
+                            spacing = 10.dp,
+                            first = { cardMod ->
+                                FreshActionCard(
+                                    tone = BentoTone.SKY_BLUE,
+                                    icon = Icons.Rounded.Public,
+                                    title = stringResource(R.string.work_faza_browser_title),
+                                    subtitle = stringResource(R.string.work_faza_browser_subtitle),
+                                    circularIconBadge = true,
+                                    trailingBadgeText = "WEB",
+                                    onClick = onOpenFazaBrowser,
+                                    modifier = cardMod,
+                                    testTag = "work_card_faza_browser"
+                                )
+                            },
+                            second = { cardMod ->
+                                FreshActionCard(
+                                    tone = BentoTone.SAGE_GREEN,
+                                    icon = Icons.Rounded.Workspaces,
+                                    title = stringResource(R.string.work_faza_extra_title),
+                                    subtitle = stringResource(R.string.work_faza_extra_subtitle),
+                                    circularIconBadge = true,
+                                    trailingBadgeText = "EXTRA",
+                                    onClick = onOpenFazaExtra,
+                                    modifier = cardMod,
+                                    testTag = "work_card_faza_extra"
+                                )
+                            }
+                        )
+
                         FreshActionCard(
-                            tone = BentoTone.SKY_BLUE,
-                            icon = Icons.Rounded.Public,
-                            title = stringResource(R.string.work_faza_browser_title),
-                            subtitle = stringResource(R.string.work_faza_browser_subtitle),
+                            tone = BentoTone.ICE_CYAN,
+                            icon = Icons.Rounded.AddLocationAlt,
+                            title = stringResource(R.string.work_faza_gprs_title),
+                            subtitle = stringResource(R.string.work_faza_gprs_subtitle),
                             circularIconBadge = true,
-                            trailingBadgeText = "WEB",
-                            onClick = onOpenFazaBrowser,
-                            testTag = "work_card_faza_browser"
+                            trailingBadgeText = "GPS",
+                            onClick = onOpenFazaGprs,
+                            testTag = "work_card_faza_gprs"
                         )
                     }
                 }
@@ -398,13 +434,13 @@ fun WorkScreen(
                                 FreshActionCard(
                                     tone = BentoTone.ICE_CYAN,
                                     icon = Icons.Rounded.AccountBalance,
-                                    title = stringResource(R.string.profile_emi_calculator_title),
-                                    subtitle = stringResource(R.string.profile_emi_calculator_subtitle),
+                                    title = stringResource(R.string.work_emi_calculator_title),
+                                    subtitle = stringResource(R.string.work_emi_calculator_subtitle),
                                     circularIconBadge = true,
-                                    trailingBadgeText = "Loan",
-                                    onClick = { onOpenUtilityTool(UtilityTool.EMI_CALCULATOR) },
+                                    trailingBadgeText = "EMI",
+                                    onClick = onOpenEmiCalculator,
                                     modifier = cardMod,
-                                    testTag = "work_card_emi"
+                                    testTag = "work_card_emi_calculator"
                                 )
                             }
                         )

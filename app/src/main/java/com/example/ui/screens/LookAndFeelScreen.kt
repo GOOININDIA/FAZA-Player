@@ -30,22 +30,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +62,10 @@ import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshCardSurface
 import com.example.ui.components.FreshSectionLabel
 import com.example.ui.components.FreshSubScreenHeader
+import com.example.ui.components.ThemeModeSunMoonSwitch
+import com.example.ui.components.emojiModeLabel
 import com.example.ui.components.rememberAdaptiveMetrics
+import com.example.ui.components.shortModeLabel
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
@@ -81,10 +85,13 @@ fun LookAndFeelScreen(
 ) {
     BackHandler { onBack() }
 
-    val themeModeLabel = when (settings.themeMode) {
-        ThemeMode.DARK -> "Dark"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.SYSTEM -> "System"
+    val systemIsDark = isSystemInDarkTheme()
+    val themeModeLabel = settings.themeMode.shortModeLabel()
+    val activeModeBadge = settings.themeMode.emojiModeLabel()
+    val modeHelperText = when (settings.themeMode) {
+        ThemeMode.LIGHT -> "Bright surfaces & dark readable text"
+        ThemeMode.DARK -> "Dark surfaces & crisp light text"
+        ThemeMode.SYSTEM -> "Following device theme (${if (systemIsDark) "Dark" else "Light"})"
     }
 
     BoxWithConstraints(
@@ -164,7 +171,7 @@ fun LookAndFeelScreen(
                     }
                 }
 
-                // 2. Theme Mode Selection Card (Dark / Light / System)
+                // 2. Theme Mode Selection Card (Uiverse Sun & Moon switch + Light / Dark / Auto)
                 item(key = "look_and_feel_theme_mode") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         FreshSectionLabel(title = "Theme Mode")
@@ -173,23 +180,54 @@ fun LookAndFeelScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "APPEARANCE",
-                                        fontFamily = SplineSansMonoFamily,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.6.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Choose how FAZA Player adapts to light & dark surfaces",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "APPEARANCE",
+                                            fontFamily = SplineSansMonoFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.6.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = activeModeBadge,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.testTag("theme_mode_active_indicator")
+                                        )
+                                        Text(
+                                            text = "$modeHelperText • Tap switch to cycle",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    ThemeModeSunMoonSwitch(
+                                        themeMode = settings.themeMode,
+                                        onSelectThemeMode = onSetThemeMode,
+                                        systemIsDark = systemIsDark
                                     )
                                 }
+
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
 
                                 if (metrics.isExtraLargeFont) {
                                     Column(
@@ -197,24 +235,24 @@ fun LookAndFeelScreen(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         ThemeModeTile(
-                                            label = "Dark",
-                                            icon = Icons.Rounded.DarkMode,
-                                            selected = settings.themeMode == ThemeMode.DARK,
-                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                            testTag = "theme_mode_dark",
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        ThemeModeTile(
-                                            label = "Light",
-                                            icon = Icons.Rounded.LightMode,
+                                            label = ThemeMode.LIGHT.emojiModeLabel(),
+                                            accessibilityLabel = "Light mode",
                                             selected = settings.themeMode == ThemeMode.LIGHT,
                                             onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                                             testTag = "theme_mode_light",
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         ThemeModeTile(
-                                            label = "System",
-                                            icon = Icons.Rounded.BrightnessAuto,
+                                            label = ThemeMode.DARK.emojiModeLabel(),
+                                            accessibilityLabel = "Dark mode",
+                                            selected = settings.themeMode == ThemeMode.DARK,
+                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                            testTag = "theme_mode_dark",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        ThemeModeTile(
+                                            label = ThemeMode.SYSTEM.emojiModeLabel(),
+                                            accessibilityLabel = "Auto mode, follow system theme",
                                             selected = settings.themeMode == ThemeMode.SYSTEM,
                                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                                             testTag = "theme_mode_system",
@@ -231,25 +269,25 @@ fun LookAndFeelScreen(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             ThemeModeTile(
-                                                label = "Dark",
-                                                icon = Icons.Rounded.DarkMode,
-                                                selected = settings.themeMode == ThemeMode.DARK,
-                                                onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                                testTag = "theme_mode_dark",
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            ThemeModeTile(
-                                                label = "Light",
-                                                icon = Icons.Rounded.LightMode,
+                                                label = ThemeMode.LIGHT.emojiModeLabel(),
+                                                accessibilityLabel = "Light mode",
                                                 selected = settings.themeMode == ThemeMode.LIGHT,
                                                 onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                                                 testTag = "theme_mode_light",
                                                 modifier = Modifier.weight(1f)
                                             )
+                                            ThemeModeTile(
+                                                label = ThemeMode.DARK.emojiModeLabel(),
+                                                accessibilityLabel = "Dark mode",
+                                                selected = settings.themeMode == ThemeMode.DARK,
+                                                onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                                testTag = "theme_mode_dark",
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
                                         ThemeModeTile(
-                                            label = "System",
-                                            icon = Icons.Rounded.BrightnessAuto,
+                                            label = ThemeMode.SYSTEM.emojiModeLabel(),
+                                            accessibilityLabel = "Auto mode, follow system theme",
                                             selected = settings.themeMode == ThemeMode.SYSTEM,
                                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                                             testTag = "theme_mode_system",
@@ -262,24 +300,24 @@ fun LookAndFeelScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         ThemeModeTile(
-                                            label = "Dark",
-                                            icon = Icons.Rounded.DarkMode,
-                                            selected = settings.themeMode == ThemeMode.DARK,
-                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                            testTag = "theme_mode_dark",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ThemeModeTile(
-                                            label = "Light",
-                                            icon = Icons.Rounded.LightMode,
+                                            label = ThemeMode.LIGHT.emojiModeLabel(),
+                                            accessibilityLabel = "Light mode",
                                             selected = settings.themeMode == ThemeMode.LIGHT,
                                             onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                                             testTag = "theme_mode_light",
                                             modifier = Modifier.weight(1f)
                                         )
                                         ThemeModeTile(
-                                            label = "System",
-                                            icon = Icons.Rounded.BrightnessAuto,
+                                            label = ThemeMode.DARK.emojiModeLabel(),
+                                            accessibilityLabel = "Dark mode",
+                                            selected = settings.themeMode == ThemeMode.DARK,
+                                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                            testTag = "theme_mode_dark",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeTile(
+                                            label = ThemeMode.SYSTEM.emojiModeLabel(),
+                                            accessibilityLabel = "Auto mode, follow system theme",
                                             selected = settings.themeMode == ThemeMode.SYSTEM,
                                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                                             testTag = "theme_mode_system",
@@ -347,7 +385,7 @@ fun LookAndFeelScreen(
 @Composable
 private fun ThemeModeTile(
     label: String,
-    icon: ImageVector,
+    accessibilityLabel: String,
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String,
@@ -360,7 +398,7 @@ private fun ThemeModeTile(
             MaterialTheme.colorScheme.surfaceContainerLow
         },
         animationSpec = tween(durationMillis = 160),
-        label = "theme_tile_bg_$label"
+        label = "theme_tile_bg_$accessibilityLabel"
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
@@ -369,7 +407,7 @@ private fun ThemeModeTile(
             MaterialTheme.colorScheme.onSurface
         },
         animationSpec = tween(durationMillis = 160),
-        label = "theme_tile_content_$label"
+        label = "theme_tile_content_$accessibilityLabel"
     )
 
     Surface(
@@ -383,30 +421,28 @@ private fun ThemeModeTile(
             .defaultMinSize(minHeight = 48.dp)
             .tabPopScale(selected = selected)
             .clip(RoundedCornerShape(18.dp))
+            .semantics {
+                this.role = Role.RadioButton
+                this.selected = selected
+                this.contentDescription = accessibilityLabel
+            }
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(vertical = 13.dp, horizontal = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
             AutoFitText(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 textAlign = TextAlign.Center,
-                minVisualSizeDp = 8.dp,
+                minVisualSizeDp = 9.dp,
                 modifier = Modifier.fillMaxWidth()
             )
         }

@@ -31,6 +31,13 @@ val SplineSansMonoFamily: FontFamily = FontFamily(
     Font(R.font.spline_sans_mono, FontWeight.Bold)
 )
 
+val AfacadFluxFamily: FontFamily = FontFamily(
+    Font(R.font.afacad_flux, FontWeight.Normal),
+    Font(R.font.afacad_flux, FontWeight.Medium),
+    Font(R.font.afacad_flux, FontWeight.SemiBold),
+    Font(R.font.afacad_flux, FontWeight.Bold)
+)
+
 // True multi-weight heading family so Bold headings render with genuine Bold strokes across English, Hindi, and Bengali
 val BoldHeadingFontFamily: FontFamily = FontFamily.SansSerif
 

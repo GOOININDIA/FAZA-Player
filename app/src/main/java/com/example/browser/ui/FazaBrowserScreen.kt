@@ -658,6 +658,8 @@ fun FazaBrowserScreen(
                 BrowserDownloadsOverlay(
                     downloads = uiState.downloads,
                     downloadFolderLabel = uiState.settings.resolvedDownloadLocationLabel,
+                    showDownloadSpeed = uiState.settings.showDownloadSpeed,
+                    showRemainingTime = uiState.settings.showRemainingTime,
                     onBack = viewModel::closeOverlay,
                     onPause = viewModel::pauseDownload,
                     onResume = viewModel::resumeDownload,
@@ -742,7 +744,13 @@ fun FazaBrowserScreen(
                     onResetAdBlockStats = viewModel::resetAdBlockStats,
                     onClearHistory = viewModel::clearHistory,
                     onClearCacheAndCookies = viewModel::clearCacheAndCookies,
-                    onClearAllData = viewModel::clearAllBrowsingData
+                    onClearAllData = viewModel::clearAllBrowsingData,
+                    onSetDownloadAccelerationMode = viewModel::setDownloadAccelerationMode,
+                    onSetParallelDownloadsEnabled = viewModel::setParallelDownloadsEnabled,
+                    onSetMaxSimultaneousDownloads = viewModel::setMaxSimultaneousDownloads,
+                    onSetWifiOnlyDownloads = viewModel::setWifiOnlyDownloads,
+                    onSetShowDownloadSpeed = viewModel::setShowDownloadSpeed,
+                    onSetShowRemainingTime = viewModel::setShowRemainingTime
                 )
             }
             BrowserOverlayScreen.CUSTOM_BLOCK -> {

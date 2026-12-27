@@ -6,12 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.browser.model.AdBlockStats
 import com.example.browser.model.BrowserHomepageMode
 import com.example.browser.model.BrowserSettings
+import com.example.browser.model.DownloadAccelerationMode
 import com.example.browser.model.DownloadLocationMode
 import com.example.browser.model.SearchEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,6 +48,12 @@ class BrowserSettingsStore @Inject constructor(
         val STATS_TRACKERS_BLOCKED = longPreferencesKey("browser_stats_trackers_blocked")
         val STATS_POPUPS_BLOCKED = longPreferencesKey("browser_stats_popups_blocked")
         val STATS_DATA_SAVED_BYTES = longPreferencesKey("browser_stats_data_saved_bytes")
+        val DOWNLOAD_ACCELERATION_MODE = stringPreferencesKey("browser_download_acceleration_mode")
+        val PARALLEL_DOWNLOADS_ENABLED = booleanPreferencesKey("browser_parallel_downloads_enabled")
+        val MAX_SIMULTANEOUS_DOWNLOADS = intPreferencesKey("browser_max_simultaneous_downloads")
+        val WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("browser_wifi_only_downloads")
+        val SHOW_DOWNLOAD_SPEED = booleanPreferencesKey("browser_show_download_speed")
+        val SHOW_REMAINING_TIME = booleanPreferencesKey("browser_show_remaining_time")
     }
 
     val settingsFlow: Flow<BrowserSettings> = context.browserSettingsDataStore.data
@@ -64,7 +72,13 @@ class BrowserSettingsStore @Inject constructor(
                 desktopSiteDefault = prefs[Keys.DESKTOP_SITE_DEFAULT] ?: false,
                 httpsFirstEnabled = prefs[Keys.HTTPS_FIRST_ENABLED] ?: true,
                 safeBrowsingEnabled = prefs[Keys.SAFE_BROWSING_ENABLED] ?: true,
-                adBlockEnabled = prefs[Keys.AD_BLOCK_ENABLED] ?: false
+                adBlockEnabled = prefs[Keys.AD_BLOCK_ENABLED] ?: false,
+                downloadAccelerationMode = DownloadAccelerationMode.fromName(prefs[Keys.DOWNLOAD_ACCELERATION_MODE]),
+                parallelDownloadsEnabled = prefs[Keys.PARALLEL_DOWNLOADS_ENABLED] ?: true,
+                maxSimultaneousDownloads = (prefs[Keys.MAX_SIMULTANEOUS_DOWNLOADS] ?: 3).coerceIn(1, 5),
+                wifiOnlyDownloads = prefs[Keys.WIFI_ONLY_DOWNLOADS] ?: false,
+                showDownloadSpeed = prefs[Keys.SHOW_DOWNLOAD_SPEED] ?: true,
+                showRemainingTime = prefs[Keys.SHOW_REMAINING_TIME] ?: true
             )
         }
 
@@ -128,6 +142,32 @@ class BrowserSettingsStore @Inject constructor(
 
     suspend fun setAdBlockEnabled(enabled: Boolean) {
         context.browserSettingsDataStore.edit { it[Keys.AD_BLOCK_ENABLED] = enabled }
+    }
+
+    suspend fun setDownloadAccelerationMode(mode: DownloadAccelerationMode) {
+        context.browserSettingsDataStore.edit { it[Keys.DOWNLOAD_ACCELERATION_MODE] = mode.name }
+    }
+
+    suspend fun setParallelDownloadsEnabled(enabled: Boolean) {
+        context.browserSettingsDataStore.edit { it[Keys.PARALLEL_DOWNLOADS_ENABLED] = enabled }
+    }
+
+    suspend fun setMaxSimultaneousDownloads(count: Int) {
+        context.browserSettingsDataStore.edit {
+            it[Keys.MAX_SIMULTANEOUS_DOWNLOADS] = count.coerceIn(1, 5)
+        }
+    }
+
+    suspend fun setWifiOnlyDownloads(enabled: Boolean) {
+        context.browserSettingsDataStore.edit { it[Keys.WIFI_ONLY_DOWNLOADS] = enabled }
+    }
+
+    suspend fun setShowDownloadSpeed(enabled: Boolean) {
+        context.browserSettingsDataStore.edit { it[Keys.SHOW_DOWNLOAD_SPEED] = enabled }
+    }
+
+    suspend fun setShowRemainingTime(enabled: Boolean) {
+        context.browserSettingsDataStore.edit { it[Keys.SHOW_REMAINING_TIME] = enabled }
     }
 
     suspend fun recordBlockedEvents(

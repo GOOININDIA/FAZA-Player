@@ -64,6 +64,7 @@ import com.example.browser.engine.FazaBrowserLinkMode
 import com.example.browser.model.AdBlockStats
 import com.example.browser.model.BrowserHomepageMode
 import com.example.browser.model.BrowserSettings
+import com.example.browser.model.DownloadAccelerationMode
 import com.example.browser.model.DownloadLocationMode
 import com.example.browser.model.SearchEngine
 
@@ -87,7 +88,13 @@ fun BrowserSettingsOverlay(
     onResetAdBlockStats: () -> Unit,
     onClearHistory: () -> Unit,
     onClearCacheAndCookies: () -> Unit,
-    onClearAllData: () -> Unit
+    onClearAllData: () -> Unit,
+    onSetDownloadAccelerationMode: (DownloadAccelerationMode) -> Unit = {},
+    onSetParallelDownloadsEnabled: (Boolean) -> Unit = {},
+    onSetMaxSimultaneousDownloads: (Int) -> Unit = {},
+    onSetWifiOnlyDownloads: (Boolean) -> Unit = {},
+    onSetShowDownloadSpeed: (Boolean) -> Unit = {},
+    onSetShowRemainingTime: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -368,16 +375,74 @@ fun BrowserSettingsOverlay(
                 }
 
                 item(key = "settings_download_location") {
-                    SettingsSectionCard(title = stringResource(R.string.browser_settings_download_location)) {
+                    SettingsSectionCard(title = stringResource(R.string.browser_settings_downloads_title)) {
+                        Text(
+                            text = stringResource(R.string.browser_settings_download_acceleration),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.browser_settings_download_acceleration_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            DownloadAccelerationMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = settings.downloadAccelerationMode == mode,
+                                    onClick = { onSetDownloadAccelerationMode(mode) },
+                                    label = { Text(mode.displayName) },
+                                    modifier = Modifier.testTag("browser_download_accel_${mode.name}")
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.browser_settings_parallel_downloads),
+                            subtitle = stringResource(R.string.browser_settings_parallel_downloads_desc),
+                            checked = settings.parallelDownloadsEnabled,
+                            onCheckedChange = onSetParallelDownloadsEnabled,
+                            testTag = "browser_switch_parallel_downloads"
+                        )
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = stringResource(R.string.browser_settings_max_simultaneous),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(1, 2, 3, 4, 5).forEach { count ->
+                                FilterChip(
+                                    selected = settings.maxSimultaneousDownloads == count,
+                                    onClick = { onSetMaxSimultaneousDownloads(count) },
+                                    label = { Text(count.toString()) },
+                                    modifier = Modifier.testTag("browser_download_concurrency_$count")
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = stringResource(R.string.browser_settings_download_location),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text(
                             text = stringResource(
                                 R.string.browser_downloads_saved_in,
                                 settings.resolvedDownloadLocationLabel
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.size(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -396,6 +461,31 @@ fun BrowserSettingsOverlay(
                                 }
                             }
                         }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.browser_settings_wifi_only),
+                            subtitle = stringResource(R.string.browser_settings_wifi_only_desc),
+                            checked = settings.wifiOnlyDownloads,
+                            onCheckedChange = onSetWifiOnlyDownloads,
+                            testTag = "browser_switch_wifi_only"
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.browser_settings_show_speed),
+                            subtitle = stringResource(R.string.browser_settings_show_speed_desc),
+                            checked = settings.showDownloadSpeed,
+                            onCheckedChange = onSetShowDownloadSpeed,
+                            testTag = "browser_switch_show_speed"
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.browser_settings_show_eta),
+                            subtitle = stringResource(R.string.browser_settings_show_eta_desc),
+                            checked = settings.showRemainingTime,
+                            onCheckedChange = onSetShowRemainingTime,
+                            testTag = "browser_switch_show_eta"
+                        )
                     }
                 }
 

@@ -40,7 +40,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +57,6 @@ import com.example.music.model.MusicFolder
 import com.example.music.model.MusicMode
 import com.example.music.model.MusicPlaylist
 import com.example.music.model.OfflineMusicTab
-import com.example.music.model.OnlineMusicSource
 import com.example.music.model.OnlineMusicTab
 import com.example.music.viewmodel.FazaMusicViewModel
 
@@ -75,8 +73,6 @@ fun FazaMusicScreen(
     var selectedOfflineArtist by remember { mutableStateOf<MusicArtist?>(null) }
     var selectedOfflineFolder by remember { mutableStateOf<MusicFolder?>(null) }
     var selectedOfflinePlaylist by remember { mutableStateOf<MusicPlaylist?>(null) }
-
-    // Do not eagerly call CookieManager.getInstance() before a WebView is actually opened by the user.
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -133,7 +129,6 @@ fun FazaMusicScreen(
             eqBands = state.eqBands,
             eqSupported = state.eqSupported,
             hasAudioPermission = state.hasAudioPermission,
-            hasYtMusicSession = state.hasYtMusicCookieSession,
             onBack = { showSettings = false },
             onUpdateDefaultMode = viewModel::updateDefaultMode,
             onUpdateCountry = viewModel::updateCountry,
@@ -144,11 +139,6 @@ fun FazaMusicScreen(
             onRequestAudioPermission = {
                 audioPermissionLauncher.launch(viewModel.requiredAudioPermission())
             },
-            onOpenYouTubeMusicLibrary = {
-                showSettings = false
-                viewModel.openYouTubeMusicWeb("https://music.youtube.com/library", OnlineMusicTab.LIBRARY)
-            },
-            onClearYtMusicSession = viewModel::clearYouTubeMusicWebSession,
             onClearHistory = viewModel::clearHistory,
             onResetSettings = viewModel::resetSettings
         )
@@ -202,7 +192,7 @@ fun FazaMusicScreen(
                         )
                         Text(
                             text = if (state.activeMode == MusicMode.ONLINE) {
-                                "Online • ${state.onlineSource.label} • ${state.selectedCountry.flag} ${state.selectedCountry.name}"
+                                "Online Music • ${state.selectedCountry.flag} ${state.selectedCountry.name}"
                             } else {
                                 "Offline • Device Library"
                             },
@@ -212,35 +202,31 @@ fun FazaMusicScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    val showNativeSearchAndRefresh = !(state.activeMode == MusicMode.ONLINE &&
-                        state.onlineSource == OnlineMusicSource.YOUTUBE_MUSIC)
-                    if (showNativeSearchAndRefresh) {
-                        IconButton(
-                            onClick = { viewModel.setSearchActive(!state.isSearchActive) },
-                            modifier = Modifier.testTag("music_search_toggle_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (state.isSearchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = if (state.isSearchActive) "Close search" else "Search music",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (state.activeMode == MusicMode.ONLINE) {
-                                    viewModel.refreshOnlineMusic(force = true)
-                                } else {
-                                    viewModel.scanLocalMusic()
-                                }
-                            },
-                            modifier = Modifier.testTag("music_refresh_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh music",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
+                    IconButton(
+                        onClick = { viewModel.setSearchActive(!state.isSearchActive) },
+                        modifier = Modifier.testTag("music_search_toggle_btn")
+                    ) {
+                        Icon(
+                            imageVector = if (state.isSearchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = if (state.isSearchActive) "Close search" else "Search music",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (state.activeMode == MusicMode.ONLINE) {
+                                viewModel.refreshOnlineMusic(force = true)
+                            } else {
+                                viewModel.scanLocalMusic()
+                            }
+                        },
+                        modifier = Modifier.testTag("music_refresh_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh music",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                     IconButton(
                         onClick = { showSettings = true },
@@ -401,9 +387,6 @@ fun FazaMusicScreen(
                         state = state,
                         selectedTab = state.onlineTab,
                         bottomContentPadding = 24.dp,
-                        onSelectOnlineSource = viewModel::setOnlineSource,
-                        onOpenYouTubeMusicWeb = viewModel::openYouTubeMusicWeb,
-                        onClearYtMusicSession = viewModel::clearYouTubeMusicWebSession,
                         onSearchQueryChange = viewModel::setSearchQuery,
                         onOpenAlbum = viewModel::openOnlineAlbum,
                         onCloseAlbum = viewModel::closeOnlineAlbum,
@@ -414,10 +397,11 @@ fun FazaMusicScreen(
                         onPlayNext = viewModel::playNextInQueue,
                         onAddToQueue = viewModel::addToQueue,
                         onAddToPlaylist = viewModel::requestAddToPlaylist,
-                        onOpenInYouTubeMusic = viewModel::openInYouTubeMusic,
                         onOpenCountrySettings = { showSettings = true },
                         onRetry = { viewModel.refreshOnlineMusic(force = true) },
-                        onSwitchOffline = { viewModel.setActiveMode(MusicMode.OFFLINE) }
+                        onSwitchOffline = { viewModel.setActiveMode(MusicMode.OFFLINE) },
+                        onDownloadTrack = viewModel::downloadTrack,
+                        onRetrySearch = viewModel::retryOnlineSearch
                     )
                     MusicMode.OFFLINE -> FazaMusicOfflineContent(
                         state = state,

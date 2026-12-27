@@ -59,6 +59,16 @@ enum class DownloadLocationMode {
     }
 }
 
+enum class DownloadAccelerationMode(val displayName: String) {
+    AUTOMATIC("Automatic"),
+    STANDARD("Standard");
+
+    companion object {
+        fun fromName(name: String?): DownloadAccelerationMode =
+            entries.firstOrNull { it.name == name } ?: AUTOMATIC
+    }
+}
+
 enum class DownloadStatus {
     QUEUED,
     DOWNLOADING,
@@ -115,7 +125,13 @@ data class BrowserSettings(
     val desktopSiteDefault: Boolean = false,
     val httpsFirstEnabled: Boolean = true,
     val safeBrowsingEnabled: Boolean = true,
-    val adBlockEnabled: Boolean = false
+    val adBlockEnabled: Boolean = false,
+    val downloadAccelerationMode: DownloadAccelerationMode = DownloadAccelerationMode.AUTOMATIC,
+    val parallelDownloadsEnabled: Boolean = true,
+    val maxSimultaneousDownloads: Int = 3,
+    val wifiOnlyDownloads: Boolean = false,
+    val showDownloadSpeed: Boolean = true,
+    val showRemainingTime: Boolean = true
 ) {
     val resolvedDownloadLocationLabel: String
         get() = if (
@@ -182,6 +198,24 @@ data class BrowserHistoryItem(
     val visitedAtMs: Long
 )
 
+data class DownloadLiveMetrics(
+    val currentSpeedBytesPerSec: Long = 0L,
+    val averageSpeedBytesPerSec: Long = 0L,
+    val etaSeconds: Long = ETA_CALCULATING,
+    val elapsedDurationMs: Long = 0L,
+    val completedDurationMs: Long = 0L,
+    val segmentsActive: Int = 1,
+    val isParallel: Boolean = false,
+    val isResumable: Boolean = false,
+    val hasSpeedSample: Boolean = false,
+    val waitingForWifi: Boolean = false
+) {
+    companion object {
+        const val ETA_CALCULATING = -1L
+        const val ETA_UNKNOWN = -2L
+    }
+}
+
 data class BrowserDownloadItem(
     val id: String,
     val url: String,
@@ -195,7 +229,16 @@ data class BrowserDownloadItem(
     val displayFolder: String,
     val errorMessage: String?,
     val createdAtMs: Long,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    val currentSpeedBytesPerSec: Long = 0L,
+    val averageSpeedBytesPerSec: Long = 0L,
+    val etaSeconds: Long = DownloadLiveMetrics.ETA_CALCULATING,
+    val completedDurationMs: Long = 0L,
+    val isParallel: Boolean = false,
+    val segmentsActive: Int = 1,
+    val isResumable: Boolean = false,
+    val hasSpeedSample: Boolean = false,
+    val waitingForWifi: Boolean = false
 ) {
     val progressPercent: Int
         get() = when {

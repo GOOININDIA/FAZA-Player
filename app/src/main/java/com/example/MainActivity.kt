@@ -64,6 +64,8 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appcheck.configureAppCheck
+import com.example.birthday.BirthdayCelebrationOverlay
+import com.example.birthday.BirthdayLogic
 import com.example.data.model.MainTab
 import com.example.ui.components.FazaImageLoader
 import com.example.ui.components.FloatingBottomNavBar
@@ -85,6 +87,7 @@ import com.example.ui.screens.MeScreen
 import com.example.ui.screens.PhotoResizeScreen
 import com.example.ui.screens.PhotosScreen
 import com.example.ui.screens.PlayerUiSettingsScreen
+import com.example.ui.screens.ProfileSettingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.ToolsUtilitiesScreen
 import com.example.ui.screens.UpdateAvailablePopupDialog
@@ -116,6 +119,12 @@ import com.example.music.viewmodel.FazaMusicViewModel
 import com.example.music.ui.FazaMusicScreen
 import com.example.music.ui.MusicMiniPlayerBar
 import com.example.music.ui.MusicNowPlayingScreen
+import com.example.extra.ui.FazaExtraHost
+import com.example.extra.viewmodel.FazaExtraViewModel
+import com.example.gprs.ui.FazaGprsHost
+import com.example.gprs.viewmodel.FazaGprsViewModel
+import com.example.emi.ui.FazaEmiCalculatorHost
+import com.example.emi.viewmodel.EmiCalculatorViewModel
 import com.example.widget.ToolsUtilitiesWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -127,19 +136,22 @@ private enum class SettingsSubPage {
     FAZA_QR,
     FAZA_BROWSER,
     FAZA_MUSIC,
+    FAZA_EXTRA,
+    FAZA_GPRS,
+    FAZA_EMI,
     STATUS_SAVER,
     FAZA_DOC,
     PRIVATE_VAULT,
     TOOLS_UTILITIES,
     UTILITY_CALENDAR,
     UTILITY_NORMAL_CALCULATOR,
-    UTILITY_EMI_CALCULATOR,
     UTILITY_GST_CALCULATOR,
     UTILITY_AGE_CALCULATOR,
     LOOK_AND_FEEL,
     HW_ENGINE,
     PLAYER_UI,
     APP_SETTINGS,
+    PROFILE_SETTINGS,
     APP_SOUNDS,
     ABOUT,
     BUY_ME_COFFEE,
@@ -149,7 +161,6 @@ private enum class SettingsSubPage {
 private fun UtilityTool.toSubPage(): SettingsSubPage = when (this) {
     UtilityTool.CALENDAR -> SettingsSubPage.UTILITY_CALENDAR
     UtilityTool.NORMAL_CALCULATOR -> SettingsSubPage.UTILITY_NORMAL_CALCULATOR
-    UtilityTool.EMI_CALCULATOR -> SettingsSubPage.UTILITY_EMI_CALCULATOR
     UtilityTool.GST_CALCULATOR -> SettingsSubPage.UTILITY_GST_CALCULATOR
     UtilityTool.AGE_CALCULATOR -> SettingsSubPage.UTILITY_AGE_CALCULATOR
 }
@@ -171,6 +182,9 @@ class MainActivity : ComponentActivity() {
     private val qrViewModel: QrViewModel by viewModels()
     private val browserViewModel: BrowserViewModel by viewModels()
     private val musicViewModel: FazaMusicViewModel by viewModels()
+    private val fazaExtraViewModel: FazaExtraViewModel by viewModels()
+    private val fazaGprsViewModel: FazaGprsViewModel by viewModels()
+    private val emiCalculatorViewModel: EmiCalculatorViewModel by viewModels()
     private var openUtilityToolKey by mutableStateOf<String?>(null)
     private var openUtilityToolTrigger by mutableStateOf(0)
     private var pendingBrowserUrl by mutableStateOf<String?>(null)
@@ -214,6 +228,9 @@ class MainActivity : ComponentActivity() {
                 qrViewModel = qrViewModel,
                 browserViewModel = browserViewModel,
                 musicViewModel = musicViewModel,
+                fazaExtraViewModel = fazaExtraViewModel,
+                fazaGprsViewModel = fazaGprsViewModel,
+                emiCalculatorViewModel = emiCalculatorViewModel,
                 openUtilityToolKey = openUtilityToolKey,
                 openUtilityToolTrigger = openUtilityToolTrigger,
                 pendingBrowserUrl = pendingBrowserUrl,
@@ -287,6 +304,9 @@ private fun FazaPlayerRoot(
     qrViewModel: QrViewModel,
     browserViewModel: BrowserViewModel,
     musicViewModel: FazaMusicViewModel,
+    fazaExtraViewModel: FazaExtraViewModel,
+    fazaGprsViewModel: FazaGprsViewModel,
+    emiCalculatorViewModel: EmiCalculatorViewModel,
     openUtilityToolKey: String?,
     openUtilityToolTrigger: Int,
     pendingBrowserUrl: String?,
@@ -313,6 +333,17 @@ private fun FazaPlayerRoot(
     val showUpdatePopup by fazaViewModel.showUpdatePopup.collectAsStateWithLifecycle()
     val apkDownloadState by fazaViewModel.apkDownloadState.collectAsStateWithLifecycle()
     val showWhatsNewDialog by fazaViewModel.showWhatsNewDialog.collectAsStateWithLifecycle()
+    var showBirthdayReplay by remember { mutableStateOf(false) }
+    val shouldAutoShowBirthday = remember(
+        settings.profile.dobIso,
+        settings.profile.lastBirthdayCelebratedYear
+    ) {
+        BirthdayLogic.shouldAutoShowBirthday(
+            dobIso = settings.profile.dobIso,
+            lastCelebratedYear = settings.profile.lastBirthdayCelebratedYear
+        )
+    }
+    val showBirthdayOverlay = showBirthdayReplay || (settings.onboardingCompleted && shouldAutoShowBirthday)
 
     val fazaDocState by fazaDocViewModel.uiState.collectAsStateWithLifecycle()
     val statusSaverState by statusSaverViewModel.uiState.collectAsStateWithLifecycle()
@@ -519,6 +550,21 @@ private fun FazaPlayerRoot(
                             onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
+                        SettingsSubPage.FAZA_EXTRA -> FazaExtraHost(
+                            viewModel = fazaExtraViewModel,
+                            onBackToWork = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_GPRS -> FazaGprsHost(
+                            viewModel = fazaGprsViewModel,
+                            onBackToWork = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_EMI -> FazaEmiCalculatorHost(
+                            viewModel = emiCalculatorViewModel,
+                            onBackToWork = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
                         SettingsSubPage.FAZA_DOC -> FazaDocScreen(
                             viewModel = fazaDocViewModel,
                             onBack = { activeSubPage = SettingsSubPage.NONE }
@@ -557,14 +603,6 @@ private fun FazaPlayerRoot(
 
                         SettingsSubPage.UTILITY_NORMAL_CALCULATOR -> UtilityToolScreen(
                             tool = UtilityTool.NORMAL_CALCULATOR,
-                            calendarFilter = settings.profileCalendarFilter,
-                            isOnline = isOnline,
-                            onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
-                            onBack = { activeSubPage = utilityToolReturnPage }
-                        )
-
-                        SettingsSubPage.UTILITY_EMI_CALCULATOR -> UtilityToolScreen(
-                            tool = UtilityTool.EMI_CALCULATOR,
                             calendarFilter = settings.profileCalendarFilter,
                             isOnline = isOnline,
                             onSelectCalendarFilter = fazaViewModel::setProfileCalendarFilter,
@@ -635,6 +673,18 @@ private fun FazaPlayerRoot(
                                 onBack = { activeSubPage = SettingsSubPage.NONE }
                             )
                         }
+
+                        SettingsSubPage.PROFILE_SETTINGS -> ProfileSettingsScreen(
+                            profile = settings.profile,
+                            onSaveProfileName = fazaViewModel::setProfileName,
+                            onSaveDob = fazaViewModel::saveProfileDob,
+                            onOpenBirthdayCelebration = {
+                                showBirthdayReplay = true
+                            },
+                            onExportProfileBackup = fazaViewModel::exportDobBackup,
+                            onRestoreProfileBackup = fazaViewModel::restoreDobBackup,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
+                        )
 
                         SettingsSubPage.APP_SOUNDS -> AppSoundsSettingsScreen(
                             settings = settings,
@@ -817,6 +867,15 @@ private fun FazaPlayerRoot(
                                     onOpenFazaMusic = {
                                         activeSubPage = SettingsSubPage.FAZA_MUSIC
                                     },
+                                    onOpenFazaExtra = {
+                                        activeSubPage = SettingsSubPage.FAZA_EXTRA
+                                    },
+                                    onOpenFazaGprs = {
+                                        activeSubPage = SettingsSubPage.FAZA_GPRS
+                                    },
+                                    onOpenEmiCalculator = {
+                                        activeSubPage = SettingsSubPage.FAZA_EMI
+                                    },
                                     bottomContentPadding = bottomPadding
                                 )
 
@@ -841,6 +900,9 @@ private fun FazaPlayerRoot(
                                     },
                                     onOpenAppSettings = {
                                         activeSubPage = SettingsSubPage.APP_SETTINGS
+                                    },
+                                    onOpenProfileSettings = {
+                                        activeSubPage = SettingsSubPage.PROFILE_SETTINGS
                                     },
                                     onOpenAbout = { activeSubPage = SettingsSubPage.ABOUT },
                                     bottomContentPadding = bottomPadding
@@ -962,6 +1024,22 @@ private fun FazaPlayerRoot(
             if (showLaunchIntro) {
                 LaunchIntroOverlay(onFinished = onLaunchIntroFinished)
             }
+
+            // Automatic once-per-year Birthday Celebration (or manual replay on birthday)
+            if (showBirthdayOverlay && !showLaunchIntro && !showWhatsNewDialog) {
+                val todayDob = remember { BirthdayLogic.currentToday() }
+                val turningAge = remember(settings.profile.dobIso, todayDob) {
+                    BirthdayLogic.ageOnDate(settings.profile.dobIso, todayDob)
+                }
+                BirthdayCelebrationOverlay(
+                    userName = settings.profile.displayName,
+                    turningAge = turningAge,
+                    onDismiss = {
+                        showBirthdayReplay = false
+                        fazaViewModel.markBirthdayCelebrated(todayDob.year)
+                    }
+                )
+            }
         }
     }
 }
@@ -983,7 +1061,6 @@ private fun MeScreenHost(
         watchedCount = watchedCount,
         folderCount = folderCount,
         totalWatchedMs = totalWatchedMs,
-        onSaveProfileName = fazaViewModel::setProfileName,
         onSelectProfilePhoto = fazaViewModel::saveProfilePhoto,
         onRemoveProfilePhoto = fazaViewModel::removeProfilePhoto,
         onSelectProfileEmoji = fazaViewModel::selectProfileEmoji,

@@ -34,38 +34,48 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 22, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.7 (BETA) → v1.8 (BETA)"
+        const val CURRENT_RELEASE_DATE = "December 27, 2026"
+        const val CHANGELOG_RANGE_LABEL = "v1.8 (BETA) → v1.9 (BETA)"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "Optional Default Browser (FAZA Browser)",
-                description = "Choose Use FAZA Browser or Use Other Browser in Browser Settings and launch Android's system default-browser picker anytime.",
-                category = "Browser"
-            ),
-            ReleaseHighlight(
-                title = "FAZA Music 10-Band Audio Equalizer",
-                description = "Added 31 Hz–16 kHz vertical sliders, 12 presets, Bass Boost, 3D Surround, Preamp (-12 to +12 dB), and Left/Right Stereo Balance.",
-                category = "Audio & EQ"
-            ),
-            ReleaseHighlight(
-                title = "Online Open Stream & Safe Mode",
-                description = "Defaults online music to native ExoPlayer Open Stream and adds YouTube Music Safe Mode with an official app link on no-GPU devices.",
+                title = "Open-Source Online Music (Audius)",
+                description = "Stream trending songs, playlists, artists, and search results directly via the keyless public Audius REST API v1 with synced LRCLIB lyrics and ExoPlayer redirect support.",
                 category = "Music"
             ),
             ReleaseHighlight(
-                title = "Mini-Player Clear (X) & Stability Fixes",
-                description = "Quickly close the music mini-player with (X) and enjoy crash-free WebView rendering via automatic DRI/emulator fallback.",
-                category = "Fixes"
+                title = "FAZA EMI Calculator Suite",
+                description = "Added Standard EMI, IRR Rate EMI, and Flat / Reducing Balance calculators under Work → Smart Utilities with monthly amortization schedules, ₹ formatting, share, copy, and PDF export.",
+                category = "Smart Utilities"
             ),
             ReleaseHighlight(
-                title = "Updated Application & Playing UI Guides",
-                description = "Added FAZA Browser, 10-band EQ, Online Music, and mini-player guides plus refreshed Playing UI gesture instructions.",
-                category = "Guides"
+                title = "FAZA GPRS — GPS Map Camera",
+                description = "Capture location-stamped photos with live coordinates, map overlays, customizable templates, map explorer, and gallery settings inside the Work tab.",
+                category = "Tools"
             ),
             ReleaseHighlight(
-                title = "Redesigned README, Privacy & Security Docs",
-                description = "Refreshed README.md, Privacy Policy (index.html), and SECURITY.md for v1.8 (BETA) with transparent browser and audio disclosures.",
+                title = "Profile Setting & Strict 5-Change DOB Limit",
+                description = "Moved Name Edit, DOB Edit (Material 3 Date Picker with validation & confirmation), and Profile Backup/Restore into Settings → Profile Setting, with a permanent 5-change DOB counter.",
+                category = "Profile"
+            ),
+            ReleaseHighlight(
+                title = "Automatic Yearly Birthday Wishes",
+                description = "Celebrate once a year with a personalized Material 3 overlay featuring confetti, floating balloons, sparkles, animated candles, dynamic name greeting, and a Celebrate replay button.",
+                category = "Celebration"
+            ),
+            ReleaseHighlight(
+                title = "Private Server-Free Device Backup",
+                description = "Back up and restore Name & DOB locally as SHA-256-verified JSON or via Android Auto Backup / Device Transfer — zero app servers, monotonic 5-change merge, and Private Vault stays excluded.",
+                category = "Privacy"
+            ),
+            ReleaseHighlight(
+                title = "Redesigned Vault PIN UI & Cleaner Profile Tab",
+                description = "Refreshed Private Vault PIN entry layout and streamlined the Profile (Me) tab to focus on your avatar, library stats, and privacy dashboard.",
+                category = "UI & Fixes"
+            ),
+            ReleaseHighlight(
+                title = "Updated Guides, README & Security Policy",
+                description = "Updated Application Guide, Playing UI Guide, redesigned README.md, Privacy Policy (index.html), and SECURITY.md for v1.9 (BETA).",
                 category = "Docs & Policy"
             )
         )

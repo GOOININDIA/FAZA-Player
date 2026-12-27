@@ -97,7 +97,8 @@ object BrowserUrlHelper {
         contentDisposition: String?,
         mimeType: String?
     ): String {
-        val guessed = runCatching {
+        val headerName = extractContentDispositionFileName(contentDisposition)
+        val guessed = headerName ?: runCatching {
             URLUtil.guessFileName(url, contentDisposition, mimeType)
         }.getOrNull()
         val raw = guessed?.takeIf { it.isNotBlank() && it != "downloadfile.bin" }
@@ -182,5 +183,61 @@ object BrowserUrlHelper {
         } else {
             String.format(Locale.US, "%.1f %s", value, units[unitIdx])
         }
+    }
+
+    fun formatSpeed(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return "0 KB/s"
+        val kbps = bytesPerSec / 1024.0
+        return if (kbps >= 1024.0) {
+            String.format(Locale.US, "%.1f MB/s", kbps / 1024.0)
+        } else {
+            String.format(Locale.US, "%.0f KB/s", kbps.coerceAtLeast(1.0))
+        }
+    }
+
+    fun formatEta(
+        etaSeconds: Long,
+        totalBytes: Long,
+        hasSpeedSample: Boolean
+    ): String {
+        if (totalBytes <= 0L) return "Unknown"
+        if (!hasSpeedSample || etaSeconds < 0L) return "Calculating..."
+        val clamped = etaSeconds.coerceAtLeast(0L)
+        val hours = clamped / 3600L
+        val minutes = (clamped % 3600L) / 60L
+        val seconds = clamped % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    fun formatDurationWords(durationMs: Long): String {
+        val totalSeconds = (durationMs / 1000L).coerceAtLeast(1L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        val parts = mutableListOf<String>()
+        if (hours > 0L) parts += if (hours == 1L) "1 hour" else "$hours hours"
+        if (minutes > 0L) parts += if (minutes == 1L) "1 minute" else "$minutes minutes"
+        if (seconds > 0L && hours == 0L) parts += if (seconds == 1L) "1 second" else "$seconds seconds"
+        return parts.joinToString(" ").ifEmpty { "1 second" }
+    }
+
+    fun extractContentDispositionFileName(contentDisposition: String?): String? {
+        if (contentDisposition.isNullOrBlank()) return null
+        val utf8Match = Regex("filename\\*\\s*=\\s*(?:UTF-8''|utf-8'')([^;\\r\\n]+)")
+            .find(contentDisposition)
+            ?.groupValues?.getOrNull(1)
+            ?.trim('"', ' ')
+        if (!utf8Match.isNullOrBlank()) {
+            return runCatching { java.net.URLDecoder.decode(utf8Match, "UTF-8") }.getOrNull()
+        }
+        val plainMatch = Regex("filename\\s*=\\s*\"?([^\";\\r\\n]+)\"?", RegexOption.IGNORE_CASE)
+            .find(contentDisposition)
+            ?.groupValues?.getOrNull(1)
+            ?.trim()
+        return plainMatch?.takeIf { it.isNotBlank() }
     }
 }

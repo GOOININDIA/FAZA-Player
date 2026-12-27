@@ -30,14 +30,12 @@ class ToolsUtilitiesWidgetProvider : AppWidgetProvider() {
 
         const val TOOL_CALENDAR = "CALENDAR"
         const val TOOL_NORMAL_CALCULATOR = "NORMAL_CALCULATOR"
-        const val TOOL_EMI_CALCULATOR = "EMI_CALCULATOR"
         const val TOOL_GST_CALCULATOR = "GST_CALCULATOR"
         const val TOOL_AGE_CALCULATOR = "AGE_CALCULATOR"
 
         private const val REQ_HEADER = 5100
         private const val REQ_CALENDAR = 5101
         private const val REQ_CALCULATOR = 5102
-        private const val REQ_EMI = 5103
         private const val REQ_GST = 5104
         private const val REQ_AGE = 5105
 
@@ -92,10 +90,6 @@ class ToolsUtilitiesWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(
                 R.id.widget_tile_calculator,
                 createToolPendingIntent(context, TOOL_NORMAL_CALCULATOR, REQ_CALCULATOR)
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_tile_emi,
-                createToolPendingIntent(context, TOOL_EMI_CALCULATOR, REQ_EMI)
             )
             views.setOnClickPendingIntent(
                 R.id.widget_tile_gst,

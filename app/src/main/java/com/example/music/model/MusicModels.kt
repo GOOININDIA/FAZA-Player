@@ -19,16 +19,6 @@ enum class OfflineMusicTab {
     FOLDER
 }
 
-enum class OnlineMusicSource(val storageKey: String, val label: String) {
-    YOUTUBE_MUSIC("youtube_music", "YouTube Music"),
-    OPEN_STREAM("open_stream", "Open Stream");
-
-    companion object {
-        fun fromKey(key: String?): OnlineMusicSource =
-            entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: OPEN_STREAM
-    }
-}
-
 enum class OnlineMusicTab {
     HOME,
     ALBUM,
@@ -108,12 +98,14 @@ data class MusicTrack(
     val albumId: String = "",
     val artistId: String = "",
     val isPreview: Boolean = false,
-    val externalYtMusicUrl: String? = null,
     val releaseDate: String? = null,
     val genre: String? = null,
     val trackNumber: Int = 0,
     val playCount: Int = 0,
-    val lastPlayedAtMs: Long = 0L
+    val lastPlayedAtMs: Long = 0L,
+    val audioQualityLabel: String? = null,
+    val sourceProviderId: String = "",
+    val isDownloadable: Boolean = false
 )
 
 @Immutable
@@ -126,8 +118,7 @@ data class MusicAlbum(
     val isOnline: Boolean = false,
     val tracks: List<MusicTrack> = emptyList(),
     val releaseDate: String? = null,
-    val genre: String? = null,
-    val externalYtMusicUrl: String? = null
+    val genre: String? = null
 )
 
 @Immutable
@@ -140,8 +131,7 @@ data class MusicArtist(
     val genre: String? = null,
     val isOnline: Boolean = false,
     val tracks: List<MusicTrack> = emptyList(),
-    val albums: List<MusicAlbum> = emptyList(),
-    val externalYtMusicUrl: String? = null
+    val albums: List<MusicAlbum> = emptyList()
 )
 
 @Immutable
@@ -221,3 +211,27 @@ data class MusicEqualizerBandInfo(
     val minLevelMb: Int,
     val maxLevelMb: Int
 )
+
+enum class MusicTrackDownloadStatus {
+    DOWNLOADING,
+    COMPLETED,
+    FAILED
+}
+
+@Immutable
+data class MusicDownloadProgress(
+    val trackId: String,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = -1L,
+    val speedBytesPerSec: Long = 0L,
+    val status: MusicTrackDownloadStatus = MusicTrackDownloadStatus.DOWNLOADING,
+    val errorMessage: String? = null
+) {
+    val fraction: Float?
+        get() = if (totalBytes > 0L) {
+            (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
+        }
+}
+
