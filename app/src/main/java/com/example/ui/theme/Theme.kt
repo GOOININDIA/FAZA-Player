@@ -36,24 +36,41 @@ val FazaShapes = Shapes(
 
 private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
     val isCrimson = accent == AccentPreset.FAZA_CRIMSON
-    val primary = if (isCrimson) FazaCrimsonLight else accent.darkPrimary
-    val onPrimary = if (isCrimson) FazaCrimsonOnDarkPrimary else contrastOnColor(primary)
-    val container = if (isCrimson) FazaCrimsonContainerDark else accent.darkContainer
-    val onContainer = if (isCrimson) FazaCrimsonOnContainerDark else Color(0xFFF4F4FA)
+    val isIndigo = accent == AccentPreset.ELECTRIC_INDIGO
+    val primary = when {
+        isIndigo -> AccentIndigoLight
+        isCrimson -> FazaCrimsonLight
+        else -> accent.darkPrimary
+    }
+    val onPrimary = when {
+        isIndigo -> AccentIndigoOnDarkPrimary
+        isCrimson -> FazaCrimsonOnDarkPrimary
+        else -> contrastOnColor(primary)
+    }
+    val container = when {
+        isIndigo -> AccentIndigoContainerDark
+        isCrimson -> FazaCrimsonContainerDark
+        else -> accent.darkContainer
+    }
+    val onContainer = when {
+        isIndigo -> AccentIndigoOnContainerDark
+        isCrimson -> FazaCrimsonOnContainerDark
+        else -> Color(0xFFF4F5FC)
+    }
 
     return darkColorScheme(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = container,
         onPrimaryContainer = onContainer,
-        secondary = if (isCrimson) Color(0xFFE3BDC6) else Color(0xFFC5C7DC),
-        onSecondary = if (isCrimson) Color(0xFF422930) else Color(0xFF1F2233),
+        secondary = if (isCrimson) Color(0xFFE3BDC6) else Color(0xFFC0C7E6),
+        onSecondary = if (isCrimson) Color(0xFF422930) else Color(0xFF1B203B),
         secondaryContainer = if (isCrimson) Color(0xFF5A2536) else DarkSurfaceHigh,
         onSecondaryContainer = if (isCrimson) Color(0xFFFFD9E2) else DarkOnSurface,
-        tertiary = Color(0xFF83DBC4),
-        onTertiary = Color(0xFF00382C),
-        tertiaryContainer = Color(0xFF0F5747),
-        onTertiaryContainer = Color(0xFFA7F3DF),
+        tertiary = AccentEmeraldLight,
+        onTertiary = Color(0xFF042F2E),
+        tertiaryContainer = Color(0xFF115E59),
+        onTertiaryContainer = Color(0xFFCCFBF1),
         background = DarkBackground,
         onBackground = DarkOnSurface,
         surface = DarkBackground,
@@ -68,8 +85,8 @@ private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
         outline = DarkOutline,
         outlineVariant = DarkOutlineVariant,
         inverseSurface = DarkOnSurface,
-        inverseOnSurface = Color(0xFF1B1B24),
-        inversePrimary = FazaCrimson,
+        inverseOnSurface = Color(0xFF131724),
+        inversePrimary = AccentIndigo,
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
@@ -79,23 +96,36 @@ private fun buildDarkColorScheme(accent: AccentPreset): ColorScheme {
 
 private fun buildLightColorScheme(accent: AccentPreset): ColorScheme {
     val isCrimson = accent == AccentPreset.FAZA_CRIMSON
-    val primary = if (isCrimson) FazaCrimson else accent.seedColor
-    val container = if (isCrimson) FazaCrimsonContainerLight else accent.lightContainer
-    val onContainer = if (isCrimson) FazaCrimsonOnContainer else contrastOnColor(container)
+    val isIndigo = accent == AccentPreset.ELECTRIC_INDIGO
+    val primary = when {
+        isIndigo -> AccentIndigo
+        isCrimson -> FazaCrimson
+        else -> accent.seedColor
+    }
+    val container = when {
+        isIndigo -> AccentIndigoContainerLight
+        isCrimson -> FazaCrimsonContainerLight
+        else -> accent.lightContainer
+    }
+    val onContainer = when {
+        isIndigo -> AccentIndigoOnContainerLight
+        isCrimson -> FazaCrimsonOnContainer
+        else -> contrastOnColor(container)
+    }
 
     return lightColorScheme(
         primary = primary,
         onPrimary = contrastOnColor(primary),
         primaryContainer = container,
         onPrimaryContainer = onContainer,
-        secondary = if (isCrimson) Color(0xFF74565E) else Color(0xFF525670),
+        secondary = if (isCrimson) Color(0xFF74565E) else Color(0xFF4C5578),
         onSecondary = Color.White,
         secondaryContainer = if (isCrimson) Color(0xFFFFE5EB) else LightSurfaceHigh,
         onSecondaryContainer = if (isCrimson) Color(0xFF3E1823) else LightOnSurface,
-        tertiary = Color(0xFF0D6A57),
+        tertiary = AccentEmerald,
         onTertiary = Color.White,
-        tertiaryContainer = Color(0xFFD5F5EC),
-        onTertiaryContainer = Color(0xFF003B2E),
+        tertiaryContainer = Color(0xFFCCFBF1),
+        onTertiaryContainer = Color(0xFF042F2E),
         background = LightBackground,
         onBackground = LightOnSurface,
         surface = LightBackground,
@@ -109,9 +139,9 @@ private fun buildLightColorScheme(accent: AccentPreset): ColorScheme {
         surfaceContainerHighest = LightSurfaceHighest,
         outline = LightOutline,
         outlineVariant = LightOutlineVariant,
-        inverseSurface = Color(0xFF232330),
-        inverseOnSurface = Color(0xFFF4F4FA),
-        inversePrimary = FazaCrimsonLight,
+        inverseSurface = Color(0xFF1E2336),
+        inverseOnSurface = Color(0xFFF2F4FA),
+        inversePrimary = AccentIndigoLight,
         error = Color(0xFFBA1A1A),
         onError = Color.White,
         errorContainer = Color(0xFFFFDAD6),
@@ -177,8 +207,13 @@ private fun buildCustomDarkColorScheme(seedArgb: Long): ColorScheme {
         surfaceContainerHighest = DarkSurfaceHighest,
         outline = DarkOutline,
         outlineVariant = DarkOutlineVariant,
+        inverseSurface = DarkOnSurface,
+        inverseOnSurface = Color(0xFF131724),
+        inversePrimary = AccentIndigo,
         error = Color(0xFFFFB4AB),
-        onError = Color(0xFF690005)
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6)
     )
 }
 
@@ -190,10 +225,10 @@ private fun buildCustomLightColorScheme(seedArgb: Long): ColorScheme {
     val sat = hsv[1]
     val value = hsv[2]
 
-    val lightPrimary = hsvToComposeColor(
+    val lightPrimary = ensureLightModeInkContrast(
         h = hue,
         s = sat.coerceIn(0.45f, 0.92f),
-        v = value.coerceIn(0.42f, 0.76f)
+        initialV = value.coerceIn(0.40f, 0.76f)
     )
     val lightContainer = hsvToComposeColor(
         h = hue,
@@ -205,15 +240,15 @@ private fun buildCustomLightColorScheme(seedArgb: Long): ColorScheme {
         s = (sat * 0.88f).coerceIn(0.45f, 0.92f),
         v = 0.24f
     )
-    val secondary = hsvToComposeColor(
+    val secondary = ensureLightModeInkContrast(
         h = (hue + 14f) % 360f,
         s = (sat * 0.78f).coerceIn(0.32f, 0.82f),
-        v = value.coerceIn(0.40f, 0.74f)
+        initialV = value.coerceIn(0.38f, 0.74f)
     )
-    val tertiary = hsvToComposeColor(
+    val tertiary = ensureLightModeInkContrast(
         h = (hue + 52f) % 360f,
-        s = 0.70f,
-        v = 0.58f
+        s = 0.72f,
+        initialV = 0.58f
     )
 
     return lightColorScheme(
@@ -240,25 +275,50 @@ private fun buildCustomLightColorScheme(seedArgb: Long): ColorScheme {
         surfaceContainerHighest = LightSurfaceHighest,
         outline = LightOutline,
         outlineVariant = LightOutlineVariant,
+        inverseSurface = Color(0xFF1E2336),
+        inverseOnSurface = Color(0xFFF2F4FA),
+        inversePrimary = AccentIndigoLight,
         error = Color(0xFFBA1A1A),
-        onError = Color.White
+        onError = Color.White,
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002)
     )
+}
+
+/**
+ * Ensures any Light Mode accent remains dark enough (luminance <= 0.135f, >= 4.5:1 on #FFFFFF and
+ * surfaceContainerHigh) so both white `onPrimary` text and accent-tinted labels/icons are legible.
+ */
+private fun ensureLightModeInkContrast(h: Float, s: Float, initialV: Float): Color {
+    var v = initialV.coerceIn(0.18f, 0.85f)
+    var candidate = hsvToComposeColor(h, s, v)
+    repeat(20) {
+        if (candidate.luminance() <= 0.135f || v <= 0.18f) return candidate
+        v = (v * 0.84f).coerceAtLeast(0.18f)
+        candidate = hsvToComposeColor(h, (s * 1.04f).coerceAtMost(0.95f), v)
+    }
+    return candidate
 }
 
 private fun hsvToComposeColor(h: Float, s: Float, v: Float): Color {
     return Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
 }
 
-private fun contrastOnColor(background: Color): Color {
-    return if (background.luminance() > 0.45f) Color(0xFF151520) else Color.White
+fun contrastOnColor(background: Color): Color {
+    val bgLum = background.luminance()
+    val whiteContrast = (1.0f + 0.05f) / (bgLum + 0.05f)
+    val darkInk = Color(0xFF151520)
+    val darkLum = darkInk.luminance()
+    val darkContrast = (maxOf(bgLum, darkLum) + 0.05f) / (minOf(bgLum, darkLum) + 0.05f)
+    return if (darkContrast >= whiteContrast) darkInk else Color.White
 }
 
 @Composable
 fun FazaPlayerTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accentPreset: AccentPreset = AccentPreset.FAZA_CRIMSON,
+    accentPreset: AccentPreset = AccentPreset.ELECTRIC_INDIGO,
     accentColorSource: AccentColorSource = AccentColorSource.PRESET,
-    customAccentArgb: Long = 0xFFB31242L,
+    customAccentArgb: Long = 0xFF1460D4L,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current

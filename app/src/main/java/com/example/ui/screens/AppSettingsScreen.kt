@@ -812,7 +812,7 @@ fun AppSettingsScreen(
                                         Icons.Rounded.RadioButtonUnchecked
                                     },
                                     contentDescription = null,
-                                    tint = if (isSelected) cs.primary else cs.onSurfaceVariant,
+                                    tint = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Column(
@@ -874,11 +874,11 @@ private fun AppSettingIconBox(
 ) {
     val cs = MaterialTheme.colorScheme
     val containerColor = if (isDestructive) {
-        cs.errorContainer.copy(alpha = 0.55f)
+        cs.errorContainer
     } else {
-        cs.primaryContainer.copy(alpha = 0.5f)
+        cs.primaryContainer
     }
-    val tintColor = if (isDestructive) cs.error else cs.primary
+    val tintColor = if (isDestructive) cs.onErrorContainer else cs.onPrimaryContainer
 
     Box(
         modifier = Modifier
@@ -954,7 +954,7 @@ private fun AppSettingActionRow(
     testTag: String
 ) {
     val cs = MaterialTheme.colorScheme
-    val alpha = if (enabled) 1f else 0.45f
+    val alpha = if (enabled) 1f else 0.58f
     Row(
         modifier = Modifier
             .fillMaxWidth()

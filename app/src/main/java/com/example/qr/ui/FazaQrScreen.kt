@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import android.util.Log
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -812,8 +811,8 @@ private fun QrCameraPreview(
                         zoomState?.minZoomRatio ?: 1f,
                         zoomState?.maxZoomRatio ?: 4f
                     )
-                }.onFailure { err ->
-                    Log.e("FazaQrCamera", "Failed to bind CameraX", err)
+                }.onFailure {
+                    // Camera unavailable on this device
                 }
             },
             ContextCompat.getMainExecutor(context)

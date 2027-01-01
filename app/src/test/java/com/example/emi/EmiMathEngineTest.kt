@@ -3,6 +3,8 @@ package com.example.emi
 import com.example.emi.engine.CalcOutcome
 import com.example.emi.engine.EmiMathEngine
 import com.example.emi.model.FlatReducingMode
+import com.example.emi.model.IrrLoanCategory
+import com.example.emi.model.IrrSolveMode
 import com.example.emi.model.TenureUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -251,5 +253,83 @@ class EmiMathEngineTest {
         assertEquals("1234.56", EmiMathEngine.sanitizeDecimalInput("₹1,2a34.5.678", maxDecimals = 2))
         assertEquals("0.5", EmiMathEngine.sanitizeDecimalInput(".5", maxDecimals = 2))
         assertEquals("24", EmiMathEngine.sanitizeDecimalInput("24.8", maxDecimals = 0))
+    }
+
+    @Test
+    fun categoryIrr_twoWheeler_matchesReferenceStructureAndMath() {
+        // Price ₹1,02,543, Loan ₹80,000, Tenure 24 mo, EMI ₹4,000, Fees ₹1,500 + ₹900 = ₹2,400
+        val outcome = EmiMathEngine.calculateCategoryIrrEmi(
+            category = IrrLoanCategory.TWO_WHEELER,
+            customLoanName = "",
+            itemDetail = "Activa 6G",
+            productPriceText = "102543",
+            loanAmountText = "80000",
+            tenureText = "24",
+            tenureUnit = TenureUnit.MONTHS,
+            monthlyEmiText = "4000",
+            interestRateText = "",
+            solveMode = IrrSolveMode.FROM_EMI,
+            processingFeeText = "1500",
+            advanceEmiText = "0",
+            otherChargesText = "900"
+        )
+        assertTrue(outcome is CalcOutcome.Success)
+        val r = (outcome as CalcOutcome.Success).value
+        assertEquals("Two Wheeler Loan", r.categoryDisplayName)
+        assertEquals(4000.0, r.monthlyEmi, 0.01)
+        assertEquals(22543.0, r.marginMoney, 0.01)
+        assertEquals(24943.0, r.downPayment, 0.01)
+        assertEquals(16000.0, r.totalInterest, 0.01)
+        assertEquals(78.0, r.ltvPct, 0.1)
+        assertEquals(77600.0, r.netDisbursed, 0.01)
+        // With ₹2,400 upfront deductions, effective IRR must exceed nominal rate (~18.16%)
+        assertTrue(r.nominalRatePct!! in 18.0..18.3)
+        assertTrue(r.annualizedIrrPct > r.nominalRatePct!!)
+        assertEquals(0.0, r.schedule.last().closingBalance, 0.01)
+    }
+
+    @Test
+    fun categoryIrr_allCategoriesAndFromRateMode_succeed() {
+        val other = EmiMathEngine.calculateCategoryIrrEmi(
+            category = IrrLoanCategory.OTHER,
+            customLoanName = "Solar Rooftop Loan",
+            itemDetail = "",
+            productPriceText = "200000",
+            loanAmountText = "150000",
+            tenureText = "36",
+            tenureUnit = TenureUnit.MONTHS,
+            monthlyEmiText = "",
+            interestRateText = "12",
+            solveMode = IrrSolveMode.FROM_RATE,
+            processingFeeText = "2000",
+            advanceEmiText = "0",
+            otherChargesText = "1000"
+        )
+        assertTrue(other is CalcOutcome.Success)
+        val r = (other as CalcOutcome.Success).value
+        assertEquals("Solar Rooftop Loan", r.categoryDisplayName)
+        assertEquals(75.0, r.ltvPct, 0.01)
+        assertEquals(50000.0, r.marginMoney, 0.01)
+        assertEquals(53000.0, r.downPayment, 0.01)
+        assertTrue(r.monthlyEmi > 4900.0 && r.monthlyEmi < 5050.0)
+        assertTrue(r.annualizedIrrPct > 12.0)
+
+        // Loan exceeding product price must fail validation
+        val invalid = EmiMathEngine.calculateCategoryIrrEmi(
+            category = IrrLoanCategory.ELECTRONIC,
+            customLoanName = "",
+            itemDetail = "TV",
+            productPriceText = "50000",
+            loanAmountText = "60000",
+            tenureText = "12",
+            tenureUnit = TenureUnit.MONTHS,
+            monthlyEmiText = "5500",
+            interestRateText = "",
+            solveMode = IrrSolveMode.FROM_EMI,
+            processingFeeText = "0",
+            advanceEmiText = "0",
+            otherChargesText = "0"
+        )
+        assertTrue(invalid is CalcOutcome.Error)
     }
 }

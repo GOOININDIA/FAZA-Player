@@ -9,7 +9,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -41,9 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-private val BreakLoaderCardBg = Color(0xFF111111)
-private val BreakLoaderLabelColor = Color(0xFF7C7C7C)
-private val BreakLoaderWordColor = Color(0xFF956AFA)
+private val BreakLoaderCinemaCardBg = Color(0xFF111111)
+private val BreakLoaderCinemaLabelColor = Color(0xFF9E9E9E)
+private val BreakLoaderCinemaWordColor = Color(0xFFB794FF)
 
 private val BreakLoaderDefaultWords = listOf(
     "chill",
@@ -61,11 +65,22 @@ private val BreakLoaderDefaultWords = listOf(
 fun BreakTimerWordLoader(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    forceDarkCinema: Boolean = false,
     label: String = "loading",
     words: List<String> = BreakLoaderDefaultWords
 ) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = forceDarkCinema || cs.background.luminance() < 0.5f
+    val cardBg = if (forceDarkCinema) BreakLoaderCinemaCardBg else cs.surfaceContainerLowest
+    val labelColor = if (forceDarkCinema) BreakLoaderCinemaLabelColor else cs.onSurfaceVariant
+    val wordColor = if (forceDarkCinema) BreakLoaderCinemaWordColor else cs.primary
+    val borderStroke = if (isDark) {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+    } else {
+        BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.85f))
+    }
     val poppinsFamily = remember {
-        FontFamily(Font(R.font.poppins, FontWeight.Medium))
+        FontFamily(Font(R.font.poppins, FontWeight.Normal))
     }
 
     val safeWords = remember(words) {
@@ -106,14 +121,20 @@ fun BreakTimerWordLoader(
         val cardHorizontalPadding = if (useCompactSizing) 18.dp else 32.dp
         val cardVerticalPadding = if (useCompactSizing) 10.dp else 16.dp
         val innerPadding = if (useCompactSizing) 6.dp else 10.dp
-        val wordFontSize = if (useCompactSizing) 20.sp else 25.sp
-        val slotHeight = if (useCompactSizing) 32.dp else 40.dp
+        val wordFontSize = if (useCompactSizing) 18.sp else 24.sp
+        val wordLineHeight = (wordFontSize.value * 1.28f).sp
+        val baseSlotHeight = if (useCompactSizing) 32.dp else 40.dp
+        val slotHeight = maxOf(
+            baseSlotHeight,
+            (wordFontSize.value * density.fontScale * 1.48f).dp
+        )
         val slotHeightPx = with(density) { slotHeight.toPx() }
 
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(BreakLoaderCardBg)
+                .background(cardBg)
+                .border(borderStroke, RoundedCornerShape(20.dp))
                 .padding(horizontal = cardHorizontalPadding, vertical = cardVerticalPadding)
         ) {
             Row(
@@ -126,12 +147,14 @@ fun BreakTimerWordLoader(
             ) {
                 Text(
                     text = label,
-                    color = BreakLoaderLabelColor,
+                    color = labelColor,
                     fontFamily = poppinsFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = wordFontSize,
+                    lineHeight = wordLineHeight,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Box(
@@ -153,13 +176,14 @@ fun BreakTimerWordLoader(
                             ) {
                                 Text(
                                     text = word,
-                                    color = BreakLoaderWordColor,
+                                    color = wordColor,
                                     fontFamily = poppinsFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = wordFontSize,
+                                    lineHeight = wordLineHeight,
                                     maxLines = 1,
                                     softWrap = false,
-                                    overflow = TextOverflow.Clip
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -171,10 +195,10 @@ fun BreakTimerWordLoader(
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.10f to BreakLoaderCardBg,
+                                    0.10f to cardBg,
                                     0.30f to Color.Transparent,
                                     0.70f to Color.Transparent,
-                                    0.90f to BreakLoaderCardBg
+                                    0.90f to cardBg
                                 )
                             )
                     )

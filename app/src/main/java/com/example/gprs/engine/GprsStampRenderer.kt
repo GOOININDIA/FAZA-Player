@@ -95,11 +95,15 @@ object GprsStampRenderer {
     fun transformBitmap(
         source: Bitmap,
         rotationDegrees: Int,
-        cropAspect: GprsCropAspect
+        cropAspect: GprsCropAspect,
+        flipHorizontal: Boolean = false
     ): Bitmap {
         val normRot = ((rotationDegrees % 360) + 360) % 360
-        val rotated = if (normRot != 0) {
-            val m = Matrix().apply { postRotate(normRot.toFloat()) }
+        val rotated = if (normRot != 0 || flipHorizontal) {
+            val m = Matrix().apply {
+                if (flipHorizontal) postScale(-1f, 1f)
+                if (normRot != 0) postRotate(normRot.toFloat())
+            }
             Bitmap.createBitmap(source, 0, 0, source.width, source.height, m, true)
         } else {
             source.copy(Bitmap.Config.ARGB_8888, true)

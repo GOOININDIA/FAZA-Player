@@ -150,7 +150,7 @@ fun FazaSlider(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val contentAlpha = if (enabled) 1f else 0.42f
+            val contentAlpha = if (enabled) 1f else 0.54f
             val trackHeightPx = 7.dp.toPx()
             val cy = size.height / 2f
             val trackTop = cy - trackHeightPx / 2f

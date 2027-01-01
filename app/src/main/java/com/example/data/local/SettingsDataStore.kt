@@ -25,6 +25,7 @@ import com.example.data.model.ChannelFontStyle
 import com.example.data.model.ChannelGradientDirection
 import com.example.data.model.ChannelGradientPreset
 import com.example.data.model.ChannelIconPosition
+import com.example.data.model.ChannelLogoStyle
 import com.example.data.model.CustomAudioCodecProfile
 import com.example.data.model.CustomVideoCodecProfile
 import com.example.data.model.DecoderMode
@@ -149,6 +150,7 @@ class SettingsDataStore(private val context: Context) {
         val CHANNEL_SHOW_NAME = booleanPreferencesKey("channel_show_name")
         val CHANNEL_CUSTOM_NAME = stringPreferencesKey("channel_custom_name")
         val CHANNEL_CUSTOM_ICON_PATH = stringPreferencesKey("channel_custom_icon_path")
+        val CHANNEL_LOGO_STYLE = stringPreferencesKey("channel_logo_style")
         val CHANNEL_ICON_POSITION = stringPreferencesKey("channel_icon_position")
         val CHANNEL_ICON_SIZE_DP = floatPreferencesKey("channel_icon_size_dp")
         val CHANNEL_COLOR_MODE = stringPreferencesKey("channel_color_mode")
@@ -243,11 +245,11 @@ class SettingsDataStore(private val context: Context) {
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
             accentPreset = prefs[Keys.ACCENT_PRESET]?.let { runCatching { AccentPreset.valueOf(it) }.getOrNull() }
-                ?: AccentPreset.FAZA_CRIMSON,
+                ?: AccentPreset.ELECTRIC_INDIGO,
             accentColorSource = prefs[Keys.ACCENT_COLOR_SOURCE]
                 ?.let { runCatching { AccentColorSource.valueOf(it) }.getOrNull() }
                 ?: AccentColorSource.PRESET,
-            customAccentArgb = prefs[Keys.CUSTOM_ACCENT_ARGB] ?: 0xFFE11D48L,
+            customAccentArgb = prefs[Keys.CUSTOM_ACCENT_ARGB] ?: 0xFF1460D4L,
             profile = UserProfile(
                 displayName = prefs[Keys.PROFILE_NAME] ?: "FAZA User",
                 avatarPath = prefs[Keys.PROFILE_AVATAR_PATH],
@@ -284,6 +286,13 @@ class SettingsDataStore(private val context: Context) {
                 channelShowName = prefs[Keys.CHANNEL_SHOW_NAME] ?: defaultUi.channelShowName,
                 channelCustomName = prefs[Keys.CHANNEL_CUSTOM_NAME] ?: defaultUi.channelCustomName,
                 channelCustomIconPath = prefs[Keys.CHANNEL_CUSTOM_ICON_PATH],
+                channelLogoStyle = prefs[Keys.CHANNEL_LOGO_STYLE]
+                    ?.let { runCatching { ChannelLogoStyle.valueOf(it) }.getOrNull() }
+                    ?: if (!prefs[Keys.CHANNEL_CUSTOM_ICON_PATH].isNullOrBlank()) {
+                        ChannelLogoStyle.CUSTOM_PNG
+                    } else {
+                        defaultUi.channelLogoStyle
+                    },
                 channelIconPosition = prefs[Keys.CHANNEL_ICON_POSITION]
                     ?.let { runCatching { ChannelIconPosition.valueOf(it) }.getOrNull() }
                     ?: defaultUi.channelIconPosition,
@@ -682,6 +691,7 @@ class SettingsDataStore(private val context: Context) {
             } else {
                 prefs[Keys.CHANNEL_CUSTOM_ICON_PATH] = ui.channelCustomIconPath
             }
+            prefs[Keys.CHANNEL_LOGO_STYLE] = ui.channelLogoStyle.name
             prefs[Keys.CHANNEL_ICON_POSITION] = ui.channelIconPosition.name
             prefs[Keys.CHANNEL_ICON_SIZE_DP] = ui.channelIconSizeDp.coerceIn(16f, 72f)
             prefs[Keys.CHANNEL_COLOR_MODE] = ui.channelColorMode.name
@@ -722,8 +732,10 @@ class SettingsDataStore(private val context: Context) {
         context.fazaDataStore.edit { prefs ->
             if (path.isNullOrBlank()) {
                 prefs.remove(Keys.CHANNEL_CUSTOM_ICON_PATH)
+                prefs[Keys.CHANNEL_LOGO_STYLE] = ChannelLogoStyle.DEFAULT_LOGO.name
             } else {
                 prefs[Keys.CHANNEL_CUSTOM_ICON_PATH] = path
+                prefs[Keys.CHANNEL_LOGO_STYLE] = ChannelLogoStyle.CUSTOM_PNG.name
             }
         }
     }

@@ -74,6 +74,14 @@ fun FazaEmiCalculatorHost(
                 result = state.irrResult,
                 error = state.irrError,
                 isExportingPdf = state.isExportingPdf,
+                onSelectCategory = viewModel::selectIrrCategory,
+                onSetSolveMode = viewModel::setIrrSolveMode,
+                onProductPriceChange = viewModel::onIrrProductPriceChanged,
+                onDownPaymentChange = viewModel::onIrrDownPaymentChanged,
+                onLoanAmountChange = viewModel::onIrrLoanAmountChanged,
+                onMonthlyEmiChange = viewModel::onIrrMonthlyEmiChanged,
+                onInterestRateChange = viewModel::onIrrInterestRateChanged,
+                onChargeChange = viewModel::onIrrChargeChanged,
                 onUpdateInputs = viewModel::updateIrrInputs,
                 onCalculate = viewModel::calculateIrrExplicit,
                 onReset = viewModel::resetIrr,
@@ -82,7 +90,7 @@ fun FazaEmiCalculatorHost(
                     viewModel.copySummary(context, "IRR Summary", viewModel.buildIrrSummaryText(r))
                 },
                 onShare = { r ->
-                    viewModel.shareSummary(context, "IRR Rate EMI Summary", viewModel.buildIrrSummaryText(r))
+                    viewModel.shareSummary(context, "${r.categoryDisplayName} IRR Summary", viewModel.buildIrrSummaryText(r))
                 },
                 onDownloadPdf = { r ->
                     viewModel.exportPdf(context, viewModel.buildIrrPdfReport(r))

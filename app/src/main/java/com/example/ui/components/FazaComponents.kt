@@ -59,6 +59,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
@@ -188,7 +189,7 @@ fun FazaLogoBadge(
             color = Color.White,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
             ),
             shadowElevation = 0.dp
         ) {
@@ -270,7 +271,8 @@ fun FloatingBottomNavBar(
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
     selectionProgress: Float = selectedTab.ordinal.toFloat(),
-    size: BottomBarSize = BottomBarSize.Default
+    size: BottomBarSize = BottomBarSize.Default,
+    onQuickActionClick: (() -> Unit)? = null
 ) {
     val tabs = MainTab.entries
     val density = LocalDensity.current
@@ -297,14 +299,14 @@ fun FloatingBottomNavBar(
 
     val capsuleShape = RoundedCornerShape(999.dp)
     val capsuleBaseColor = if (isDark) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+        Color(0xFF171D2B)
     } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+        Color(0xFFF6F8FC)
     }
     val capsuleSheenBrush = remember(colorScheme, isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                colorScheme.surface.copy(alpha = if (isDark) 0.16f else 0.72f),
+                if (isDark) Color(0xFF1E2537) else Color.White,
                 capsuleBaseColor
             )
         )
@@ -312,19 +314,29 @@ fun FloatingBottomNavBar(
     val capsuleBorderBrush = remember(colorScheme, isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                if (isDark) colorScheme.onSurface.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.85f),
-                colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f)
+                if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFD7E0EC),
+                colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.90f)
             )
         )
     }
-    val activePillBg = if (isDark) {
-        colorScheme.primaryContainer.copy(alpha = 0.72f)
-    } else {
-        colorScheme.primaryContainer.copy(alpha = 0.78f)
+    val activePillBrush = remember(isDark) {
+        if (isDark) {
+            Brush.horizontalGradient(
+                listOf(Color(0xFF2DC5A2), Color(0xFF339EEA))
+            )
+        } else {
+            Brush.horizontalGradient(
+                listOf(Color(0xFF93F8D4), Color(0xFF88DFFA))
+            )
+        }
     }
-    val activePillBorder = colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.14f)
-    val activeContentColor = colorScheme.primary
-    val inactiveIconColor = colorScheme.onSurfaceVariant.copy(alpha = if (isDark) 0.85f else 0.92f)
+    val activePillBorder = if (isDark) {
+        Color(0xFF7DF4D8).copy(alpha = 0.42f)
+    } else {
+        Color(0xFF3CC2A6).copy(alpha = 0.55f)
+    }
+    val activeContentColor = if (isDark) Color(0xFFF6FBFF) else Color(0xFF0E1620)
+    val inactiveIconColor = if (isDark) Color(0xFF9AA4BA) else Color(0xFF4A5366)
 
     // Subtle spring pulse for the gliding pill & newly selected icon
     val activeIconPulse = remember { Animatable(1f) }
@@ -399,11 +411,11 @@ fun FloatingBottomNavBar(
             maxHeight
         }
 
-        val maxBarWidth = 316.dp
+        val maxBarWidth = if (onQuickActionClick != null && !isSmall) 292.dp else 316.dp
         val outerHorizontalPad = when {
             isSmall -> if (effectiveContainerWidth < 260.dp) 0.dp else 6.dp
             maxWidth < 340.dp -> 0.dp
-            else -> 8.dp
+            else -> 4.dp
         }
         val cappedCapsuleMaxWidth = (effectiveContainerWidth - outerHorizontalPad * 2)
             .coerceAtLeast(0.dp)
@@ -429,12 +441,23 @@ fun FloatingBottomNavBar(
         val labelSpacing = if (isSmall) 4.dp else 6.dp
         val activeRowPadH = if (isSmall) 6.dp else 10.dp
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = outerHorizontalPad),
+            horizontalArrangement = if (onQuickActionClick != null && !isSmall) Arrangement.SpaceBetween else Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .padding(horizontal = outerHorizontalPad)
-                .widthIn(max = maxBarWidth)
-                .fillMaxWidth()
+                .then(
+                    if (onQuickActionClick != null && !isSmall) {
+                        Modifier.weight(1f, fill = false).widthIn(max = maxBarWidth)
+                    } else {
+                        Modifier.widthIn(max = maxBarWidth).fillMaxWidth()
+                    }
+                )
                 .heightIn(min = touchTargetSize)
                 .graphicsLayer {
                     scaleX = capsuleDragScale
@@ -466,18 +489,11 @@ fun FloatingBottomNavBar(
                 }
                 .testTag("floating_bottom_nav_bar")
         ) {
-            // Compact floating pill container with soft elevation shadow and subtle glass sheen
+            // Compact floating pill container with clean border and subtle glass sheen
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(visualCapsuleHeight.coerceAtLeast(visualPillHeight))
-                    .shadow(
-                        elevation = if (isDark) 14.dp else 12.dp,
-                        shape = capsuleShape,
-                        clip = false,
-                        ambientColor = colorScheme.onSurface.copy(alpha = if (isDark) 0.35f else 0.14f),
-                        spotColor = colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.18f)
-                    )
                     .clip(capsuleShape)
                     .background(color = capsuleBaseColor, shape = capsuleShape)
                     .background(brush = capsuleSheenBrush, shape = capsuleShape)
@@ -519,7 +535,7 @@ fun FloatingBottomNavBar(
                     label = "floating_nav_pill_width"
                 )
 
-                // Soft lavender/primary-tinted gliding active pill behind icon + label
+                // Luminous Mint-Aqua-Cyan gliding active pill behind icon + label
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
@@ -536,8 +552,8 @@ fun FloatingBottomNavBar(
                             scaleX = 1f + (1f - pillPopScale.value) * 0.14f
                         }
                         .clip(capsuleShape)
-                        .background(activePillBg)
-                        .border(width = 0.75.dp, color = activePillBorder, shape = capsuleShape)
+                        .background(brush = activePillBrush, shape = capsuleShape)
+                        .border(width = 0.85.dp, color = activePillBorder, shape = capsuleShape)
                 )
 
                 val slotWidths = tabs.mapIndexed { index, tab ->
@@ -732,6 +748,37 @@ fun FloatingBottomNavBar(
                     }
                 }
             }
+        }
+        if (onQuickActionClick != null && !isSmall) {
+            Spacer(modifier = Modifier.width(12.dp))
+            val fabBg = if (isDark) colorScheme.primary else Color(0xFF14161D)
+            val fabFg = if (isDark) colorScheme.onPrimary else Color.White
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onQuickActionClick()
+                },
+                shape = CircleShape,
+                color = fabBg,
+                contentColor = fabFg,
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFD7E0EC)
+                ),
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .size(visualCapsuleHeight.coerceAtLeast(54.dp))
+                    .testTag("floating_quick_action_fab")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Quick Actions",
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
+            }
+        }
         }
     }
 }

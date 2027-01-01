@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -58,10 +60,7 @@ import com.example.R
 import kotlinx.coroutines.delay
 
 private val SocialBounceEasing = CubicBezierEasing(0.68f, -0.55f, 0.265f, 1.55f)
-private val SocialRestBackground = Color(0xFFFFFFFF)
-private val SocialRestIconColor = Color(0xFF1F1F1F)
 private val SocialActiveForeground = Color(0xFFFFFFFF)
-private val SocialShadowColor = Color(0x1A000000) // rgba(0, 0, 0, 0.1)
 private val SocialFacebookColor = Color(0xFF1877F2)
 private val SocialInstagramColor = Color(0xFFE4405F)
 
@@ -146,18 +145,22 @@ private fun SocialContactTooltipButton(
 
     val isActive = isHovered || isPressed || isFocused || tapActive
 
+    val cs = MaterialTheme.colorScheme
+    val restBackground = cs.surfaceContainerLowest
+    val restIconColor = cs.onSurface
+
     val iconBgColor by animateColorAsState(
-        targetValue = if (isActive) spec.activeColor else SocialRestBackground,
+        targetValue = if (isActive) spec.activeColor else restBackground,
         animationSpec = tween(durationMillis = 200, easing = SocialBounceEasing),
         label = "social_bg_${spec.label}"
     )
     val iconTintColor by animateColorAsState(
-        targetValue = if (isActive) SocialActiveForeground else SocialRestIconColor,
+        targetValue = if (isActive) SocialActiveForeground else restIconColor,
         animationSpec = tween(durationMillis = 200, easing = SocialBounceEasing),
         label = "social_icon_tint_${spec.label}"
     )
     val tooltipBgColor by animateColorAsState(
-        targetValue = if (isActive) spec.activeColor else SocialRestBackground,
+        targetValue = if (isActive) spec.activeColor else restBackground,
         animationSpec = tween(durationMillis = 300, easing = SocialBounceEasing),
         label = "social_tooltip_bg_${spec.label}"
     )
@@ -200,12 +203,6 @@ private fun SocialContactTooltipButton(
             )
             Box(
                 modifier = Modifier
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = RoundedCornerShape(5.dp),
-                        ambientColor = SocialShadowColor,
-                        spotColor = SocialShadowColor
-                    )
                     .background(tooltipBgColor, RoundedCornerShape(5.dp))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
@@ -215,8 +212,9 @@ private fun SocialContactTooltipButton(
                     color = SocialActiveForeground,
                     fontFamily = fontFamily,
                     fontSize = 14.sp,
+                    lineHeight = 19.sp,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
@@ -225,13 +223,12 @@ private fun SocialContactTooltipButton(
         Box(
             modifier = Modifier
                 .size(50.dp)
-                .shadow(
-                    elevation = 10.dp,
-                    shape = CircleShape,
-                    ambientColor = SocialShadowColor,
-                    spotColor = SocialShadowColor
-                )
                 .background(iconBgColor, CircleShape)
+                .border(
+                    width = 1.dp,
+                    color = if (isActive) spec.activeColor else cs.outlineVariant.copy(alpha = 0.72f),
+                    shape = CircleShape
+                )
                 .clip(CircleShape)
                 .hoverable(interactionSource = interactionSource)
                 .clickable(

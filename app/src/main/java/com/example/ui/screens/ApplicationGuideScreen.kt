@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
@@ -102,6 +103,7 @@ import com.example.ui.components.tabPopScale
 
 private enum class GuideCategory(val label: String) {
     ALL("All"),
+    FAZA_AI("FAZA Ai"),
     VIDEO_PLAYER("Video Player"),
     GESTURES("Gestures"),
     PHOTOS("Photos & Resize"),
@@ -142,6 +144,20 @@ private val QUICK_GESTURES = listOf(
 )
 
 private val APP_GUIDE_TOPICS = listOf(
+    GuideTopic(
+        id = "faza_ai_assistant",
+        title = "FAZA Ai — Iridescent Cloud Assistant (BYOK)",
+        summary = "Bring your own ChatGPT, Gemini, Claude, or Custom API key stored AES-256 encrypted locally on-device",
+        category = GuideCategory.FAZA_AI,
+        icon = Icons.Rounded.AutoAwesome,
+        steps = listOf(
+            "Open the Work tab and tap the FAZA Ai card featuring the animated iridescent cloud emblem to open the provider setup sheet.",
+            "Choose your AI provider — ChatGPT (OpenAI), Gemini (Google), Claude (Anthropic), or any Custom OpenAI-compatible API — enter your personal API key (and optional base URL or model ID), and save.",
+            "Your API key is encrypted strictly on-device using Android Keystore AES-256-GCM and sent directly over HTTPS only to the provider you selected — zero Firebase SDKs and zero developer proxy servers.",
+            "Start chatting with real-time SSE streaming, switch capability modes (General, Creative, Coding, Research, Ideas, Productivity), stop or retry generation, copy responses, manage local conversation history, or expand to full-screen studio view."
+        ),
+        proTip = "Remove, replace, or switch your configured AI provider and API key anytime from the settings icon inside FAZA Ai."
+    ),
     GuideTopic(
         id = "getting_started",
         title = "Getting Started, Quick Search & NEW Tags",
@@ -400,9 +416,9 @@ private val APP_GUIDE_TOPICS = listOf(
         category = GuideCategory.PROFILE,
         icon = Icons.Rounded.Person,
         steps = listOf(
-            "Switch to the Me tab in the bottom navigation bar to view your streamlined dashboard, display name, local media stats, and Privacy card.",
+            "Switch to the Me tab in the bottom navigation bar to view your streamlined dashboard, display name, clean list of Play Time, Watched, and Folders stats, and Privacy card.",
             "Tap your FAZA CRAZY avatar or the Material You Emoji button to pick from 16 geometric vector emojis and 5 dynamic Material You Tone palettes — or choose a photo via Android Photo Picker.",
-            "Track your watched videos count, discovered video folders, and total watch time — calculated purely on your device.",
+            "Track your Play Time, Watched videos count, and discovered Folders clearly in a single list layout — calculated purely on your device.",
             "To edit your Name, edit your DOB, or Back Up / Restore your profile, open Setting -> Profile Setting."
         ),
         proTip = "Your FAZA CRAZY avatar, display name, DOB, and watch stats stay 100% private on your device with no account or cloud server."
@@ -436,15 +452,15 @@ private val APP_GUIDE_TOPICS = listOf(
     ),
     GuideTopic(
         id = "github_updates_privacy",
-        title = "Auto Updates, What's New, Privacy & License",
-        summary = "Download official GitHub releases in-app and read Privacy Policy & Apache 2.0 License",
+        title = "Auto Updates, What's New, Privacy & Security",
+        summary = "Full-text What's New & Update popups with iridescent cloud emblem, Firebase-free privacy & Apache 2.0",
         category = GuideCategory.SETTINGS,
         icon = Icons.Rounded.SystemUpdate,
         steps = listOf(
             "FAZA Player automatically checks official GitHub releases on launch, network reconnect, and when returning to the app.",
-            "When a newer release is published, tap Download Now in the Update Available popup to download the APK directly inside the app with live progress, then tap Open Downloads to install.",
-            "After updating to a new version, What's New opens automatically once with the full changelog — revisit it anytime in About & Update -> What's New (including all v1.9 (BETA) additions and fixes).",
-            "Inside About & Update, open Privacy & Policy to read the updated policy in the built-in web viewer, or open License (Apache 2.0) to view open-source license terms."
+            "When a newer version is available, the redesigned New Update Available popup displays an animated iridescent cloud emblem, version/date/APK metadata chips, and the full untruncated scrollable release notes — tap Download Now for in-app progress, then Open Downloads to install.",
+            "After updating, the redesigned What's New dialog opens once with full untruncated release highlights — revisit it anytime in About & Update -> What's New (v1.0.0 includes FAZA Ai BYOK, Firebase removal, zero runtime debug logging, and .gitignore secrets hygiene).",
+            "Inside About & Update, open Privacy & Policy to read the updated policy in the built-in viewer, or open License (Apache 2.0) to view open-source license terms."
         ),
         proTip = "Tap Background during an in-app update download to keep watching videos while Android finishes downloading in the notification bar."
     ),

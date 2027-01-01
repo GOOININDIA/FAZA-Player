@@ -447,11 +447,12 @@ fun FazaCrazyLabelBadge(
                 text = stringResource(R.string.profile_faza_crazy_label),
                 fontFamily = OutfitFontFamily,
                 fontSize = if (compact) 10.sp else 12.sp,
+                lineHeight = if (compact) 14.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = if (compact) 1.0.sp else 1.4.sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
-                softWrap = false
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }

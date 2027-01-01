@@ -18,9 +18,14 @@ import com.example.emi.model.FlatReducingMode
 import com.example.emi.model.FlatReducingResult
 import com.example.emi.model.IrrEmiInputs
 import com.example.emi.model.IrrEmiResult
+import com.example.emi.model.IrrLoanCategory
+import com.example.emi.model.IrrPriceAnchor
+import com.example.emi.model.IrrSolveMode
 import com.example.emi.model.StandardEmiInputs
 import com.example.emi.model.StandardEmiResult
 import com.example.emi.model.TenureUnit
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,22 +140,165 @@ class EmiCalculatorViewModel @Inject constructor(
             processingFeeText = inputs.processingFee
         )
 
-    // ---- IRR Rate EMI ----
+    // ---- IRR Rate EMI (Multi-Category) ----
+
+    fun selectIrrCategory(category: IrrLoanCategory) {
+        val current = _uiState.value.irrInputs
+        if (current.category == category) return
+        val next = IrrEmiInputs.defaultsFor(category)
+        recomputeIrr(next)
+    }
 
     fun updateIrrInputs(transform: (IrrEmiInputs) -> IrrEmiInputs) {
         val next = transform(_uiState.value.irrInputs)
         recomputeIrr(next)
     }
 
+    fun setIrrSolveMode(mode: IrrSolveMode) {
+        val current = _uiState.value.irrInputs
+        if (current.solveMode == mode) return
+        val result = _uiState.value.irrResult
+        val next = when (mode) {
+            IrrSolveMode.FROM_EMI -> current.copy(
+                solveMode = mode,
+                monthlyEmi = result?.monthlyEmi?.let(::formatCompactNumber) ?: current.monthlyEmi
+            )
+            IrrSolveMode.FROM_RATE -> current.copy(
+                solveMode = mode,
+                interestRate = result?.nominalRatePct?.let { formatFixedDecimals(it, 2) } ?: current.interestRate
+            )
+        }
+        recomputeIrr(next)
+    }
+
+    fun onIrrProductPriceChanged(raw: String) {
+        val sanitized = EmiMathEngine.sanitizeDecimalInput(raw, maxDecimals = 2)
+        val cur = _uiState.value.irrInputs
+        val price = EmiMathEngine.parseDoubleOrNull(sanitized)
+        val fees = totalUpfrontCharges(cur)
+        val next = when {
+            price == null || price <= 0.0 -> cur.copy(productPrice = sanitized)
+            cur.priceAnchor == IrrPriceAnchor.DOWN_PAYMENT -> {
+                val dp = EmiMathEngine.parseDoubleOrNull(cur.downPayment) ?: 0.0
+                val margin = (dp - fees).coerceAtLeast(0.0)
+                val derivedLoan = (price - margin).coerceAtLeast(0.0)
+                cur.copy(
+                    productPrice = sanitized,
+                    loanAmount = formatCompactNumber(derivedLoan)
+                )
+            }
+            else -> {
+                val loan = EmiMathEngine.parseDoubleOrNull(cur.loanAmount) ?: 0.0
+                val margin = (price - loan).coerceAtLeast(0.0)
+                val derivedDp = margin + fees
+                cur.copy(
+                    productPrice = sanitized,
+                    downPayment = formatCompactNumber(derivedDp)
+                )
+            }
+        }
+        recomputeIrr(next)
+    }
+
+    fun onIrrDownPaymentChanged(raw: String) {
+        val sanitized = EmiMathEngine.sanitizeDecimalInput(raw, maxDecimals = 2)
+        val cur = _uiState.value.irrInputs
+        val price = EmiMathEngine.parseDoubleOrNull(cur.productPrice)
+        val dp = EmiMathEngine.parseDoubleOrNull(sanitized)
+        val fees = totalUpfrontCharges(cur)
+        val next = if (price != null && price > 0.0 && dp != null) {
+            val margin = (dp - fees).coerceAtLeast(0.0)
+            val derivedLoan = (price - margin).coerceAtLeast(0.0)
+            cur.copy(
+                downPayment = sanitized,
+                loanAmount = formatCompactNumber(derivedLoan),
+                priceAnchor = IrrPriceAnchor.DOWN_PAYMENT
+            )
+        } else {
+            cur.copy(downPayment = sanitized, priceAnchor = IrrPriceAnchor.DOWN_PAYMENT)
+        }
+        recomputeIrr(next)
+    }
+
+    fun onIrrLoanAmountChanged(raw: String) {
+        val sanitized = EmiMathEngine.sanitizeDecimalInput(raw, maxDecimals = 2)
+        val cur = _uiState.value.irrInputs
+        val price = EmiMathEngine.parseDoubleOrNull(cur.productPrice)
+        val loan = EmiMathEngine.parseDoubleOrNull(sanitized)
+        val fees = totalUpfrontCharges(cur)
+        val next = if (price != null && price > 0.0 && loan != null) {
+            val margin = (price - loan).coerceAtLeast(0.0)
+            cur.copy(
+                loanAmount = sanitized,
+                downPayment = formatCompactNumber(margin + fees),
+                priceAnchor = IrrPriceAnchor.LOAN_AMOUNT
+            )
+        } else {
+            cur.copy(loanAmount = sanitized, priceAnchor = IrrPriceAnchor.LOAN_AMOUNT)
+        }
+        recomputeIrr(next)
+    }
+
+    fun onIrrMonthlyEmiChanged(raw: String) {
+        val sanitized = EmiMathEngine.sanitizeDecimalInput(raw, maxDecimals = 2)
+        val next = _uiState.value.irrInputs.copy(
+            monthlyEmi = sanitized,
+            solveMode = IrrSolveMode.FROM_EMI
+        )
+        recomputeIrr(next)
+    }
+
+    fun onIrrInterestRateChanged(raw: String) {
+        val sanitized = EmiMathEngine.sanitizeDecimalInput(raw, maxDecimals = 2, maxLength = 6)
+        val next = _uiState.value.irrInputs.copy(
+            interestRate = sanitized,
+            solveMode = IrrSolveMode.FROM_RATE
+        )
+        recomputeIrr(next)
+    }
+
+    fun onIrrChargeChanged(
+        processingFee: String? = null,
+        advanceEmi: String? = null,
+        otherCharges: String? = null
+    ) {
+        val cur = _uiState.value.irrInputs
+        val updated = cur.copy(
+            processingFee = processingFee?.let { EmiMathEngine.sanitizeDecimalInput(it, maxDecimals = 2) } ?: cur.processingFee,
+            advanceEmi = advanceEmi?.let { EmiMathEngine.sanitizeDecimalInput(it, maxDecimals = 2) } ?: cur.advanceEmi,
+            otherCharges = otherCharges?.let { EmiMathEngine.sanitizeDecimalInput(it, maxDecimals = 2) } ?: cur.otherCharges
+        )
+        val price = EmiMathEngine.parseDoubleOrNull(updated.productPrice)
+        val fees = totalUpfrontCharges(updated)
+        val synced = if (price != null && price > 0.0) {
+            if (updated.priceAnchor == IrrPriceAnchor.DOWN_PAYMENT) {
+                val dp = EmiMathEngine.parseDoubleOrNull(updated.downPayment) ?: 0.0
+                val margin = (dp - fees).coerceAtLeast(0.0)
+                updated.copy(loanAmount = formatCompactNumber((price - margin).coerceAtLeast(0.0)))
+            } else {
+                val loan = EmiMathEngine.parseDoubleOrNull(updated.loanAmount) ?: 0.0
+                val margin = (price - loan).coerceAtLeast(0.0)
+                updated.copy(downPayment = formatCompactNumber(margin + fees))
+            }
+        } else {
+            updated
+        }
+        recomputeIrr(synced)
+    }
+
     fun calculateIrrExplicit() {
         val outcome = evaluateIrr(_uiState.value.irrInputs)
         when (outcome) {
-            is CalcOutcome.Success -> _uiState.update {
-                it.copy(
-                    irrResult = outcome.value,
-                    irrError = null,
-                    statusMessage = "IRR calculated: ${EmiMathEngine.formatPercent(outcome.value.annualizedIrrPct)} p.a."
-                )
+            is CalcOutcome.Success -> {
+                val r = outcome.value
+                _uiState.update {
+                    it.copy(
+                        irrInputs = syncDerivedFieldsAfterSolve(it.irrInputs, r),
+                        irrResult = r,
+                        irrError = null,
+                        statusMessage = "${r.categoryDisplayName}: IRR ${EmiMathEngine.formatPercent(r.annualizedIrrPct)} • LTV ${EmiMathEngine.formatPercent(r.ltvPct, 0)}"
+                    )
+                }
             }
             is CalcOutcome.Error -> _uiState.update {
                 it.copy(irrResult = null, irrError = outcome.message, statusMessage = outcome.message)
@@ -159,19 +307,29 @@ class EmiCalculatorViewModel @Inject constructor(
     }
 
     fun resetIrr() {
-        recomputeIrr(IrrEmiInputs())
-        _uiState.update { it.copy(statusMessage = "IRR Calculator reset to defaults") }
+        val category = _uiState.value.irrInputs.category
+        recomputeIrr(IrrEmiInputs.defaultsFor(category))
+        _uiState.update { it.copy(statusMessage = "${category.label} reset to defaults") }
     }
 
     fun clearIrr() {
+        val category = _uiState.value.irrInputs.category
         val cleared = IrrEmiInputs(
+            category = category,
+            customLoanName = "",
+            itemDetail = "",
+            productPrice = "",
+            downPayment = "",
             loanAmount = "",
-            monthlyEmi = "",
             tenure = "",
             tenureUnit = TenureUnit.MONTHS,
+            monthlyEmi = "",
+            interestRate = "",
             processingFee = "",
             advanceEmi = "",
-            otherCharges = ""
+            otherCharges = "",
+            solveMode = IrrSolveMode.FROM_EMI,
+            priceAnchor = IrrPriceAnchor.LOAN_AMOUNT
         )
         _uiState.update {
             it.copy(
@@ -184,14 +342,24 @@ class EmiCalculatorViewModel @Inject constructor(
     }
 
     private fun recomputeIrr(inputs: IrrEmiInputs) {
-        val allBlank = inputs.loanAmount.isBlank() && inputs.monthlyEmi.isBlank() && inputs.tenure.isBlank()
+        val allBlank = inputs.productPrice.isBlank() &&
+            inputs.loanAmount.isBlank() &&
+            inputs.monthlyEmi.isBlank() &&
+            inputs.tenure.isBlank()
         if (allBlank) {
             _uiState.update { it.copy(irrInputs = inputs, irrResult = null, irrError = null) }
             return
         }
         when (val outcome = evaluateIrr(inputs)) {
-            is CalcOutcome.Success -> _uiState.update {
-                it.copy(irrInputs = inputs, irrResult = outcome.value, irrError = null)
+            is CalcOutcome.Success -> {
+                val r = outcome.value
+                _uiState.update {
+                    it.copy(
+                        irrInputs = syncDerivedFieldsAfterSolve(inputs, r),
+                        irrResult = r,
+                        irrError = null
+                    )
+                }
             }
             is CalcOutcome.Error -> _uiState.update {
                 it.copy(irrInputs = inputs, irrResult = null, irrError = outcome.message)
@@ -199,16 +367,57 @@ class EmiCalculatorViewModel @Inject constructor(
         }
     }
 
+    private fun syncDerivedFieldsAfterSolve(inputs: IrrEmiInputs, r: IrrEmiResult): IrrEmiInputs =
+        when (inputs.solveMode) {
+            IrrSolveMode.FROM_EMI -> inputs.copy(
+                interestRate = formatFixedDecimals(r.nominalRatePct ?: r.annualizedIrrPct, 2)
+            )
+            IrrSolveMode.FROM_RATE -> inputs.copy(
+                monthlyEmi = formatCompactNumber(r.monthlyEmi)
+            )
+        }
+
     private fun evaluateIrr(inputs: IrrEmiInputs): CalcOutcome<IrrEmiResult> =
-        EmiMathEngine.calculateIrrEmi(
+        EmiMathEngine.calculateCategoryIrrEmi(
+            category = inputs.category,
+            customLoanName = inputs.customLoanName,
+            itemDetail = inputs.itemDetail,
+            productPriceText = inputs.productPrice,
             loanAmountText = inputs.loanAmount,
-            monthlyEmiText = inputs.monthlyEmi,
             tenureText = inputs.tenure,
             tenureUnit = inputs.tenureUnit,
+            monthlyEmiText = inputs.monthlyEmi,
+            interestRateText = inputs.interestRate,
+            solveMode = inputs.solveMode,
             processingFeeText = inputs.processingFee,
             advanceEmiText = inputs.advanceEmi,
             otherChargesText = inputs.otherCharges
         )
+
+    private fun totalUpfrontCharges(inputs: IrrEmiInputs): Double {
+        val fee = EmiMathEngine.parseDoubleOrNull(inputs.processingFee) ?: 0.0
+        val adv = EmiMathEngine.parseDoubleOrNull(inputs.advanceEmi) ?: 0.0
+        val other = EmiMathEngine.parseDoubleOrNull(inputs.otherCharges) ?: 0.0
+        return fee + adv + other
+    }
+
+    private fun formatCompactNumber(value: Double): String {
+        if (!value.isFinite() || value <= 0.0) return "0"
+        val rounded = value.roundToLong()
+        return if (abs(value - rounded) < 0.01) {
+            rounded.toString()
+        } else {
+            formatFixedDecimals(value, 2)
+        }
+    }
+
+    private fun formatFixedDecimals(value: Double, decimals: Int): String {
+        if (!value.isFinite()) return "0"
+        return String.format(java.util.Locale.US, "%.${decimals}f", value)
+            .trimEnd('0')
+            .trimEnd('.')
+            .ifBlank { "0" }
+    }
 
     // ---- Flat / Reducing EMI ----
 
@@ -390,32 +599,45 @@ class EmiCalculatorViewModel @Inject constructor(
     fun buildIrrSummaryText(r: IrrEmiResult): String = buildString {
         appendLine("FAZA IRR Rate EMI Summary")
         appendLine("-------------------------")
-        appendLine("Loan Amount: ${EmiMathEngine.formatInr(r.loanAmount, showPaise = true)}")
-        appendLine("Net Disbursed (Month 0): ${EmiMathEngine.formatInr(r.netDisbursed, showPaise = true)}")
-        appendLine("Monthly EMI: ${EmiMathEngine.formatInr(r.monthlyEmi, showPaise = true)}")
+        appendLine("Loan Category: ${r.categoryDisplayName}")
+        if (r.itemDetail.isNotBlank()) appendLine("Model / Detail: ${r.itemDetail}")
+        appendLine("Product / Vehicle Price: ${EmiMathEngine.formatInr(r.productPrice)}")
+        appendLine("Loan Amount: ${EmiMathEngine.formatInr(r.loanAmount)}")
         appendLine("Tenure: ${EmiMathEngine.formatTenureHuman(r.tenureMonths)}")
-        if (r.processingFee > 0.0) appendLine("Processing Fee: ${EmiMathEngine.formatInr(r.processingFee, showPaise = true)}")
-        if (r.advanceEmi > 0.0) appendLine("Advance EMI: ${EmiMathEngine.formatInr(r.advanceEmi, showPaise = true)}")
-        if (r.otherCharges > 0.0) appendLine("Other Charges: ${EmiMathEngine.formatInr(r.otherCharges, showPaise = true)}")
+        appendLine("EMI: ${EmiMathEngine.formatInr(r.monthlyEmi)}")
+        appendLine("Down Payment: ${EmiMathEngine.formatInr(r.downPayment)}")
+        appendLine("Interest: ${EmiMathEngine.formatInr(r.totalInterest)}")
+        appendLine("Margin Money: ${EmiMathEngine.formatInr(r.marginMoney)}")
+        appendLine("IRR: ${EmiMathEngine.formatPercent(r.annualizedIrrPct)}")
+        appendLine("Loan to Value (LTV): ${EmiMathEngine.formatPercent(r.ltvPct, decimals = 0)}")
+        if (r.processingFee > 0.0) appendLine("Processing Fee: ${EmiMathEngine.formatInr(r.processingFee)}")
+        if (r.advanceEmi > 0.0) appendLine("Advance EMI: ${EmiMathEngine.formatInr(r.advanceEmi)}")
+        if (r.otherCharges > 0.0) appendLine("Additional Charges: ${EmiMathEngine.formatInr(r.otherCharges)}")
         appendLine("Monthly IRR: ${EmiMathEngine.formatPercent(r.monthlyIrrPct, decimals = 3)}")
-        appendLine("Annualized IRR (p.a.): ${EmiMathEngine.formatPercent(r.annualizedIrrPct)}")
         appendLine("Effective Annual Rate (APY): ${EmiMathEngine.formatPercent(r.effectiveAnnualAprPct)}")
-        appendLine("Total Interest / Finance Cost: ${EmiMathEngine.formatInr(r.totalInterest, showPaise = true)}")
+        appendLine("Net Disbursed (Month 0): ${EmiMathEngine.formatInr(r.netDisbursed, showPaise = true)}")
         appendLine("Total Repayment Amount: ${EmiMathEngine.formatInr(r.totalRepayment, showPaise = true)}")
     }.trim()
 
     fun buildIrrPdfReport(r: IrrEmiResult): EmiPdfReport = EmiPdfReport(
-        title = "IRR Rate EMI Report",
-        subtitle = "Cash-Flow Based Effective Rate • ${r.tenureMonths} Months",
-        filePrefix = "FAZA_EMI_IRR",
+        title = "IRR Rate EMI Report — ${r.categoryDisplayName}",
+        subtitle = buildString {
+            append("Cash-Flow Effective Rate • ${r.tenureMonths} Months")
+            if (r.itemDetail.isNotBlank()) append(" • ${r.itemDetail}")
+        },
+        filePrefix = "FAZA_EMI_IRR_${r.category.name}",
         summaryPairs = listOf(
-            "Loan Amount" to EmiMathEngine.formatInr(r.loanAmount, showPaise = true),
+            "Loan Category" to r.categoryDisplayName,
+            "Product / Vehicle Price" to EmiMathEngine.formatInr(r.productPrice),
+            "EMI" to EmiMathEngine.formatInr(r.monthlyEmi),
+            "Down Payment" to EmiMathEngine.formatInr(r.downPayment),
+            "Interest" to EmiMathEngine.formatInr(r.totalInterest),
+            "Margin Money" to EmiMathEngine.formatInr(r.marginMoney),
+            "IRR" to EmiMathEngine.formatPercent(r.annualizedIrrPct),
+            "Loan to Value (LTV)" to EmiMathEngine.formatPercent(r.ltvPct, decimals = 0),
+            "Loan Amount" to EmiMathEngine.formatInr(r.loanAmount),
             "Net Disbursed" to EmiMathEngine.formatInr(r.netDisbursed, showPaise = true),
-            "Monthly EMI" to EmiMathEngine.formatInr(r.monthlyEmi, showPaise = true),
             "Monthly IRR" to EmiMathEngine.formatPercent(r.monthlyIrrPct, decimals = 3),
-            "Annualized IRR" to EmiMathEngine.formatPercent(r.annualizedIrrPct),
-            "Effective APY" to EmiMathEngine.formatPercent(r.effectiveAnnualAprPct),
-            "Total Interest" to EmiMathEngine.formatInr(r.totalInterest, showPaise = true),
             "Total Repayment" to EmiMathEngine.formatInr(r.totalRepayment, showPaise = true)
         ),
         note = r.cashFlowSummary,

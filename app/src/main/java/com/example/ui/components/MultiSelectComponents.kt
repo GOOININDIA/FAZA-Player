@@ -98,7 +98,7 @@ fun FreshSelectionTopBar(
         shape = RoundedCornerShape(18.dp),
         color = cs.surfaceContainerLowest,
         border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -215,8 +215,8 @@ fun FreshSelectionActionBar(
                     .widthIn(max = 560.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = cs.surfaceContainerLowest,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.7f)),
-                shadowElevation = 10.dp
+                border = BorderStroke(1.5.dp, cs.outlineVariant.copy(alpha = 0.85f)),
+                shadowElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier

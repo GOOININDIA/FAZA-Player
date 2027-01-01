@@ -407,6 +407,12 @@ class FazaGprsViewModel @Inject constructor(
         }
     }
 
+    fun cycleCaptureRotation() {
+        val next = (_uiState.value.captureRotationDegrees + 90) % 360
+        _uiState.update { it.copy(captureRotationDegrees = next) }
+        postMessage("Capture rotation: ${next}°")
+    }
+
     fun playShutterSoundIfEnabled() {
         if (!_uiState.value.settings.shutterSoundEnabled) return
         runCatching {
@@ -461,6 +467,7 @@ class FazaGprsViewModel @Inject constructor(
                 template = effective,
                 mapType = mapType,
                 includeOverlay = state.settings.gpsEnabled,
+                rotationDegrees = state.captureRotationDegrees,
                 isNewlyCaptured = true
             )
             _uiState.update {
@@ -559,7 +566,11 @@ class FazaGprsViewModel @Inject constructor(
         refreshEditorPreview()
     }
 
+    fun rotateEditorLeft() = updateEditor { it.copy(rotationDegrees = (it.rotationDegrees + 270) % 360) }
     fun rotateEditor90() = updateEditor { it.copy(rotationDegrees = (it.rotationDegrees + 90) % 360) }
+    fun rotateEditor180() = updateEditor { it.copy(rotationDegrees = (it.rotationDegrees + 180) % 360) }
+    fun toggleEditorFlipHorizontal() = updateEditor { it.copy(flipHorizontal = !it.flipHorizontal) }
+    fun resetEditorTransform() = updateEditor { it.copy(rotationDegrees = 0, flipHorizontal = false, cropAspect = GprsCropAspect.ORIGINAL) }
     fun setEditorCrop(aspect: GprsCropAspect) = updateEditor { it.copy(cropAspect = aspect) }
     fun toggleEditorOverlay(enabled: Boolean) = updateEditor { it.copy(includeOverlay = enabled) }
     fun setEditorTemplate(template: GprsTemplate) = updateEditor {
@@ -579,7 +590,7 @@ class FazaGprsViewModel @Inject constructor(
             val rendered = withContext(Dispatchers.IO) {
                 val base = GprsStampRenderer.decodeOrientedBitmap(editor.originalPath, 1400)
                     ?: return@withContext null
-                val transformed = GprsStampRenderer.transformBitmap(base, editor.rotationDegrees, editor.cropAspect)
+                val transformed = GprsStampRenderer.transformBitmap(base, editor.rotationDegrees, editor.cropAspect, editor.flipHorizontal)
                 if (transformed != base) base.recycle()
 
                 if (!editor.includeOverlay) {
@@ -630,7 +641,7 @@ class FazaGprsViewModel @Inject constructor(
                 val maxEdge = state.settings.photoResolution.maxLongEdgePx
                 val base = GprsStampRenderer.decodeOrientedBitmap(editor.originalPath, maxEdge)
                     ?: return@withContext null
-                val transformed = GprsStampRenderer.transformBitmap(base, editor.rotationDegrees, editor.cropAspect)
+                val transformed = GprsStampRenderer.transformBitmap(base, editor.rotationDegrees, editor.cropAspect, editor.flipHorizontal)
                 if (transformed != base) base.recycle()
 
                 val finalBitmap = if (editor.includeOverlay) {

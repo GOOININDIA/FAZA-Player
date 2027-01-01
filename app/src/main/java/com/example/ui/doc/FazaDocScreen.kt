@@ -839,9 +839,10 @@ private fun FazaDocLibraryHome(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "FAZA Doc",
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontFamily = com.example.ui.theme.BoldHeadingFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp,
+                            lineHeight = 28.sp,
                             letterSpacing = (-0.3).sp,
                             color = palette.textPrimary,
                             maxLines = 1,

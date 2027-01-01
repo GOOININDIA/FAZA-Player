@@ -414,7 +414,8 @@ fun GstCalculatorView(
                                 text = stringResource(R.string.gst_mode_title),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 13.5.sp
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 19.sp
                                 ),
                                 color = palette.inkPrimary,
                                 modifier = Modifier.align(Alignment.CenterVertically)
@@ -427,7 +428,8 @@ fun GstCalculatorView(
                                 Text(
                                     text = stringResource(R.string.gst_mode_optional_badge),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 14.sp,
                                         fontWeight = FontWeight.Medium
                                     ),
                                     color = palette.inkPrimary,

@@ -251,7 +251,7 @@ internal fun StatusOptionsFilterStrip(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -301,7 +301,7 @@ internal fun StatusOptionsFilterStrip(
                         MaterialTheme.colorScheme.onSurface
                     },
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

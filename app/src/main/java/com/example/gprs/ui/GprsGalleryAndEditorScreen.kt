@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.RotateLeft
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -35,7 +36,10 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Rotate90DegreesCw
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -296,7 +300,11 @@ fun GprsEditorScreen(
     state: GprsUiState,
     previewBitmap: Bitmap?,
     onRetakeOrBack: () -> Unit,
+    onRotateLeft: () -> Unit = {},
     onRotate90: () -> Unit,
+    onRotate180: () -> Unit = {},
+    onToggleFlipHorizontal: () -> Unit = {},
+    onResetTransform: () -> Unit = {},
     onCropChange: (GprsCropAspect) -> Unit,
     onToggleOverlay: (Boolean) -> Unit,
     onSelectTemplate: (GprsTemplate) -> Unit,
@@ -332,13 +340,28 @@ fun GprsEditorScreen(
                     color = cs.onBackground
                 )
                 Text(
-                    text = "${editor.template.name} • ${editor.cropAspect.label}",
+                    text = "${editor.template.name} • ${editor.cropAspect.label} • ${editor.rotationDegrees}°${if (editor.flipHorizontal) " • Flipped" else ""}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onRotate90, modifier = Modifier.testTag("gprs_editor_rotate")) {
-                Icon(Icons.AutoMirrored.Rounded.RotateRight, contentDescription = "Rotate 90°", tint = cs.onBackground)
+            IconButton(
+                onClick = onRotateLeft,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("gprs_editor_rotate_left_top")
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.RotateLeft, contentDescription = "Rotate left 90°", tint = cs.onBackground)
+            }
+            IconButton(
+                onClick = onRotate90,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("gprs_editor_rotate")
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.RotateRight, contentDescription = "Rotate right 90°", tint = cs.onBackground)
             }
         }
 
@@ -369,6 +392,86 @@ fun GprsEditorScreen(
                     }
                     if (editor.isProcessing) {
                         CircularProgressIndicator(color = cs.primary)
+                    }
+                }
+            }
+
+            // Rotate & Flip Controls Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Rotate & Flip",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = cs.primaryContainer
+                        ) {
+                            Text(
+                                text = "${editor.rotationDegrees}°${if (editor.flipHorizontal) " • Flip" else ""}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GprsEditorActionChip(
+                            icon = Icons.AutoMirrored.Rounded.RotateLeft,
+                            label = "-90°",
+                            onClick = onRotateLeft,
+                            testTag = "gprs_editor_rotate_left",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GprsEditorActionChip(
+                            icon = Icons.AutoMirrored.Rounded.RotateRight,
+                            label = "+90°",
+                            onClick = onRotate90,
+                            testTag = "gprs_editor_rotate_right",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GprsEditorActionChip(
+                            icon = Icons.Rounded.Rotate90DegreesCw,
+                            label = "180°",
+                            onClick = onRotate180,
+                            testTag = "gprs_editor_rotate_180",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GprsEditorActionChip(
+                            icon = Icons.Rounded.Flip,
+                            label = "Flip",
+                            selected = editor.flipHorizontal,
+                            onClick = onToggleFlipHorizontal,
+                            testTag = "gprs_editor_flip_horizontal",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GprsEditorActionChip(
+                            icon = Icons.Rounded.RestartAlt,
+                            label = "Reset",
+                            enabled = editor.rotationDegrees != 0 || editor.flipHorizontal || editor.cropAspect != GprsCropAspect.ORIGINAL,
+                            onClick = onResetTransform,
+                            testTag = "gprs_editor_rotate_reset",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -484,3 +587,53 @@ fun GprsEditorScreen(
         }
     }
 }
+
+@Composable
+private fun GprsEditorActionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true
+) {
+    val cs = MaterialTheme.colorScheme
+    val bg = when {
+        !enabled -> cs.surfaceContainerHighest.copy(alpha = 0.45f)
+        selected -> cs.primaryContainer
+        else -> cs.surfaceContainerHighest
+    }
+    val fg = when {
+        !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+        selected -> cs.onPrimaryContainer
+        else -> cs.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        border = BorderStroke(1.dp, if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.35f)),
+        modifier = modifier
+            .height(56.dp)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
+}
+

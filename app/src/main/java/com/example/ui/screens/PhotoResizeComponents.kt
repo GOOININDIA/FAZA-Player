@@ -428,7 +428,7 @@ private fun PreviewCornerBadge(
             fontWeight = FontWeight.SemiBold,
             color = if (highlight) MaterialTheme.colorScheme.onPrimary else Color.White,
             maxLines = 1,
-            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
         )
     }

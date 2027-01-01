@@ -1,6 +1,8 @@
 package com.example.gprs.ui
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +29,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MyLocation
@@ -49,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -95,6 +102,18 @@ fun GprsMapExplorerScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     var subTab by remember { mutableStateOf(MapSubTab.FAVOURITES) }
+    var manualMapRotationDeg by remember { mutableFloatStateOf(0f) }
+    var autoRotateWithCompass by remember { mutableStateOf(false) }
+    val targetMapRotation = if (autoRotateWithCompass && state.hasCompassSensor) {
+        -state.compassDegrees
+    } else {
+        manualMapRotationDeg
+    }
+    val animatedMapRotation by animateFloatAsState(
+        targetValue = targetMapRotation,
+        animationSpec = tween(durationMillis = 260),
+        label = "gprs_map_rotation"
+    )
     val loc = state.location
 
     Column(
@@ -226,7 +245,9 @@ fun GprsMapExplorerScreen(
                             selected = state.activeMapType == mt,
                             onClick = { onMapTypeChange(mt) },
                             label = { Text(mt.label) },
-                            modifier = Modifier.testTag("gprs_map_type_${mt.name.lowercase()}")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("gprs_map_type_${mt.name.lowercase()}")
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -235,6 +256,44 @@ fun GprsMapExplorerScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = cs.primary,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Map Rotation Controls Row
+            item(key = "map_rotation_row") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = !autoRotateWithCompass && manualMapRotationDeg == 0f,
+                        onClick = {
+                            autoRotateWithCompass = false
+                            manualMapRotationDeg = 0f
+                        },
+                        leadingIcon = { Icon(Icons.Rounded.Explore, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("North Up") },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("gprs_map_north_up_chip")
+                    )
+                    FilterChip(
+                        selected = autoRotateWithCompass,
+                        onClick = { autoRotateWithCompass = !autoRotateWithCompass },
+                        leadingIcon = { Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Auto-Rotate") },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("gprs_map_auto_rotate_chip")
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = "${(((animatedMapRotation % 360f) + 360f) % 360f).toInt()}°",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = cs.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -249,13 +308,26 @@ fun GprsMapExplorerScreen(
                         .fillMaxWidth()
                         .height(250.dp)
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(22.dp))
+                    ) {
                         if (mapBitmap != null) {
+                            val coverScale = if (animatedMapRotation % 90f == 0f) {
+                                if ((animatedMapRotation.toInt() / 90) % 2 == 0) 1f else 1.48f
+                            } else 1.62f
                             Image(
                                 bitmap = mapBitmap.asImageBitmap(),
                                 contentDescription = "Live GPS Map Preview",
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        rotationZ = animatedMapRotation
+                                        scaleX = coverScale
+                                        scaleY = coverScale
+                                    }
                             )
                         } else {
                             Box(
@@ -266,7 +338,43 @@ fun GprsMapExplorerScreen(
                             }
                         }
 
-                        // Zoom + recenter controls
+                        // Compass / North reset badge
+                        Surface(
+                            onClick = {
+                                autoRotateWithCompass = false
+                                manualMapRotationDeg = 0f
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = cs.surfaceContainerLow.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                                .testTag("gprs_map_compass_badge")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Explore,
+                                    contentDescription = "Reset map to North",
+                                    tint = cs.primary,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .graphicsLayer { rotationZ = animatedMapRotation }
+                                )
+                                Text(
+                                    text = if (autoRotateWithCompass) "Compass" else if (manualMapRotationDeg == 0f) "N" else "${manualMapRotationDeg.toInt()}°",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface
+                                )
+                            }
+                        }
+
+                        // Zoom + Rotate + Recenter controls
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -278,7 +386,27 @@ fun GprsMapExplorerScreen(
                                 color = cs.surfaceContainerLow.copy(alpha = 0.92f),
                                 border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.4f))
                             ) {
-                                IconButton(onClick = { onZoomDelta(1) }) {
+                                IconButton(
+                                    onClick = {
+                                        autoRotateWithCompass = false
+                                        manualMapRotationDeg = (manualMapRotationDeg + 90f) % 360f
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("gprs_map_rotate_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.RotateRight, contentDescription = "Rotate map 90°", tint = cs.onSurface)
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.surfaceContainerLow.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.4f))
+                            ) {
+                                IconButton(
+                                    onClick = { onZoomDelta(1) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
                                     Icon(Icons.Rounded.Add, contentDescription = "Zoom in", tint = cs.onSurface)
                                 }
                             }
@@ -287,7 +415,10 @@ fun GprsMapExplorerScreen(
                                 color = cs.surfaceContainerLow.copy(alpha = 0.92f),
                                 border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.4f))
                             ) {
-                                IconButton(onClick = { onZoomDelta(-1) }) {
+                                IconButton(
+                                    onClick = { onZoomDelta(-1) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
                                     Icon(Icons.Rounded.Remove, contentDescription = "Zoom out", tint = cs.onSurface)
                                 }
                             }
@@ -295,7 +426,10 @@ fun GprsMapExplorerScreen(
                                 shape = CircleShape,
                                 color = cs.primary
                             ) {
-                                IconButton(onClick = onReturnToLiveGps) {
+                                IconButton(
+                                    onClick = onReturnToLiveGps,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
                                     Icon(Icons.Rounded.MyLocation, contentDescription = "Use live GPS", tint = cs.onPrimary)
                                 }
                             }

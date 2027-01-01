@@ -446,6 +446,7 @@ fun AppSoundsSettingsScreen(
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 17.sp,
+                                    lineHeight = 23.sp,
                                     color = palette.titleText
                                 )
                                 Text(

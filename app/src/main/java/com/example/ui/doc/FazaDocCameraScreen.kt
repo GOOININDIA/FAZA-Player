@@ -2,7 +2,6 @@ package com.example.ui.doc
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.util.Log
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -245,7 +244,6 @@ fun FazaDocCameraScreen(
                 }
 
                 override fun onError(exception: ImageCaptureException) {
-                    Log.e("FazaDocCamera", "Capture failed", exception)
                     isCapturing = false
                     showFlashPulse = false
                     cameraError = "Capture failed: ${exception.localizedMessage ?: "Camera unavailable"}"
@@ -648,6 +646,7 @@ fun FazaDocCameraScreen(
                                 text = "$autoCountdown",
                                 fontFamily = OutfitFontFamily,
                                 fontSize = 34.sp,
+                                lineHeight = 40.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -1269,8 +1268,7 @@ private fun CameraXPreviewBox(
                     provider.unbindAll()
                     val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                     onCameraReady(camera, previewView)
-                }.onFailure { err ->
-                    Log.e("FazaDocCamera", "Unable to bind CameraX", err)
+                }.onFailure {
                     onError("Camera unavailable on this device. You can import from Gallery.")
                 }
             },

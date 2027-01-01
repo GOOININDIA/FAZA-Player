@@ -271,10 +271,12 @@ fun PhotosViewerScreen(
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp
                     ),
                     color = Color(0xFF14151A),
                     maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
 

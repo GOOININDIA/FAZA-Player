@@ -85,12 +85,12 @@ import com.example.data.model.ChannelIconPosition
 import com.example.data.model.PlayerUiSettings
 import kotlin.math.roundToInt
 
-private val ChannelModernFontFamily = FontFamily(Font(R.font.outfit, FontWeight.Bold))
+private val ChannelModernFontFamily = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
 private val ChannelBroadcastFontFamily = FontFamily(Font(R.font.bebas_neue, FontWeight.Normal))
-private val ChannelCinemaFontFamily = FontFamily(Font(R.font.playfair_display, FontWeight.Bold))
-private val ChannelMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Bold))
+private val ChannelCinemaFontFamily = FontFamily(Font(R.font.playfair_display, FontWeight.Normal))
+private val ChannelMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 private val ChannelSignatureFontFamily = FontFamily(Font(R.font.pacifico, FontWeight.Normal))
-private val ChannelMinimalFontFamily = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Light))
+private val ChannelMinimalFontFamily = FontFamily(Font(R.font.instrument_sans, FontWeight.Normal))
 
 private data class ChannelTypographySpec(
     val fontFamily: FontFamily,
@@ -568,7 +568,7 @@ fun ChannelNameStyleEditor(
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(Color(playerUi.channelSolidColorArgb))
-                            .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                     )
                     Text(
                         text = stringResource(R.string.channel_custom_colour_mixer),
@@ -670,7 +670,7 @@ fun ChannelNameStyleEditor(
                                     .background(Brush.horizontalGradient(presetColors))
                                     .border(
                                         1.dp,
-                                        Color.White.copy(alpha = 0.35f),
+                                        MaterialTheme.colorScheme.outlineVariant,
                                         RoundedCornerShape(999.dp)
                                     )
                             )
@@ -980,7 +980,7 @@ private fun GradientStopChip(
                     .size(20.dp)
                     .clip(CircleShape)
                     .background(Color(argb))
-                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

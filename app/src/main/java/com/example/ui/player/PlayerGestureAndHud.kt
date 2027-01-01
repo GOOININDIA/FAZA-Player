@@ -589,6 +589,7 @@ internal fun PlayerGestureFeedbackOverlay(
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
+                    lineHeight = 21.sp,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)

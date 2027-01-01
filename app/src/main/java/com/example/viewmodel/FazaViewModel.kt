@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -68,8 +67,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
-
-private const val TAG = "FazaViewModel"
 
 data class PlaybackSession(
     val playlist: List<VideoItem>,
@@ -402,8 +399,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _folders.value = scanned
                 hasCompletedInitialScan = true
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed scanning device videos", e)
+            } catch (_: Exception) {
+                // Keep previous folder list when a background scan fails
             } finally {
                 _isScanning.value = false
             }
@@ -467,8 +464,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                 lastMediaStorePhotoSignature = signature
                 photoMediaDirty = false
                 hasCompletedInitialPhotoScan = true
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed scanning photo library", e)
+            } catch (_: Exception) {
+                // Keep previous photo albums when a background scan fails
             } finally {
                 _isScanningPhotos.value = false
                 if (pendingPhotoRescan) {
@@ -497,8 +494,8 @@ class FazaViewModel(application: Application) : AndroidViewModel(application) {
                     savedPickedUris = currentSettings.savedPickedPhotoUris
                 )
                 hasCompletedInitialPhotoScan = true
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed importing picked photos", e)
+            } catch (_: Exception) {
+                // Ignore failed picked photo import without emitting debug logs
             } finally {
                 _isScanningPhotos.value = false
             }

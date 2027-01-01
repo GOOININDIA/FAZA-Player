@@ -63,11 +63,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.appcheck.configureAppCheck
 import com.example.birthday.BirthdayCelebrationOverlay
 import com.example.birthday.BirthdayLogic
 import com.example.data.model.MainTab
 import com.example.ui.components.FazaImageLoader
+import com.example.ui.components.FazaQuickActionsSheet
 import com.example.ui.components.FloatingBottomNavBar
 import com.example.ui.components.LaunchIntroOverlay
 import com.example.ui.components.ScreenPopUpContent
@@ -125,6 +125,8 @@ import com.example.gprs.ui.FazaGprsHost
 import com.example.gprs.viewmodel.FazaGprsViewModel
 import com.example.emi.ui.FazaEmiCalculatorHost
 import com.example.emi.viewmodel.EmiCalculatorViewModel
+import com.example.ai.ui.FazaAiScreen
+import com.example.ai.viewmodel.FazaAiViewModel
 import com.example.widget.ToolsUtilitiesWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -139,6 +141,7 @@ private enum class SettingsSubPage {
     FAZA_EXTRA,
     FAZA_GPRS,
     FAZA_EMI,
+    FAZA_AI,
     STATUS_SAVER,
     FAZA_DOC,
     PRIVATE_VAULT,
@@ -185,6 +188,7 @@ class MainActivity : ComponentActivity() {
     private val fazaExtraViewModel: FazaExtraViewModel by viewModels()
     private val fazaGprsViewModel: FazaGprsViewModel by viewModels()
     private val emiCalculatorViewModel: EmiCalculatorViewModel by viewModels()
+    private val fazaAiViewModel: FazaAiViewModel by viewModels()
     private var openUtilityToolKey by mutableStateOf<String?>(null)
     private var openUtilityToolTrigger by mutableStateOf(0)
     private var pendingBrowserUrl by mutableStateOf<String?>(null)
@@ -204,9 +208,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppLocaleManager.syncDefaultLocale(this)
-
-        // STEP 1: Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase calls
-        configureAppCheck(this, intent)
 
         if (savedInstanceState == null) {
             handleIncomingIntent(intent)
@@ -231,6 +232,7 @@ class MainActivity : ComponentActivity() {
                 fazaExtraViewModel = fazaExtraViewModel,
                 fazaGprsViewModel = fazaGprsViewModel,
                 emiCalculatorViewModel = emiCalculatorViewModel,
+                fazaAiViewModel = fazaAiViewModel,
                 openUtilityToolKey = openUtilityToolKey,
                 openUtilityToolTrigger = openUtilityToolTrigger,
                 pendingBrowserUrl = pendingBrowserUrl,
@@ -307,6 +309,7 @@ private fun FazaPlayerRoot(
     fazaExtraViewModel: FazaExtraViewModel,
     fazaGprsViewModel: FazaGprsViewModel,
     emiCalculatorViewModel: EmiCalculatorViewModel,
+    fazaAiViewModel: FazaAiViewModel,
     openUtilityToolKey: String?,
     openUtilityToolTrigger: Int,
     pendingBrowserUrl: String?,
@@ -348,6 +351,7 @@ private fun FazaPlayerRoot(
     val fazaDocState by fazaDocViewModel.uiState.collectAsStateWithLifecycle()
     val statusSaverState by statusSaverViewModel.uiState.collectAsStateWithLifecycle()
     val musicState by musicViewModel.uiState.collectAsStateWithLifecycle()
+    val fazaAiState by fazaAiViewModel.uiState.collectAsStateWithLifecycle()
 
     val mainTabSaver = remember {
         Saver<MainTab, String>(
@@ -373,6 +377,7 @@ private fun FazaPlayerRoot(
     var activeSubPage by rememberSaveable(stateSaver = subPageSaver) { mutableStateOf(SettingsSubPage.NONE) }
     var checkUpdateReturnPage by rememberSaveable(stateSaver = aboutReturnSaver) { mutableStateOf(SettingsSubPage.ABOUT) }
     var utilityToolReturnPage by rememberSaveable(stateSaver = subPageSaver) { mutableStateOf(SettingsSubPage.NONE) }
+    var showQuickActionsSheet by rememberSaveable { mutableStateOf(false) }
     var playerUiInitialTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var isVideoMiniPlayer by rememberSaveable { mutableStateOf(false) }
     var initialResizePhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -563,6 +568,22 @@ private fun FazaPlayerRoot(
                         SettingsSubPage.FAZA_EMI -> FazaEmiCalculatorHost(
                             viewModel = emiCalculatorViewModel,
                             onBackToWork = { activeSubPage = SettingsSubPage.NONE }
+                        )
+
+                        SettingsSubPage.FAZA_AI -> FazaAiScreen(
+                            uiState = fazaAiState,
+                            onSaveApiConfig = fazaAiViewModel::saveApiConfiguration,
+                            onClearApiKey = fazaAiViewModel::clearApiKey,
+                            onSelectMode = fazaAiViewModel::selectMode,
+                            onSendMessage = fazaAiViewModel::sendMessage,
+                            onStopGeneration = fazaAiViewModel::stopGeneration,
+                            onRetry = fazaAiViewModel::retryLastPrompt,
+                            onDismissError = fazaAiViewModel::dismissError,
+                            onNewChat = fazaAiViewModel::startNewChat,
+                            onClearConversation = fazaAiViewModel::clearConversation,
+                            onSelectSession = fazaAiViewModel::selectSession,
+                            onDeleteSession = fazaAiViewModel::deleteSession,
+                            onBack = { activeSubPage = SettingsSubPage.NONE }
                         )
 
                         SettingsSubPage.FAZA_DOC -> FazaDocScreen(
@@ -876,6 +897,21 @@ private fun FazaPlayerRoot(
                                     onOpenEmiCalculator = {
                                         activeSubPage = SettingsSubPage.FAZA_EMI
                                     },
+                                    fazaAiUiState = fazaAiState,
+                                    onFazaAiSaveConfig = fazaAiViewModel::saveApiConfiguration,
+                                    onFazaAiClearKey = fazaAiViewModel::clearApiKey,
+                                    onFazaAiSelectMode = fazaAiViewModel::selectMode,
+                                    onFazaAiSendMessage = fazaAiViewModel::sendMessage,
+                                    onFazaAiStopGeneration = fazaAiViewModel::stopGeneration,
+                                    onFazaAiRetry = fazaAiViewModel::retryLastPrompt,
+                                    onFazaAiDismissError = fazaAiViewModel::dismissError,
+                                    onFazaAiNewChat = fazaAiViewModel::startNewChat,
+                                    onFazaAiClearConversation = fazaAiViewModel::clearConversation,
+                                    onFazaAiSelectSession = fazaAiViewModel::selectSession,
+                                    onFazaAiDeleteSession = fazaAiViewModel::deleteSession,
+                                    onOpenFazaAiFullScreen = {
+                                        activeSubPage = SettingsSubPage.FAZA_AI
+                                    },
                                     bottomContentPadding = bottomPadding
                                 )
 
@@ -950,8 +986,24 @@ private fun FazaPlayerRoot(
                                     )
                                 }
                             },
+                            onQuickActionClick = {
+                                FazaUiSoundEngine.play(context, settings, UiSoundCue.TAP)
+                                showQuickActionsSheet = true
+                            },
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
+
+                        if (showQuickActionsSheet && activeSubPage == SettingsSubPage.NONE) {
+                            FazaQuickActionsSheet(
+                                onDismiss = { showQuickActionsSheet = false },
+                                onOpenFazaDoc = { activeSubPage = SettingsSubPage.FAZA_DOC },
+                                onOpenResizePhoto = { activeSubPage = SettingsSubPage.PHOTO_RESIZE },
+                                onOpenFazaEditz = { activeSubPage = SettingsSubPage.FAZA_EDITZ },
+                                onOpenFazaMusic = { activeSubPage = SettingsSubPage.FAZA_MUSIC },
+                                onOpenEmiCalculator = { activeSubPage = SettingsSubPage.FAZA_EMI },
+                                onOpenLookAndFeel = { activeSubPage = SettingsSubPage.LOOK_AND_FEEL }
+                            )
+                        }
                     }
                 }
             }

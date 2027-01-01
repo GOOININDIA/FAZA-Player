@@ -270,9 +270,10 @@ fun PhotosTopBar(
         AutoFitText(
             text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                fontFamily = com.example.ui.theme.BoldHeadingFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 21.sp,
+                lineHeight = 27.sp,
                 letterSpacing = (-0.2).sp
             ),
             color = palette.inkPrimary,
@@ -328,7 +329,7 @@ private fun PhotosCircularAction(
         shape = CircleShape,
         color = palette.chipBg,
         border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.55f else 0.9f)),
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .size(48.dp)
             .testTag(testTag)
@@ -418,7 +419,7 @@ private fun PhotosShortcutCard(
         shape = shape,
         color = palette.card,
         border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.6f else 0.95f)),
-        shadowElevation = if (palette.isDark) 2.dp else 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(min = 90.dp)
             .graphicsLayer {
@@ -691,7 +692,8 @@ fun PhotosMoreMenuCard(
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = palette.inkPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))

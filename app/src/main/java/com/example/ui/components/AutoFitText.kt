@@ -88,8 +88,34 @@ fun AutoFitText(
         14.sp
     }
 
-    val targetLineHeight = mergedStyle.lineHeight
-    val boxAlignment = when (textAlign ?: mergedStyle.textAlign) {
+    val targetLineHeight = remember(
+        targetFontSize,
+        lineHeight,
+        fontSize,
+        style.fontSize,
+        mergedStyle.lineHeight
+    ) {
+        if (!targetFontSize.isSp) {
+            mergedStyle.lineHeight
+        } else {
+            val minSafeLineHeightSp = targetFontSize.value * 1.22f
+            val baseLineHeightSp = when {
+                lineHeight.isSpecified && lineHeight.isSp -> lineHeight.value
+                fontSize.isSpecified && fontSize.isSp && (!style.fontSize.isSpecified || fontSize != style.fontSize) ->
+                    targetFontSize.value * 1.28f
+                mergedStyle.lineHeight.isSp -> mergedStyle.lineHeight.value
+                else -> targetFontSize.value * 1.28f
+            }
+            maxOf(baseLineHeightSp, minSafeLineHeightSp).sp
+        }
+    }
+    val safeMergedStyle = remember(mergedStyle, targetFontSize, targetLineHeight) {
+        mergedStyle.copy(
+            fontSize = targetFontSize,
+            lineHeight = targetLineHeight
+        )
+    }
+    val boxAlignment = when (textAlign ?: safeMergedStyle.textAlign) {
         TextAlign.Center -> Alignment.Center
         TextAlign.End, TextAlign.Right -> Alignment.CenterEnd
         else -> Alignment.CenterStart
@@ -103,13 +129,23 @@ fun AutoFitText(
         val hasBoundedWidth = maxWidthPx != Constraints.Infinity && maxWidthPx > 0
 
         if (!hasBoundedWidth || text.isEmpty() || !targetFontSize.isSp) {
-            Text(
-                text = text,
-                style = mergedStyle,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Visible
-            )
+            if (allowWrapFallback && text.isNotEmpty()) {
+                Text(
+                    text = text,
+                    style = safeMergedStyle,
+                    maxLines = maxLinesWhenWrapped,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    text = text,
+                    style = safeMergedStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             return@BoxWithConstraints
         }
 
@@ -133,25 +169,25 @@ fun AutoFitText(
             targetSp,
             minSp,
             safeStep,
-            mergedStyle,
+            safeMergedStyle,
             density.density,
             density.fontScale
         ) {
             fun fitsAt(candidateSp: Float): Boolean {
                 val ratio = candidateSp / targetSp
                 val scaledLineHeight = if (targetLineHeight.isSp) {
-                    (targetLineHeight.value * ratio).sp
+                    maxOf(targetLineHeight.value * ratio, candidateSp * 1.22f).sp
                 } else {
-                    TextUnit.Unspecified
+                    (candidateSp * 1.28f).sp
                 }
-                val scaledLetterSpacing = if (mergedStyle.letterSpacing.isSp) {
-                    (mergedStyle.letterSpacing.value * ratio).sp
+                val scaledLetterSpacing = if (safeMergedStyle.letterSpacing.isSp) {
+                    (safeMergedStyle.letterSpacing.value * ratio).sp
                 } else {
-                    mergedStyle.letterSpacing
+                    safeMergedStyle.letterSpacing
                 }
                 val measured = textMeasurer.measure(
                     text = text,
-                    style = mergedStyle.copy(
+                    style = safeMergedStyle.copy(
                         fontSize = candidateSp.sp,
                         lineHeight = scaledLineHeight,
                         letterSpacing = scaledLetterSpacing
@@ -176,18 +212,18 @@ fun AutoFitText(
         }
 
         val chosenRatio = fitResult.fontSizeSp / targetSp
-        val finalStyle = remember(mergedStyle, fitResult.fontSizeSp, chosenRatio) {
-            mergedStyle.copy(
+        val finalStyle = remember(safeMergedStyle, fitResult.fontSizeSp, chosenRatio, targetLineHeight) {
+            safeMergedStyle.copy(
                 fontSize = fitResult.fontSizeSp.sp,
                 lineHeight = if (targetLineHeight.isSp) {
-                    (targetLineHeight.value * chosenRatio).sp
+                    maxOf(targetLineHeight.value * chosenRatio, fitResult.fontSizeSp * 1.22f).sp
                 } else {
-                    TextUnit.Unspecified
+                    (fitResult.fontSizeSp * 1.28f).sp
                 },
-                letterSpacing = if (mergedStyle.letterSpacing.isSp) {
-                    (mergedStyle.letterSpacing.value * chosenRatio).sp
+                letterSpacing = if (safeMergedStyle.letterSpacing.isSp) {
+                    (safeMergedStyle.letterSpacing.value * chosenRatio).sp
                 } else {
-                    mergedStyle.letterSpacing
+                    safeMergedStyle.letterSpacing
                 }
             )
         }
@@ -204,7 +240,7 @@ fun AutoFitText(
                 style = finalStyle,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Visible
+                overflow = TextOverflow.Ellipsis
             )
         } else {
             Text(
@@ -212,7 +248,7 @@ fun AutoFitText(
                 style = finalStyle,
                 maxLines = maxLinesWhenWrapped,
                 softWrap = true,
-                overflow = TextOverflow.Visible
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

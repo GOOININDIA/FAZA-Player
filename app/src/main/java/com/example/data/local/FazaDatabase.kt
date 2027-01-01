@@ -7,6 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+import com.example.ai.data.FazaAiDao
+import com.example.ai.data.FazaAiMessageEntity
+import com.example.ai.data.FazaAiSessionEntity
 import com.example.browser.data.BrowserAdBlockRuleDao
 import com.example.browser.data.BrowserAdBlockRuleEntity
 import com.example.browser.data.BrowserBookmarkDao
@@ -28,9 +31,11 @@ import com.example.qr.data.QrHistoryEntity
         BrowserBookmarkEntity::class,
         BrowserHistoryEntity::class,
         BrowserDownloadEntity::class,
-        BrowserAdBlockRuleEntity::class
+        BrowserAdBlockRuleEntity::class,
+        FazaAiSessionEntity::class,
+        FazaAiMessageEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class FazaDatabase : RoomDatabase() {
@@ -41,6 +46,7 @@ abstract class FazaDatabase : RoomDatabase() {
     abstract fun browserHistoryDao(): BrowserHistoryDao
     abstract fun browserDownloadDao(): BrowserDownloadDao
     abstract fun browserAdBlockRuleDao(): BrowserAdBlockRuleDao
+    abstract fun fazaAiDao(): FazaAiDao
 
     companion object {
         @Volatile
@@ -296,6 +302,41 @@ abstract class FazaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `faza_ai_sessions` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `modeId` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        `previewText` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `faza_ai_messages` (
+                        `id` TEXT NOT NULL,
+                        `sessionId` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL,
+                        `isError` INTEGER NOT NULL,
+                        `stoppedByUser` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`sessionId`) REFERENCES `faza_ai_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_faza_ai_messages_sessionId` ON `faza_ai_messages` (`sessionId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): FazaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -312,7 +353,8 @@ abstract class FazaDatabase : RoomDatabase() {
                     MIGRATION_7_8,
                     MIGRATION_8_9,
                     MIGRATION_9_10,
-                    MIGRATION_10_11
+                    MIGRATION_10_11,
+                    MIGRATION_11_12
                 )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

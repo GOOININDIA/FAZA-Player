@@ -853,7 +853,7 @@ private fun CustomDecoderOverridePicker(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (decoder.isHardware) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                 }
@@ -864,7 +864,7 @@ private fun CustomDecoderOverridePicker(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (decoder.isHardware) {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },

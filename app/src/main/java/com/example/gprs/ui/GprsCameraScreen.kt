@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
@@ -111,6 +112,7 @@ fun GprsCameraScreen(
     onRefreshLocation: () -> Unit,
     onSwitchCamera: () -> Unit,
     onCycleFlash: () -> Unit,
+    onCycleCaptureRotation: () -> Unit = {},
     onZoomChange: (Float, Float) -> Unit,
     onCreateCaptureFile: () -> File,
     onShutterSound: () -> Unit,
@@ -389,7 +391,9 @@ fun GprsCameraScreen(
                     if (state.hasCameraPermission) {
                         IconButton(
                             onClick = onCycleFlash,
-                            modifier = Modifier.testTag("gprs_flash_button")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("gprs_flash_button")
                         ) {
                             val flashIcon = when (state.flashMode) {
                                 GprsFlashMode.AUTO -> Icons.Rounded.FlashAuto
@@ -400,6 +404,18 @@ fun GprsCameraScreen(
                                 imageVector = flashIcon,
                                 contentDescription = stringResource(R.string.gprs_flash_desc),
                                 tint = if (state.flashMode == GprsFlashMode.ON) cs.primary else cs.onSurface
+                            )
+                        }
+                        IconButton(
+                            onClick = onCycleCaptureRotation,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("gprs_camera_rotate_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.RotateRight,
+                                contentDescription = "Rotate capture orientation (${state.captureRotationDegrees}°)",
+                                tint = if (state.captureRotationDegrees != 0) cs.primary else cs.onSurface
                             )
                         }
                     }
@@ -458,6 +474,13 @@ fun GprsCameraScreen(
                         icon = Icons.Rounded.CloudOff,
                         label = "Offline Mode",
                         onClick = onOpenMap
+                    )
+                }
+                if (state.captureRotationDegrees != 0) {
+                    GprsStatusChip(
+                        icon = Icons.AutoMirrored.Rounded.RotateRight,
+                        label = "Rotate ${state.captureRotationDegrees}°",
+                        onClick = onCycleCaptureRotation
                     )
                 }
             }

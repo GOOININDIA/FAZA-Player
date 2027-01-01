@@ -139,14 +139,9 @@ internal fun EmiHeroDonut(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(182.dp)
-            .shadow(
-                elevation = if (palette.isDark) 20.dp else 18.dp,
-                shape = CircleShape,
-                ambientColor = palette.glow,
-                spotColor = palette.glow
-            )
             .clip(CircleShape)
             .background(palette.card)
+            .border(width = 1.dp, color = palette.inputBorder, shape = CircleShape)
             .padding(6.dp)
     ) {
         Canvas(modifier = Modifier.size(168.dp)) {
@@ -225,6 +220,7 @@ internal fun EmiHeroDonut(
                 text = captionTop,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Medium
                 ),
                 color = palette.inkSecondary,
@@ -236,6 +232,7 @@ internal fun EmiHeroDonut(
                 text = emiDisplay,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = 23.sp,
+                    lineHeight = 29.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp,
                     fontFeatureSettings = "tnum"
@@ -250,6 +247,7 @@ internal fun EmiHeroDonut(
                 text = captionBottom,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Medium
                 ),
                 color = palette.inkSecondary,
@@ -324,7 +322,8 @@ internal fun EmiCurrencyCard(
                 text = symbol,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp
                 ),
                 color = if (selected) palette.primaryBlue else contentColor,
                 maxLines = 1
@@ -334,7 +333,8 @@ internal fun EmiCurrencyCard(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
                 ),
                 color = contentColor,
                 maxLines = 1,
@@ -406,7 +406,8 @@ internal fun EmiStyledInputField(
                         text = leadingPrefix,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp
                         ),
                         color = palette.inkPrimary
                     )
@@ -424,6 +425,7 @@ internal fun EmiStyledInputField(
                     color = palette.inkPrimary,
                     fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
+                    lineHeight = 22.sp,
                     fontFeatureSettings = "tnum"
                 ),
                 decorationBox = { innerTextField ->
@@ -441,7 +443,8 @@ internal fun EmiStyledInputField(
                                 text = "0",
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     color = palette.inkSecondary.copy(alpha = 0.6f),
-                                    fontSize = 16.sp
+                                    fontSize = 16.sp,
+                                    lineHeight = 22.sp
                                 )
                             )
                         }
@@ -659,12 +662,6 @@ internal fun EmiGradientActionButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .shadow(
-                elevation = if (palette.isDark) 10.dp else 8.dp,
-                shape = RoundedCornerShape(12.dp),
-                ambientColor = palette.glow,
-                spotColor = palette.glow
-            )
             .clip(RoundedCornerShape(12.dp))
             .background(gradient)
             .clickable(

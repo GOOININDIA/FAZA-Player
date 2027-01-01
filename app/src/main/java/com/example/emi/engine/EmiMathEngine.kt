@@ -4,6 +4,8 @@ import com.example.emi.model.AmortizationRow
 import com.example.emi.model.FlatReducingMode
 import com.example.emi.model.FlatReducingResult
 import com.example.emi.model.IrrEmiResult
+import com.example.emi.model.IrrLoanCategory
+import com.example.emi.model.IrrSolveMode
 import com.example.emi.model.StandardEmiResult
 import com.example.emi.model.TenureUnit
 import kotlin.math.abs
@@ -233,6 +235,182 @@ object EmiMathEngine {
                 totalRepayment = totalRepayment,
                 schedule = schedule,
                 cashFlowSummary = cashFlowSummary
+            )
+        )
+    }
+
+    /**
+     * Multi-category cash-flow IRR EMI calculator supporting:
+     * - Two Wheeler, Four Wheeler, Electronic, and Other (custom named) loans
+     * - Product/Vehicle Price, Down Payment, Margin Money, and Loan-to-Value (LTV %)
+     * - Bidirectional solving: either from Monthly EMI or from annual Interest Rate (%)
+     * - Actual borrower cash-flow IRR including Processing Fee, Advance EMI & Additional Charges
+     *
+     * Key accounting relationships:
+     * - Margin Money = Product/Vehicle Price - Loan Amount
+     * - Total Down Payment = Margin Money + Processing Fee + Advance EMI + Additional Charges
+     * - LTV (%) = (Loan Amount / Product/Vehicle Price) * 100
+     * - Month 0 Net Disbursed Cash Flow = Loan Amount - (Processing Fee + Advance EMI + Additional Charges)
+     * - Interest (loan interest) = (Monthly EMI * Months) - Loan Amount
+     * - Total Finance Cost (incl. upfront fees) = (Monthly EMI * Months) - Net Disbursed
+     */
+    fun calculateCategoryIrrEmi(
+        category: IrrLoanCategory,
+        customLoanName: String,
+        itemDetail: String,
+        productPriceText: String,
+        loanAmountText: String,
+        tenureText: String,
+        tenureUnit: TenureUnit,
+        monthlyEmiText: String,
+        interestRateText: String,
+        solveMode: IrrSolveMode,
+        processingFeeText: String,
+        advanceEmiText: String,
+        otherChargesText: String
+    ): CalcOutcome<IrrEmiResult> {
+        val loanAmount = parseDoubleOrNull(loanAmountText)
+            ?: return CalcOutcome.Error("Enter a valid loan amount.")
+        if (loanAmount <= 0.0 || loanAmount > MAX_LOAN_AMOUNT) {
+            return CalcOutcome.Error("Loan amount must be greater than ₹0.")
+        }
+
+        val productPrice = if (productPriceText.isBlank()) {
+            loanAmount
+        } else {
+            parseDoubleOrNull(productPriceText)
+                ?: return CalcOutcome.Error("Enter a valid product / vehicle price.")
+        }
+        if (productPrice <= 0.0 || productPrice > MAX_LOAN_AMOUNT) {
+            return CalcOutcome.Error("Product / vehicle price must be greater than ₹0.")
+        }
+        if (loanAmount > productPrice + 0.01) {
+            return CalcOutcome.Error("Loan amount cannot exceed product / vehicle price.")
+        }
+
+        val tenureRaw = parseDoubleOrNull(tenureText)
+            ?: return CalcOutcome.Error("Enter a valid loan tenure.")
+        if (tenureRaw <= 0.0) {
+            return CalcOutcome.Error("Loan tenure must be greater than 0.")
+        }
+        val months = parseTenureMonths(tenureRaw, tenureUnit)
+        if (months < 1 || months > MAX_TENURE_MONTHS) {
+            return CalcOutcome.Error("Tenure must be between 1 and $MAX_TENURE_MONTHS months.")
+        }
+
+        val processingFee = parseOptionalNonNegative(processingFeeText, "Processing fee")
+            ?: return CalcOutcome.Error("Enter a valid non-negative processing fee.")
+        val advanceEmi = parseOptionalNonNegative(advanceEmiText, "Advance EMI")
+            ?: return CalcOutcome.Error("Enter a valid non-negative advance EMI.")
+        val otherCharges = parseOptionalNonNegative(otherChargesText, "Additional charges")
+            ?: return CalcOutcome.Error("Enter a valid non-negative additional charges value.")
+
+        val totalUpfrontDeductions = processingFee + advanceEmi + otherCharges
+        val netDisbursed = loanAmount - totalUpfrontDeductions
+        if (netDisbursed <= 0.0) {
+            return CalcOutcome.Error(
+                "Upfront charges (Processing Fee + Advance EMI + Additional Charges) must be less than Loan Amount."
+            )
+        }
+
+        val monthlyEmi: Double
+        val nominalRatePct: Double?
+        when (solveMode) {
+            IrrSolveMode.FROM_EMI -> {
+                monthlyEmi = parseDoubleOrNull(monthlyEmiText)
+                    ?: return CalcOutcome.Error("Enter a valid monthly EMI amount.")
+                if (monthlyEmi <= 0.0 || monthlyEmi > MAX_LOAN_AMOUNT) {
+                    return CalcOutcome.Error("Monthly EMI must be greater than ₹0.")
+                }
+                nominalRatePct = solveMonthlyIrr(loanAmount, monthlyEmi, months)?.let { it * 12.0 * 100.0 }
+            }
+            IrrSolveMode.FROM_RATE -> {
+                val ratePct = if (interestRateText.isBlank()) 0.0 else {
+                    parseDoubleOrNull(interestRateText)
+                        ?: return CalcOutcome.Error("Enter a valid annual interest rate.")
+                }
+                if (ratePct < 0.0 || ratePct > MAX_RATE_PERCENT) {
+                    return CalcOutcome.Error("Interest rate must be between 0% and 100%.")
+                }
+                monthlyEmi = computeReducingEmi(loanAmount, ratePct / 1200.0, months)
+                nominalRatePct = ratePct
+            }
+        }
+
+        val monthlyIrr = solveMonthlyIrr(
+            netDisbursed = netDisbursed,
+            monthlyEmi = monthlyEmi,
+            months = months
+        ) ?: return CalcOutcome.Error(
+            "Unable to compute IRR for these cash flows. Please check EMI, charges, and tenure."
+        )
+
+        val monthlyIrrPct = monthlyIrr * 100.0
+        val annualizedIrrPct = monthlyIrr * 12.0 * 100.0
+        val effectiveAnnualAprPct = if (monthlyIrr > -0.99) {
+            ((1.0 + monthlyIrr).pow(12) - 1.0) * 100.0
+        } else {
+            annualizedIrrPct
+        }
+
+        val marginMoney = (productPrice - loanAmount).coerceAtLeast(0.0)
+        val downPayment = marginMoney + totalUpfrontDeductions
+        val ltvPct = (loanAmount / productPrice) * 100.0
+
+        val totalInstallments = monthlyEmi * months
+        val totalInterest = (totalInstallments - loanAmount).coerceAtLeast(0.0)
+        val totalFinanceCost = totalInstallments - netDisbursed
+        val totalRepayment = totalInstallments + totalUpfrontDeductions
+
+        val schedule = buildReducingSchedule(
+            principal = netDisbursed,
+            monthlyRate = monthlyIrr,
+            emi = monthlyEmi,
+            months = months
+        )
+
+        val categoryDisplayName = if (category == IrrLoanCategory.OTHER && customLoanName.isNotBlank()) {
+            customLoanName.trim()
+        } else {
+            category.label
+        }
+
+        val cashFlowSummary = buildString {
+            append("$categoryDisplayName: ")
+            append("Price ${formatInr(productPrice)}, LTV ${formatPercent(ltvPct, decimals = 0)}, ")
+            append("Margin ${formatInr(marginMoney)}, Down Payment ${formatInr(downPayment)}. ")
+            append("Month 0 net received: ${formatInr(netDisbursed, showPaise = true)}")
+            if (totalUpfrontDeductions > 0.0) {
+                append(" (Loan ${formatInr(loanAmount)} − Upfront ${formatInr(totalUpfrontDeductions)})")
+            }
+            append(", then $months EMIs of ${formatInr(monthlyEmi, showPaise = true)}.")
+        }
+
+        return CalcOutcome.Success(
+            IrrEmiResult(
+                loanAmount = loanAmount,
+                monthlyEmi = monthlyEmi,
+                tenureMonths = months,
+                processingFee = processingFee,
+                advanceEmi = advanceEmi,
+                otherCharges = otherCharges,
+                netDisbursed = netDisbursed,
+                monthlyIrrPct = monthlyIrrPct,
+                annualizedIrrPct = annualizedIrrPct,
+                effectiveAnnualAprPct = effectiveAnnualAprPct,
+                totalInterest = totalInterest,
+                totalRepayment = totalRepayment,
+                schedule = schedule,
+                cashFlowSummary = cashFlowSummary,
+                category = category,
+                categoryDisplayName = categoryDisplayName,
+                itemDetail = itemDetail.trim(),
+                productPrice = productPrice,
+                downPayment = downPayment,
+                marginMoney = marginMoney,
+                ltvPct = ltvPct,
+                nominalRatePct = nominalRatePct,
+                totalFinanceCost = totalFinanceCost
             )
         )
     }

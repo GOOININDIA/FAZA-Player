@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -85,8 +86,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.AtmosphereMood
+import com.example.ui.components.AtmosphericSkyCloudCanvas
 import com.example.ui.components.AutoFitText
+import com.example.ui.components.CompanionMood
+import com.example.ui.components.FazaCompanionMascot
 import com.example.ui.components.rememberAdaptiveMetrics
+import com.example.ui.components.rememberAtmosphereColors
 import com.example.ui.theme.AfacadFluxFamily
 import com.example.ui.theme.InstrumentSansFamily
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -97,12 +103,16 @@ import java.security.SecureRandom
 
 private data class VaultPinPalette(
     val isDark: Boolean,
-    val vaultBurgundy: Color,
-    val background: Color,
+    val sheetBg: Color,
+    val sheetBorder: Color,
+    val handleBar: Color,
+    val topControlBg: Color,
+    val topControlBorder: Color,
     val onSurface: Color,
     val onSurfaceVariant: Color,
     val primary: Color,
     val primaryContainer: Color,
+    val onPrimaryContainer: Color,
     val accentIcon: Color,
     val dotFilled: Color,
     val surfaceContainerLow: Color,
@@ -115,43 +125,52 @@ private data class VaultPinPalette(
 
 @Composable
 private fun rememberVaultPinPalette(): VaultPinPalette {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return remember(isDark) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
+    return remember(isDark, cs.primary, cs.surfaceContainerLow, cs.outlineVariant) {
         if (isDark) {
             VaultPinPalette(
                 isDark = true,
-                vaultBurgundy = Color(0xFF4C2432),
-                background = Color(0xFF14121B),
-                onSurface = Color(0xFFE6E0ED),
-                onSurfaceVariant = Color(0xFFD4C2C6),
-                primary = Color(0xFFFFDCE4),
-                primaryContainer = Color(0xFFF5B8CA),
-                accentIcon = Color(0xFFF5B8CA),
-                dotFilled = Color(0xFFF5B8CA),
-                surfaceContainerLow = Color(0xFF1C1A24),
-                surfaceContainer = Color(0xFF201E28),
-                surfaceContainerHigh = Color(0xFF2B2932),
-                surfaceContainerHighest = Color(0xFF36333D),
-                outlineVariant = Color(0xFF36333D),
-                error = Color(0xFFFFB4AB)
+                sheetBg = cs.surfaceContainerLow,
+                sheetBorder = cs.outlineVariant.copy(alpha = 0.72f),
+                handleBar = Color.White.copy(alpha = 0.16f),
+                topControlBg = Color(0xFF172136).copy(alpha = 0.86f),
+                topControlBorder = Color.White.copy(alpha = 0.16f),
+                onSurface = cs.onSurface,
+                onSurfaceVariant = cs.onSurfaceVariant,
+                primary = cs.primary,
+                primaryContainer = cs.primaryContainer,
+                onPrimaryContainer = cs.onPrimaryContainer,
+                accentIcon = cs.primary,
+                dotFilled = cs.primary,
+                surfaceContainerLow = cs.surfaceContainer,
+                surfaceContainer = cs.surfaceContainerHigh,
+                surfaceContainerHigh = cs.surfaceContainerHighest,
+                surfaceContainerHighest = cs.outlineVariant,
+                outlineVariant = cs.outlineVariant.copy(alpha = 0.70f),
+                error = cs.error
             )
         } else {
             VaultPinPalette(
                 isDark = false,
-                vaultBurgundy = Color(0xFF4C2432),
-                background = Color(0xFFFDF7FF),
-                onSurface = Color(0xFF1C1A24),
-                onSurfaceVariant = Color(0xFF504447),
-                primary = Color(0xFF805060),
-                primaryContainer = Color(0xFFF5B8CA),
-                accentIcon = Color(0xFF805060),
-                dotFilled = Color(0xFF805060),
-                surfaceContainerLow = Color(0xFFF7F1FF),
-                surfaceContainer = Color(0xFFF2EBF9),
-                surfaceContainerHigh = Color(0xFFECE6F3),
-                surfaceContainerHighest = Color(0xFFE6E0ED),
-                outlineVariant = Color(0xFFD4C2C6),
-                error = Color(0xFFBA1A1A)
+                sheetBg = Color.White,
+                sheetBorder = cs.outlineVariant.copy(alpha = 0.52f),
+                handleBar = Color(0xFFE3E7F0),
+                topControlBg = Color.White.copy(alpha = 0.88f),
+                topControlBorder = Color(0xFFD5DCE8),
+                onSurface = cs.onSurface,
+                onSurfaceVariant = cs.onSurfaceVariant,
+                primary = cs.primary,
+                primaryContainer = cs.primaryContainer,
+                onPrimaryContainer = cs.onPrimaryContainer,
+                accentIcon = cs.primary,
+                dotFilled = cs.primary,
+                surfaceContainerLow = Color(0xFFF6F8FC),
+                surfaceContainer = Color(0xFFF2F5FA),
+                surfaceContainerHigh = Color(0xFFEAF0F8),
+                surfaceContainerHighest = Color(0xFFDDE3EE),
+                outlineVariant = cs.outlineVariant.copy(alpha = 0.70f),
+                error = cs.error
             )
         }
     }
@@ -251,28 +270,37 @@ fun PrivateVaultLockScreen(
     }
 
     val palette = rememberVaultPinPalette()
+    val atmosphereMood = if (isSetupMode) AtmosphereMood.COOL_SKY else AtmosphereMood.WARM_SUNSET
+    val atmosphereColors = rememberAtmosphereColors(atmosphereMood)
+    val mascotMood = when {
+        !displayedError.isNullOrBlank() || isLockedOut -> CompanionMood.WORRIED_PEEK
+        enteredPin.isNotEmpty() || isAuthBusy -> CompanionMood.COVERING_EYES
+        else -> CompanionMood.PEEKING
+    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .displayCutoutPadding()
-            .imePadding(),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        AtmosphericSkyCloudCanvas(
+            mood = atmosphereMood,
+            cloudStartFraction = 0.42f,
+            solidBottomFloor = true,
+            modifier = Modifier.fillMaxSize()
+        )
+
         Column(
             modifier = Modifier
-                .widthIn(max = 448.dp)
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Navigation Bar
+            // Fixed Top Navigation Bar over Atmospheric Sky
             Row(
                 modifier = Modifier
+                    .widthIn(max = 460.dp)
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -301,8 +329,9 @@ fun PrivateVaultLockScreen(
                             onClick = onBack,
                             interactionSource = backInteraction,
                             shape = CircleShape,
-                            color = palette.surfaceContainer,
-                            border = BorderStroke(1.dp, palette.outlineVariant),
+                            color = palette.topControlBg,
+                            border = BorderStroke(1.dp, palette.topControlBorder),
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("vault_lock_back_button")
@@ -322,12 +351,12 @@ fun PrivateVaultLockScreen(
                         text = "Private Vault",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = AfacadFluxFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 21.sp,
                             lineHeight = 26.sp,
                             letterSpacing = 0.sp
                         ),
-                        color = palette.onSurface,
+                        color = atmosphereColors.onSkyPrimary,
                         minVisualSizeDp = 12.dp,
                         modifier = Modifier.weight(1f)
                     )
@@ -338,11 +367,12 @@ fun PrivateVaultLockScreen(
                 // AES-256 Status Pill Badge
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = palette.surfaceContainer,
-                    border = BorderStroke(1.dp, palette.outlineVariant)
+                    color = palette.topControlBg,
+                    border = BorderStroke(1.dp, palette.topControlBorder),
+                    shadowElevation = 0.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -356,7 +386,7 @@ fun PrivateVaultLockScreen(
                             text = "AES-256",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = SplineSansMonoFamily,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 letterSpacing = 0.4.sp,
@@ -369,67 +399,103 @@ fun PrivateVaultLockScreen(
                 }
             }
 
-            // Main PIN Content
+            // Scrollable Pomi Sheet + Interactive Eye-Covering Mascot
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter
             ) {
                 val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-                val keySize = if (metrics.isCompactHeight || metrics.isNarrowPhone) 56.dp else 64.dp
-                val sectionGap = if (metrics.isCompactHeight) 16.dp else 24.dp
-                val rowGap = if (metrics.isCompactHeight) 12.dp else 16.dp
+                val keySize = if (metrics.isCompactHeight || metrics.isNarrowPhone) 54.dp else 64.dp
+                val sectionGap = if (metrics.isCompactHeight) 12.dp else 18.dp
+                val rowGap = if (metrics.isCompactHeight) 10.dp else 14.dp
+                val mascotSize = when {
+                    metrics.isCompactHeight -> 72.dp
+                    metrics.isNarrowPhone -> 92.dp
+                    else -> 110.dp
+                }
 
-                Box(
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
+                    // Interactive Companion Peeking / Covering Eyes over the Vault PIN Sheet
+                    FazaCompanionMascot(
+                        mood = mascotMood,
+                        size = mascotSize,
+                        shirtColor = palette.primary,
+                        contentDescription = "Private Vault companion",
+                        modifier = Modifier.offset(y = (mascotSize * 0.14f))
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(
+                            topStart = 32.dp,
+                            topEnd = 32.dp,
+                            bottomStart = if (metrics.isTabletOrFoldable) 32.dp else 24.dp,
+                            bottomEnd = if (metrics.isTabletOrFoldable) 32.dp else 24.dp
+                        ),
+                        color = palette.sheetBg,
+                        border = BorderStroke(1.dp, palette.sheetBorder),
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = if (metrics.isCompactHeight) 8.dp else 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(sectionGap)
+                            .padding(horizontal = if (metrics.isCompactHeight) 12.dp else 8.dp)
+                            .padding(bottom = 8.dp)
                     ) {
-                        // Hero Security Emblem + Heading + Subtitle
                         Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = if (metrics.isNarrowPhone) 16.dp else 22.dp,
+                                    vertical = if (metrics.isCompactHeight) 14.dp else 18.dp
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            verticalArrangement = Arrangement.spacedBy(sectionGap)
                         ) {
+                            // Drag handle accent
                             Box(
                                 modifier = Modifier
-                                    .size(80.dp)
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .background(palette.vaultBurgundy)
-                                    .border(
-                                        width = 1.dp,
-                                        color = palette.outlineVariant,
-                                        shape = RoundedCornerShape(28.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(palette.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
-                                        contentDescription = "Private Vault Lock",
-                                        tint = palette.vaultBurgundy,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.handleBar)
+                            )
 
+                            // Compact Vault Heading + Subtitle
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.primaryContainer.copy(alpha = 0.65f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
+                                            contentDescription = "Private Vault Lock",
+                                            tint = palette.accentIcon,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isSetupMode) "LOCAL ENCRYPTION" else "LOCKED STORAGE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.6.sp,
+                                            color = palette.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
                                 Text(
                                     text = when {
                                         isConfirmingSetup -> "Confirm 4-Digit PIN"
@@ -438,11 +504,11 @@ fun PrivateVaultLockScreen(
                                         !isLockedOut && requirePasscodeAfterLockout -> "Use Your Passcode"
                                         else -> "Enter Vault PIN"
                                     },
-                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                    style = MaterialTheme.typography.headlineMedium.copy(
                                         fontFamily = AfacadFluxFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 28.sp,
-                                        lineHeight = 34.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = if (metrics.isCompactHeight) 22.sp else 26.sp,
+                                        lineHeight = if (metrics.isCompactHeight) 28.sp else 32.sp,
                                         letterSpacing = (-0.2).sp
                                     ),
                                     color = palette.onSurface,
@@ -460,8 +526,8 @@ fun PrivateVaultLockScreen(
                                     },
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontFamily = InstrumentSansFamily,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 19.sp,
                                         letterSpacing = 0.1.sp,
                                         fontWeight = if (!isLockedOut && requirePasscodeAfterLockout) FontWeight.Medium else FontWeight.Normal
                                     ),
@@ -476,72 +542,85 @@ fun PrivateVaultLockScreen(
                                         .testTag("vault_lock_subtitle")
                                 )
                             }
-                        }
 
-                        // 4-Digit PIN Indicator Pill + Live Status
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.surfaceContainerLow,
-                                border = BorderStroke(1.dp, palette.outlineVariant),
-                                modifier = Modifier.testTag("vault_pin_dots")
+                            // 4-Digit PIN Indicator Pill + Live Status
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, palette.outlineVariant),
+                                    modifier = Modifier.testTag("vault_pin_dots")
                                 ) {
-                                    repeat(4) { index ->
-                                        val filled = index < enteredPin.length
-                                        val dotScale by animateFloatAsState(
-                                            targetValue = if (filled) 1.1f else 1f,
-                                            animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
-                                            label = "vault_pin_dot_scale_$index"
-                                        )
-                                        val dotColor by animateColorAsState(
-                                            targetValue = when {
-                                                displayedError != null -> palette.error.copy(alpha = if (filled) 1f else 0.25f)
-                                                filled -> palette.dotFilled
-                                                else -> palette.surfaceContainerHighest
-                                            },
-                                            animationSpec = tween(durationMillis = 100),
-                                            label = "vault_pin_dot_color_$index"
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .graphicsLayer {
-                                                    scaleX = dotScale
-                                                    scaleY = dotScale
-                                                }
-                                                .clip(CircleShape)
-                                                .background(dotColor)
-                                        )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(4) { index ->
+                                            val filled = index < enteredPin.length
+                                            val dotScale by animateFloatAsState(
+                                                targetValue = if (filled) 1.15f else 1f,
+                                                animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                                                label = "vault_pin_dot_scale_$index"
+                                            )
+                                            val dotColor by animateColorAsState(
+                                                targetValue = when {
+                                                    displayedError != null -> palette.error.copy(alpha = if (filled) 1f else 0.25f)
+                                                    filled -> palette.dotFilled
+                                                    else -> palette.surfaceContainerHighest
+                                                },
+                                                animationSpec = tween(durationMillis = 110),
+                                                label = "vault_pin_dot_color_$index"
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .graphicsLayer {
+                                                        scaleX = dotScale
+                                                        scaleY = dotScale
+                                                    }
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                        }
                                     }
                                 }
-                            }
 
-                            Box(
-                                modifier = Modifier.heightIn(min = 24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                when {
-                                    isAuthBusy -> {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                color = palette.accentIcon,
-                                                modifier = Modifier.size(14.dp)
-                                            )
+                                Box(
+                                    modifier = Modifier.heightIn(min = 24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    when {
+                                        isAuthBusy -> {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    strokeWidth = 2.dp,
+                                                    color = palette.accentIcon,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = if (isSetupMode) "Securing Vault…" else "Verifying PIN…",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = InstrumentSansFamily,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontSize = 12.sp,
+                                                        lineHeight = 16.sp,
+                                                        letterSpacing = 0.2.sp
+                                                    ),
+                                                    color = palette.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+
+                                        !displayedError.isNullOrBlank() -> {
                                             Text(
-                                                text = if (isSetupMode) "Securing Vault…" else "Verifying PIN…",
+                                                text = displayedError,
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontFamily = InstrumentSansFamily,
                                                     fontWeight = FontWeight.Medium,
@@ -549,55 +628,79 @@ fun PrivateVaultLockScreen(
                                                     lineHeight = 16.sp,
                                                     letterSpacing = 0.2.sp
                                                 ),
-                                                color = palette.onSurfaceVariant
+                                                color = palette.error,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.testTag("vault_pin_error_text")
                                             )
                                         }
-                                    }
 
-                                    !displayedError.isNullOrBlank() -> {
-                                        Text(
-                                            text = displayedError,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = InstrumentSansFamily,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                letterSpacing = 0.2.sp
-                                            ),
-                                            color = palette.error,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.testTag("vault_pin_error_text")
-                                        )
-                                    }
-
-                                    !isSetupMode && !isLockedOut && requirePasscodeAfterLockout -> {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = palette.accentIcon.copy(alpha = 0.14f),
-                                            border = BorderStroke(1.dp, palette.accentIcon.copy(alpha = 0.35f)),
-                                            modifier = Modifier.testTag("vault_post_lockout_passcode_notice")
-                                        ) {
-                                            Text(
-                                                text = "Use your password or passcode to unlock",
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFamily = InstrumentSansFamily,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 12.sp
-                                                ),
-                                                color = palette.accentIcon,
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                                            )
+                                        !isSetupMode && !isLockedOut && requirePasscodeAfterLockout -> {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = palette.accentIcon.copy(alpha = 0.14f),
+                                                border = BorderStroke(1.dp, palette.accentIcon.copy(alpha = 0.35f)),
+                                                modifier = Modifier.testTag("vault_post_lockout_passcode_notice")
+                                            ) {
+                                                Text(
+                                                    text = "Use your password or passcode to unlock",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = InstrumentSansFamily,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 12.sp
+                                                    ),
+                                                    color = palette.accentIcon,
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                                )
+                                            }
                                         }
-                                    }
 
-                                    isConfirmingSetup -> {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
+                                        isConfirmingSetup -> {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                val remaining = 4 - enteredPin.length
+                                                val caption = when {
+                                                    enteredPin.isEmpty() -> "Re-enter your 4-digit PIN"
+                                                    remaining > 0 -> "$remaining ${if (remaining == 1) "digit" else "digits"} remaining"
+                                                    else -> "PIN ready — tap backspace to edit"
+                                                }
+                                                Text(
+                                                    text = caption,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = InstrumentSansFamily,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontSize = 12.sp,
+                                                        lineHeight = 16.sp,
+                                                        letterSpacing = 0.2.sp
+                                                    ),
+                                                    color = palette.onSurfaceVariant
+                                                )
+                                                TextButton(
+                                                    onClick = {
+                                                        firstSetupPin = null
+                                                        enteredPin = ""
+                                                        localError = null
+                                                        reshuffleKeypad()
+                                                    },
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Start Over",
+                                                        style = MaterialTheme.typography.labelMedium.copy(
+                                                            fontFamily = InstrumentSansFamily,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = palette.accentIcon
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        else -> {
                                             val remaining = 4 - enteredPin.length
                                             val caption = when {
-                                                enteredPin.isEmpty() -> "Re-enter your 4-digit PIN"
+                                                enteredPin.isEmpty() -> if (isSetupMode) "Enter a 4-digit PIN" else "Enter your 4-digit PIN"
                                                 remaining > 0 -> "$remaining ${if (remaining == 1) "digit" else "digits"} remaining"
                                                 else -> "PIN ready — tap backspace to edit"
                                             }
@@ -612,65 +715,19 @@ fun PrivateVaultLockScreen(
                                                 ),
                                                 color = palette.onSurfaceVariant
                                             )
-                                            TextButton(
-                                                onClick = {
-                                                    firstSetupPin = null
-                                                    enteredPin = ""
-                                                    localError = null
-                                                    reshuffleKeypad()
-                                                },
-                                                modifier = Modifier.heightIn(min = 48.dp)
-                                            ) {
-                                                Text(
-                                                    text = "Start Over",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFamily = InstrumentSansFamily,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    ),
-                                                    color = palette.accentIcon
-                                                )
-                                            }
                                         }
-                                    }
-
-                                    else -> {
-                                        val remaining = 4 - enteredPin.length
-                                        val caption = when {
-                                            enteredPin.isEmpty() -> if (isSetupMode) "Enter a 4-digit PIN" else "Enter your 4-digit PIN"
-                                            remaining > 0 -> "$remaining ${if (remaining == 1) "digit" else "digits"} remaining"
-                                            else -> "PIN ready — tap backspace to edit"
-                                        }
-                                        Text(
-                                            text = caption,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = InstrumentSansFamily,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                letterSpacing = 0.2.sp
-                                            ),
-                                            color = palette.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
-                        }
 
-                        // Borderless Randomized Secure Keypad Grid
-                        val rows = listOf(
-                            shuffledDigits.subList(0, 3),
-                            shuffledDigits.subList(3, 6),
-                            shuffledDigits.subList(6, 9)
-                        )
-                        val bottomDigit = shuffledDigits[9]
+                            // Randomized Secure Keypad Grid
+                            val rows = listOf(
+                                shuffledDigits.subList(0, 3),
+                                shuffledDigits.subList(3, 6),
+                                shuffledDigits.subList(6, 9)
+                            )
+                            val bottomDigit = shuffledDigits[9]
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(sectionGap),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(rowGap),
@@ -840,7 +897,7 @@ fun PrivateVaultLockScreen(
                                 onClick = onOpenPrivacyPolicy,
                                 interactionSource = privacyInteraction,
                                 shape = RoundedCornerShape(999.dp),
-                                color = palette.surfaceContainer,
+                                color = palette.surfaceContainerLow,
                                 border = BorderStroke(1.dp, palette.outlineVariant),
                                 modifier = Modifier
                                     .graphicsLayer {
@@ -877,22 +934,6 @@ fun PrivateVaultLockScreen(
                         }
                     }
                 }
-            }
-
-            // Subtle Bottom Safe-Area Indicator
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(112.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.outlineVariant)
-                )
             }
         }
     }

@@ -168,6 +168,7 @@ import com.example.data.model.VideoItem
 import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.AutoFitText
 import com.example.ui.components.BreakTimerWordLoader
+import com.example.ui.components.ChannelLogoGraphic
 import com.example.ui.components.ChannelWatermarkLayout
 import com.example.ui.components.buildChannelNameTextStyle
 import com.example.ui.components.formatDuration
@@ -2104,31 +2105,13 @@ fun VideoPlayerScreen(
                     verticalSpacing = 2.dp,
                     modifier = Modifier.testTag("player_channel_overlay"),
                     icon = {
-                        if (customIconFile != null) {
-                            AsyncImage(
-                                model = customIconFile,
-                                contentDescription = "Channel Icon",
-                                modifier = Modifier.size(iconDp),
-                                contentScale = ContentScale.Fit
-                            )
-                        } else {
-                            // Trim the transparent outer margin baked into faza_logo.png while preserving the exact icon artwork & size
-                            Box(
-                                modifier = Modifier
-                                    .size(iconDp * 0.62f)
-                                    .clipToBounds(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.faza_logo),
-                                    contentDescription = "Channel Icon",
-                                    modifier = Modifier
-                                        .requiredSize(iconDp)
-                                        .offset(x = iconDp * 0.025f, y = -iconDp * 0.04f),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
+                        ChannelLogoGraphic(
+                            logoStyle = playerUi.channelLogoStyle,
+                            customIconFile = customIconFile,
+                            iconSize = iconDp,
+                            contentDescription = "Channel Icon",
+                            trimDefaultLogoMargin = true
+                        )
                     },
                     name = {
                         Text(
@@ -3092,7 +3075,7 @@ private fun AutomaticBreakOverlay(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        BreakTimerWordLoader(compact = true)
+                        BreakTimerWordLoader(compact = true, forceDarkCinema = true)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Rest your eyes for a moment",
@@ -3236,7 +3219,7 @@ private fun AutomaticBreakOverlay(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    BreakTimerWordLoader(compact = false)
+                    BreakTimerWordLoader(compact = false, forceDarkCinema = true)
 
                     Spacer(modifier = Modifier.height(14.dp))
 

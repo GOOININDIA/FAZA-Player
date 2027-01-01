@@ -8,85 +8,87 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-// Fresh & Clean Bundled Local Google Fonts (Mulish + Instrument Sans + Spline Sans Mono)
-val MulishFontFamily: FontFamily = FontFamily(
-    Font(R.font.mulish, FontWeight.Normal),
-    Font(R.font.mulish, FontWeight.Medium),
-    Font(R.font.mulish, FontWeight.SemiBold),
-    Font(R.font.mulish, FontWeight.Bold),
-    Font(R.font.mulish, FontWeight.ExtraBold)
+// Crisp Regular-weight local Google Fonts (registering only FontWeight.Normal enables Compose/Skia
+// FontSynthesis.All so SemiBold/Bold/ExtraBold headings render with genuine stroke weight).
+val PoppinsFontFamily: FontFamily = FontFamily(
+    Font(R.font.poppins, FontWeight.Normal)
+)
+
+val PlusJakartaSansFamily: FontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans, FontWeight.Normal)
 )
 
 val InstrumentSansFamily: FontFamily = FontFamily(
-    Font(R.font.instrument_sans, FontWeight.Normal),
-    Font(R.font.instrument_sans, FontWeight.Medium),
-    Font(R.font.instrument_sans, FontWeight.SemiBold),
-    Font(R.font.instrument_sans, FontWeight.Bold)
+    Font(R.font.instrument_sans, FontWeight.Normal)
 )
 
 val SplineSansMonoFamily: FontFamily = FontFamily(
-    Font(R.font.spline_sans_mono, FontWeight.Normal),
-    Font(R.font.spline_sans_mono, FontWeight.Medium),
-    Font(R.font.spline_sans_mono, FontWeight.SemiBold),
-    Font(R.font.spline_sans_mono, FontWeight.Bold)
+    Font(R.font.spline_sans_mono, FontWeight.Normal)
+)
+
+val JetBrainsMonoFamily: FontFamily = FontFamily(
+    Font(R.font.jetbrains_mono, FontWeight.Normal)
 )
 
 val AfacadFluxFamily: FontFamily = FontFamily(
-    Font(R.font.afacad_flux, FontWeight.Normal),
-    Font(R.font.afacad_flux, FontWeight.Medium),
-    Font(R.font.afacad_flux, FontWeight.SemiBold),
-    Font(R.font.afacad_flux, FontWeight.Bold)
+    Font(R.font.afacad_flux, FontWeight.Normal)
 )
 
-// True multi-weight heading family so Bold headings render with genuine Bold strokes across English, Hindi, and Bengali
-val BoldHeadingFontFamily: FontFamily = FontFamily.SansSerif
+// Bundled geometric display heading font (with automatic system fallback for Hindi & Bengali glyphs)
+val BoldHeadingFontFamily: FontFamily = PlusJakartaSansFamily
 
-// Backwards-compatible aliases so every screen across the app upgrades seamlessly
-val OutfitFontFamily: FontFamily = MulishFontFamily
-val PlusJakartaSansFamily: FontFamily = InstrumentSansFamily
-val JetBrainsMonoFamily: FontFamily = SplineSansMonoFamily
+// Backwards-compatible aliases (previously pointed to ultra-thin Mulish ExtraLight 200)
+val OutfitFontFamily: FontFamily = PlusJakartaSansFamily
+val MulishFontFamily: FontFamily = InstrumentSansFamily
 
 val FazaTypography: Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
-        lineHeight = 42.sp,
+        lineHeight = 44.sp,
         letterSpacing = (-0.5).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = BoldHeadingFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.4).sp
     ),
     displaySmall = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.4).sp
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.3).sp
     ),
     headlineLarge = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.4).sp
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
-        lineHeight = 30.sp,
+        lineHeight = 31.sp,
         letterSpacing = (-0.25).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
-        lineHeight = 28.sp,
+        lineHeight = 29.sp,
         letterSpacing = (-0.2).sp
     ),
     titleLarge = TextStyle(
         fontFamily = BoldHeadingFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
-        lineHeight = 26.sp,
+        lineHeight = 27.sp,
         letterSpacing = (-0.15).sp
     ),
     titleMedium = TextStyle(
@@ -142,7 +144,7 @@ val FazaTypography: Typography = Typography(
         fontFamily = InstrumentSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
+        lineHeight = 17.sp,
+        letterSpacing = 0.15.sp
     )
 )

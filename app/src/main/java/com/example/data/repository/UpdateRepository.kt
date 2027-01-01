@@ -34,48 +34,53 @@ class UpdateRepository {
         private const val REPO_CONTENTS_API =
             "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/contents"
 
-        const val CURRENT_RELEASE_DATE = "December 27, 2026"
-        const val CHANGELOG_RANGE_LABEL = "v1.8 (BETA) → v1.9 (BETA)"
+        const val CURRENT_RELEASE_DATE = "January 1, 2027"
+        const val CHANGELOG_RANGE_LABEL = "v1.9 (BETA) → v1.0.0"
 
         val currentVersionHighlights: List<ReleaseHighlight> = listOf(
             ReleaseHighlight(
-                title = "Open-Source Online Music (Audius)",
-                description = "Stream trending songs, playlists, artists, and search results directly via the keyless public Audius REST API v1 with synced LRCLIB lyrics and ExoPlayer redirect support.",
+                title = "FAZA Ai Assistant in Work Tab (BYOK)",
+                description = "Added FAZA Ai inside the Work tab featuring an animated iridescent cloud emblem and a clean setup gate. Add your own API key from ChatGPT (OpenAI), Gemini (Google), Claude (Anthropic), or any Custom OpenAI-compatible API—keys are encrypted locally on-device with Android Keystore AES-256-GCM. Includes streaming SSE chat, capability modes, local conversation history, stop/retry/copy controls, and full-screen studio view.",
+                category = "FAZA Ai"
+            ),
+            ReleaseHighlight(
+                title = "Redesigned What's New & Update Available Popups",
+                description = "Redesigned both the What's New section and the New Update Available popup with the animated iridescent cloud emblem header, full untruncated scrollable release notes (zero hidden or ellipsized text), clear version/date/APK metadata chips, live in-app download progress states, and accessible 48dp action controls.",
+                category = "UI Redesign"
+            ),
+            ReleaseHighlight(
+                title = "Firebase Removed, Zero Debug Logging & Secrets Hygiene",
+                description = "Completely removed Firebase SDKs, App Check, and Google Services configuration for a cleaner local-first architecture. Removed runtime android.util.Log debugging calls across the app, added R8 release log stripping (-assumenosideeffects) in proguard-rules.pro, and hardened .gitignore to exclude .env files, keystores, and credentials from GitHub pushes.",
+                category = "Security & Fixes"
+            ),
+            ReleaseHighlight(
+                title = "Profile List Stats & UI/Text Contrast Fixes",
+                description = "Updated the Profile (Me) tab to display Play Time, Watched, and Folders clearly in a clean list layout. Improved text wrapping and light-mode contrast across screens and option borders, refined the launch intro palette, streamlined Home and Profile top bars, and fixed the duplicate \"vv\" version prefix in Settings.",
+                category = "UI & Fixes"
+            ),
+            ReleaseHighlight(
+                title = "Open-Source Online Music (Audius) & LRCLIB Lyrics",
+                description = "Stream trending songs, playlists, artists, and search results directly via the keyless public Audius REST API v1 with synced LRCLIB lyrics, 10-band Audio Equalizer, ExoPlayer redirect support, and a persistent mini-player with clear (X) control.",
                 category = "Music"
             ),
             ReleaseHighlight(
                 title = "FAZA EMI Calculator Suite",
-                description = "Added Standard EMI, IRR Rate EMI, and Flat / Reducing Balance calculators under Work → Smart Utilities with monthly amortization schedules, ₹ formatting, share, copy, and PDF export.",
+                description = "Standard EMI, IRR Rate EMI, and Flat / Reducing Balance calculators under Work → Smart Utilities with live Indian Rupee (₹) calculations, monthly amortization schedules, share, copy, and PDF export to Downloads/FAZA EMI.",
                 category = "Smart Utilities"
             ),
             ReleaseHighlight(
                 title = "FAZA GPRS — GPS Map Camera",
-                description = "Capture location-stamped photos with live coordinates, map overlays, customizable templates, map explorer, and gallery settings inside the Work tab.",
+                description = "Capture location-stamped photos with live coordinates, map overlays, customizable templates, interactive Map Explorer, and pausable location history inside the Work tab.",
                 category = "Tools"
             ),
             ReleaseHighlight(
-                title = "Profile Setting & Strict 5-Change DOB Limit",
-                description = "Moved Name Edit, DOB Edit (Material 3 Date Picker with validation & confirmation), and Profile Backup/Restore into Settings → Profile Setting, with a permanent 5-change DOB counter.",
+                title = "Profile Setting, 5-Change DOB Limit & Birthday Wishes",
+                description = "Edit Display Name, Date of Birth (Material 3 Date Picker with strict permanent 5-change limit), and SHA-256-verified local JSON Backup/Restore under Setting → Profile Setting, plus automatic yearly Material 3 birthday celebration overlays.",
                 category = "Profile"
             ),
             ReleaseHighlight(
-                title = "Automatic Yearly Birthday Wishes",
-                description = "Celebrate once a year with a personalized Material 3 overlay featuring confetti, floating balloons, sparkles, animated candles, dynamic name greeting, and a Celebrate replay button.",
-                category = "Celebration"
-            ),
-            ReleaseHighlight(
-                title = "Private Server-Free Device Backup",
-                description = "Back up and restore Name & DOB locally as SHA-256-verified JSON or via Android Auto Backup / Device Transfer — zero app servers, monotonic 5-change merge, and Private Vault stays excluded.",
-                category = "Privacy"
-            ),
-            ReleaseHighlight(
-                title = "Redesigned Vault PIN UI & Cleaner Profile Tab",
-                description = "Refreshed Private Vault PIN entry layout and streamlined the Profile (Me) tab to focus on your avatar, library stats, and privacy dashboard.",
-                category = "UI & Fixes"
-            ),
-            ReleaseHighlight(
-                title = "Updated Guides, README & Security Policy",
-                description = "Updated Application Guide, Playing UI Guide, redesigned README.md, Privacy Policy (index.html), and SECURITY.md for v1.9 (BETA).",
+                title = "Private Vault, Playing UI & v1.0.0 Documentation",
+                description = "AES-256-GCM chunked Private Vault with refreshed PIN UI (excluded from backups), 100%–300% pinch zoom, Tap-to-Hide Playing UI, 0.5×–5.0× speed gestures, updated Application Guide, interactive Playing UI Guide, redesigned README.md, Privacy Policy (index.html), and SECURITY.md for v1.0.0 (Build 100).",
                 category = "Docs & Policy"
             )
         )

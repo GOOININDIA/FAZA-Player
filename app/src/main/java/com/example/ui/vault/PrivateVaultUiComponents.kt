@@ -333,7 +333,8 @@ internal fun VaultMoreMenuRow(
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = palette.inkPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))

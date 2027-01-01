@@ -317,6 +317,7 @@ private fun StatusPickerOptionRow(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {

@@ -247,7 +247,7 @@ class LrcLibRepository(
 
     companion object {
         const val BASE_URL = "https://lrclib.net"
-        private const val USER_AGENT = "FAZA-Music/v1.9 (Android; LRCLIB synced lyrics client)"
+        private const val USER_AGENT = "FAZA-Music/v1.0.0 (Android; LRCLIB synced lyrics client)"
         private val LRC_TIME_REGEX = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?]")
 
         fun parseLrc(rawLrc: String?): List<SyncedLyricLine> {

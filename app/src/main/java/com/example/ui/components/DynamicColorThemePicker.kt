@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,7 @@ import com.example.data.model.AccentColorSource
 import com.example.data.model.AccentPreset
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
+import com.example.ui.theme.contrastOnColor
 
 private val quickCustomShadeSwatches: List<Pair<String, Long>> = listOf(
     "Mint" to 0xFF14B8A6L,
@@ -128,6 +130,11 @@ fun DynamicColorThemePicker(
         Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness)))
     }
     val livePrimaryColor = if (isDraggingSlider) activeSeed else MaterialTheme.colorScheme.primary
+    val liveOnPrimary = if (isDraggingSlider) {
+        contrastOnColor(livePrimaryColor)
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
     val liveHex = remember(livePrimaryColor) {
         "#%06X".format(livePrimaryColor.toArgb() and 0xFFFFFF)
     }
@@ -205,7 +212,7 @@ fun DynamicColorThemePicker(
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = stringResource(R.string.theme_picker_preview_sample_button),
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = liveOnPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -262,7 +269,7 @@ fun DynamicColorThemePicker(
                             text = stringResource(R.string.theme_picker_preview_badge),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = liveOnPrimary,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
@@ -374,6 +381,8 @@ fun DynamicColorThemePicker(
                             .padding(horizontal = 2.dp, vertical = 2.dp)
                             .testTag("accent_color_custom_swatch")
                     ) {
+                        val customSwatchColor = Color(customAccentArgb.toInt() or 0xFF000000.toInt())
+                        val customInkTint = contrastOnColor(customSwatchColor)
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -381,12 +390,14 @@ fun DynamicColorThemePicker(
                                 .background(Brush.sweepGradient(hueRainbowStops))
                                 .padding(3.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color(customAccentArgb.toInt() or 0xFF000000.toInt())
-                                )
+                                .background(customSwatchColor)
                                 .border(
                                     width = if (isCustomActive) 2.5.dp else 1.dp,
-                                    color = if (isCustomActive) Color.White else Color.Transparent,
+                                    color = if (isCustomActive) {
+                                        customInkTint
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -394,7 +405,7 @@ fun DynamicColorThemePicker(
                             Icon(
                                 imageVector = if (isCustomActive) Icons.Rounded.Check else Icons.Rounded.Colorize,
                                 contentDescription = stringResource(R.string.theme_picker_custom_swatch),
-                                tint = Color.White,
+                                tint = customInkTint,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -435,7 +446,7 @@ fun DynamicColorThemePicker(
                                 .border(
                                     width = if (selected) 3.dp else 1.dp,
                                     color = if (selected) MaterialTheme.colorScheme.onSurface
-                                    else Color.White.copy(alpha = 0.25f),
+                                    else MaterialTheme.colorScheme.outlineVariant,
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -444,7 +455,7 @@ fun DynamicColorThemePicker(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = "Selected accent ${preset.displayName}",
-                                    tint = Color.White,
+                                    tint = contrastOnColor(preset.seedColor),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -525,7 +536,7 @@ fun DynamicColorThemePicker(
                         TextButton(
                             onClick = {
                                 showCustomStudio = false
-                                onSelectPreset(AccentPreset.FAZA_CRIMSON)
+                                onSelectPreset(AccentPreset.ELECTRIC_INDIGO)
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier
@@ -635,7 +646,7 @@ fun DynamicColorThemePicker(
                                         .border(
                                             width = if (isCurrent) 2.5.dp else 1.dp,
                                             color = if (isCurrent) MaterialTheme.colorScheme.onSurface
-                                            else Color.White.copy(alpha = 0.25f),
+                                            else MaterialTheme.colorScheme.outlineVariant,
                                             shape = CircleShape
                                         )
                                         .clickable { onSelectCustomAccent(argb) }
@@ -646,7 +657,7 @@ fun DynamicColorThemePicker(
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
                                             contentDescription = label,
-                                            tint = Color.White,
+                                            tint = contrastOnColor(swatchColor),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }

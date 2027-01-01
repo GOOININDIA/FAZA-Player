@@ -235,7 +235,8 @@ fun ProfileSettingsScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = namePalette.onContainer,
-                                        maxLines = 1,
+                                        maxLines = 2,
+                                        softWrap = true,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("profile_settings_name_value")
                                     )
@@ -299,7 +300,7 @@ fun ProfileSettingsScreen(
                             circularIconBadge = true,
                             showChevron = false,
                             testTag = "profile_settings_backup_card"
-                        ) { palette ->
+                        ) { _ ->
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -313,8 +314,11 @@ fun ProfileSettingsScreen(
                                     Surface(
                                         onClick = { exportBackupLauncher.launch("faza_profile_backup.json") },
                                         shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                        border = BorderStroke(1.dp, palette.border),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+                                        ),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
@@ -328,7 +332,7 @@ fun ProfileSettingsScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.FileUpload,
                                                 contentDescription = null,
-                                                tint = palette.onContainer.copy(alpha = 0.92f),
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -336,8 +340,9 @@ fun ProfileSettingsScreen(
                                                 text = stringResource(R.string.profile_backup_cta),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = palette.onContainer.copy(alpha = 0.92f),
-                                                maxLines = 1,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                softWrap = true,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
@@ -346,8 +351,11 @@ fun ProfileSettingsScreen(
                                     Surface(
                                         onClick = { restoreBackupLauncher.launch(arrayOf("application/json", "*/*")) },
                                         shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                        border = BorderStroke(1.dp, palette.border),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+                                        ),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
@@ -361,7 +369,7 @@ fun ProfileSettingsScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.FileDownload,
                                                 contentDescription = null,
-                                                tint = palette.onContainer.copy(alpha = 0.92f),
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -369,8 +377,9 @@ fun ProfileSettingsScreen(
                                                 text = stringResource(R.string.dob_restore_cta),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = palette.onContainer.copy(alpha = 0.92f),
-                                                maxLines = 1,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                softWrap = true,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }

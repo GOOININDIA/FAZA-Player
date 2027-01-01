@@ -66,7 +66,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,23 +82,23 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.MaterialYouEmojiTone
 import com.example.data.model.UserProfile
-import com.example.ui.components.AdaptiveSplitOrStack
 import com.example.ui.components.AutoFitText
-import com.example.ui.components.BentoOrganicShape
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveAmbientHeaderBackdrop
-import com.example.ui.components.ExpressiveBentoCard
 import com.example.ui.components.FAZA_CRAZY_MATERIAL_YOU_EMOJIS
 import com.example.ui.components.FazaCrazyLabelBadge
 import com.example.ui.components.FazaCrazyProfileAvatar
 import com.example.ui.components.FreshActionCard
 import com.example.ui.components.FreshSectionLabel
+import com.example.ui.components.IridescentStatusPill
 import com.example.ui.components.MaterialYouProfileEmojiArtwork
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.formatDuration
 import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.components.rememberBentoPalette
 import com.example.ui.components.rememberMaterialYouEmojiColors
+import com.example.ui.components.rememberMeshGlowPalette
+import com.example.ui.theme.BoldHeadingFontFamily
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveStatusGreen
 import com.example.ui.theme.OutfitFontFamily
@@ -147,7 +151,6 @@ fun MeScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         val metrics = rememberAdaptiveMetrics(maxWidth = maxWidth, maxHeight = maxHeight)
-        val shouldStackStats = metrics.isNarrowPhone || metrics.isLargeFont
 
         ExpressiveAmbientHeaderBackdrop(
             tone = BentoTone.SKY_BLUE,
@@ -168,48 +171,100 @@ fun MeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "me_header") {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "My Profile",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Local stats & personal customization",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "My Profile",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = BoldHeadingFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Local stats & personal customization",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (!metrics.isNarrowPhone) {
+                        IridescentStatusPill(label = "LOCAL")
+                    }
                 }
             }
 
-            // Optional FAZA CRAZY Material You Emoji / Profile Photo Hero Card
+            // Optional FAZA CRAZY Material You Emoji / Profile Photo Hero Card over Clean AI Mesh Surface
             item(key = "profile_hero") {
                 StaggeredEntrance(index = 0) {
+                    val isDarkHero = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val cyanMesh = rememberMeshGlowPalette(BentoTone.ICE_CYAN)
+                    val mintMesh = rememberMeshGlowPalette(BentoTone.MINT_TEAL)
+                    val lavenderMesh = rememberMeshGlowPalette(BentoTone.LAVENDER)
                     Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = heroPalette.container,
-                        border = BorderStroke(1.dp, heroPalette.border),
+                        shape = RoundedCornerShape(30.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isDarkHero) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f) else Color(0xFFE1E8F0)
+                        ),
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            tint = heroPalette.watermark,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(156.dp)
-                                .offset(x = 24.dp, y = 26.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                val w = size.width
+                                val h = size.height
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            cyanMesh.glowPrimary.copy(alpha = if (isDarkHero) 0.36f else 0.48f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(w * 0.88f, h * 0.16f),
+                                        radius = w * 0.62f
+                                    ),
+                                    radius = w * 0.62f,
+                                    center = Offset(w * 0.88f, h * 0.16f)
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            mintMesh.glowPrimary.copy(alpha = if (isDarkHero) 0.28f else 0.38f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(w * 0.12f, h * 0.22f),
+                                        radius = w * 0.55f
+                                    ),
+                                    radius = w * 0.55f,
+                                    center = Offset(w * 0.12f, h * 0.22f)
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            lavenderMesh.glowPrimary.copy(alpha = if (isDarkHero) 0.22f else 0.28f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(w * 0.50f, h * 0.90f),
+                                        radius = w * 0.56f
+                                    ),
+                                    radius = w * 0.56f,
+                                    center = Offset(w * 0.50f, h * 0.90f)
+                                )
+                            }
+                    ) {
 
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 22.dp, vertical = 26.dp),
+                                .padding(horizontal = 22.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             // Stylish Circular FAZA CRAZY Material You Emoji / Photo Avatar
@@ -245,8 +300,9 @@ fun MeScreen(
                                 text = profile.displayName,
                                 fontFamily = OutfitFontFamily,
                                 fontSize = 23.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = heroPalette.onContainer,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.testTag("profile_display_name")
                             )
@@ -308,7 +364,11 @@ fun MeScreen(
 
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = heroPalette.badgeBg
+                                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
+                                )
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -325,7 +385,7 @@ fun MeScreen(
                                         text = "On-device profile • No account required",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = heroPalette.onContainer,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -336,73 +396,42 @@ fun MeScreen(
                 }
             }
 
-            // Library Overview Bento Stats Grid
+            // Library Overview Vertical List ("Play Time", "Watched", "Folders")
             item(key = "local_stats") {
                 StaggeredEntrance(index = 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FreshSectionLabel(title = "Library Overview")
-                    AdaptiveSplitOrStack(
-                        shouldStack = shouldStackStats,
-                        spacing = 12.dp,
-                        first = { cardMod ->
-                            // Left Card: Total Play Time (Lavender)
-                            ExpressiveBentoCard(
-                                tone = BentoTone.LAVENDER,
-                                organicShape = BentoOrganicShape.SCALLOP_FLOWER,
-                                icon = Icons.Rounded.Schedule,
-                                title = stringResource(R.string.profile_play_time_title),
-                                subtitle = stringResource(R.string.profile_play_time_subtitle),
-                                watermarkSize = 140.dp,
-                                watermarkOffsetX = 24.dp,
-                                watermarkOffsetY = 26.dp,
-                                modifier = cardMod.heightIn(min = if (shouldStackStats) 136.dp else 276.dp)
-                            ) { palette ->
-                                Text(
-                                    text = formatDuration(totalWatchedMs),
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.onContainer
-                                )
-                            }
-                        },
-                        second = { stackMod ->
-                            // Stacked Right Cards: Watched + Folders
-                            Column(
-                                modifier = stackMod,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                ExpressiveBentoCard(
-                                    tone = BentoTone.MINT_TEAL,
-                                    organicShape = BentoOrganicShape.CLOUD_CLOVER,
-                                    icon = Icons.Rounded.PlayCircle,
-                                    title = "$watchedCount",
-                                    subtitle = if (watchedCount == 1) "Video watched" else "Videos watched",
-                                    watermarkSize = 112.dp,
-                                    watermarkOffsetX = 20.dp,
-                                    watermarkOffsetY = 20.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 132.dp)
-                                )
-
-                                ExpressiveBentoCard(
-                                    tone = BentoTone.WARM_PEACH,
-                                    organicShape = BentoOrganicShape.SOFT_HEXAGON,
-                                    icon = Icons.Rounded.Folder,
-                                    title = "$folderCount",
-                                    subtitle = if (folderCount == 1) "Video folder" else "Video folders",
-                                    watermarkSize = 112.dp,
-                                    watermarkOffsetX = 20.dp,
-                                    watermarkOffsetY = 20.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 132.dp)
-                                )
-                            }
-                        }
-                    )
-                }
+                        FreshSectionLabel(title = "Library Overview")
+                        FreshActionCard(
+                            tone = BentoTone.LAVENDER,
+                            icon = Icons.Rounded.Schedule,
+                            title = stringResource(R.string.profile_play_time_title),
+                            subtitle = stringResource(R.string.profile_play_time_subtitle),
+                            trailingBadgeText = formatDuration(totalWatchedMs),
+                            circularIconBadge = true,
+                            showChevron = false,
+                            testTag = "profile_stat_play_time"
+                        )
+                        FreshActionCard(
+                            tone = BentoTone.MINT_TEAL,
+                            icon = Icons.Rounded.PlayCircle,
+                            title = "Watched",
+                            subtitle = "Videos played offline",
+                            trailingBadgeText = "$watchedCount ${if (watchedCount == 1) "Video" else "Videos"}",
+                            circularIconBadge = true,
+                            showChevron = false,
+                            testTag = "profile_stat_watched"
+                        )
+                        FreshActionCard(
+                            tone = BentoTone.WARM_PEACH,
+                            icon = Icons.Rounded.Folder,
+                            title = "Folders",
+                            subtitle = "Media directories in library",
+                            trailingBadgeText = "$folderCount ${if (folderCount == 1) "Folder" else "Folders"}",
+                            circularIconBadge = true,
+                            showChevron = false,
+                            testTag = "profile_stat_folders"
+                        )
+                    }
                 }
             }
 

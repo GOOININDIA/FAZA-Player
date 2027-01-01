@@ -69,7 +69,7 @@ import com.example.ui.components.shortModeLabel
 import com.example.ui.components.tabPopScale
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
-import com.example.ui.theme.FazaCrimsonContainer
+import com.example.ui.theme.FazaCrimson
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SplineSansMonoFamily
 
@@ -136,7 +136,7 @@ fun LookAndFeelScreen(
                         trailingBadgeText = themeModeLabel,
                         showChevron = false,
                         onClick = null
-                    ) { palette ->
+                    ) { _ ->
                         FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -146,7 +146,7 @@ fun LookAndFeelScreen(
                         ) {
                             val swatches = listOf(
                                 MaterialTheme.colorScheme.primary,
-                                FazaCrimsonContainer,
+                                FazaCrimson,
                                 AccentIndigo,
                                 AccentEmerald
                             )
@@ -157,10 +157,10 @@ fun LookAndFeelScreen(
                                         .then(
                                             if (index == 0) {
                                                 Modifier
-                                                    .border(2.dp, palette.onContainer, CircleShape)
+                                                    .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                                     .padding(3.dp)
                                             } else {
-                                                Modifier.border(2.dp, palette.badgeBg, CircleShape)
+                                                Modifier.border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                             }
                                         )
                                         .clip(CircleShape)

@@ -554,19 +554,22 @@ fun PrivateVaultScreen(
                     AutoFitText(
                         text = "Private Vault",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontFamily = com.example.ui.theme.BoldHeadingFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
+                            lineHeight = 26.sp,
                             letterSpacing = (-0.2).sp
                         ),
                         color = palette.inkPrimary,
-                        minVisualSizeDp = 12.dp
+                        minVisualSizeDp = 12.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = "Encrypted • ${uiState.items.size} hidden files",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OutfitFontFamily,
-                            fontSize = 11.sp
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
                         ),
                         color = palette.inkSecondary,
                         maxLines = 1,

@@ -14,6 +14,8 @@ import com.example.ui.theme.AccentCyanLight
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentEmeraldLight
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoContainerDark
+import com.example.ui.theme.AccentIndigoContainerLight
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.FazaCrimson
 import com.example.ui.theme.FazaCrimsonContainerDark
@@ -51,8 +53,8 @@ enum class AccentPreset(
         "Electric Indigo",
         AccentIndigo,
         AccentIndigoLight,
-        Color(0xFF28236E),
-        Color(0xFFE0E7FF)
+        AccentIndigoContainerDark,
+        AccentIndigoContainerLight
     ),
     EMERALD_PULSE(
         "Emerald Pulse",
@@ -84,14 +86,14 @@ enum class AccentPreset(
     ),
     ROYAL_VIOLET(
         "Royal Violet",
-        Color(0xFF8B5CF6),
+        Color(0xFF6D28D9),
         Color(0xFFC4B5FD),
         Color(0xFF3B1D7A),
         Color(0xFFEDE9FE)
     ),
     NEON_MAGENTA(
         "Neon Magenta",
-        Color(0xFFD946EF),
+        Color(0xFFA21CAF),
         Color(0xFFF0ABFC),
         Color(0xFF581069),
         Color(0xFFFAE8FF)
@@ -177,6 +179,12 @@ enum class ChannelIconPosition(val label: String) {
     BOTTOM("Bottom")
 }
 
+enum class ChannelLogoStyle(val label: String) {
+    DEFAULT_LOGO("FAZA Logo"),
+    IRIDESCENT_CLOUD("Cloud Emblem"),
+    CUSTOM_PNG("Custom PNG")
+}
+
 enum class OverlayAnchor(val label: String, val xPercent: Float, val yPercent: Float) {
     TOP_LEFT("Top Left", 0.0f, 0.0f),
     TOP_CENTER("Top Center", 0.50f, 0.0f),
@@ -240,6 +248,7 @@ data class PlayerUiSettings(
     val channelShowName: Boolean = true,
     val channelCustomName: String = "",
     val channelCustomIconPath: String? = null,
+    val channelLogoStyle: ChannelLogoStyle = ChannelLogoStyle.DEFAULT_LOGO,
     val channelIconPosition: ChannelIconPosition = ChannelIconPosition.LEFT,
     val channelIconSizeDp: Float = 30f,
     val channelColorMode: ChannelColorMode = ChannelColorMode.SOLID,
@@ -485,9 +494,9 @@ data class PhotosSettings(
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accentPreset: AccentPreset = AccentPreset.FAZA_CRIMSON,
+    val accentPreset: AccentPreset = AccentPreset.ELECTRIC_INDIGO,
     val accentColorSource: AccentColorSource = AccentColorSource.PRESET,
-    val customAccentArgb: Long = 0xFFE11D48L,
+    val customAccentArgb: Long = 0xFF1460D4L,
     val profile: UserProfile = UserProfile(),
     val playerUi: PlayerUiSettings = PlayerUiSettings(),
     val breakSettings: BreakSettings = BreakSettings(),

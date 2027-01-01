@@ -63,6 +63,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,6 +75,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
@@ -307,8 +311,8 @@ fun expressiveGroupedItemShape(index: Int, totalCount: Int): RoundedCornerShape 
 }
 
 /**
- * Ambient Play Store / Material 3 Expressive atmospheric top gradient wash with a soft
- * organic right-edge silhouette glow — works seamlessly in both Light and Dark mode.
+ * Atmospheric Pomi-inspired top sky-to-cream-horizon gradient wash with soft cloud curves —
+ * brings calm, playful daylight polish across main tabs and sub-screens in both Light and Dark mode.
  */
 @Composable
 fun ExpressiveAmbientHeaderBackdrop(
@@ -317,51 +321,50 @@ fun ExpressiveAmbientHeaderBackdrop(
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = cs.background.luminance() < 0.5f
-    val tonePalette = tone?.let { rememberBentoPalette(it) }
-    val topGlow = when {
-        tonePalette != null -> tonePalette.container.copy(alpha = if (isDark) 0.55f else 0.72f)
-        else -> cs.primaryContainer.copy(alpha = if (isDark) 0.30f else 0.46f)
-    }
-    val blobColor = when {
-        tonePalette != null -> tonePalette.badgeIcon.copy(alpha = if (isDark) 0.14f else 0.12f)
-        else -> cs.primary.copy(alpha = if (isDark) 0.13f else 0.10f)
-    }
+    val mesh = rememberMeshGlowPalette(tone ?: BentoTone.ICE_CYAN)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(216.dp)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to topGlow,
-                        0.58f to topGlow.copy(alpha = topGlow.alpha * 0.34f),
-                        1.0f to Color.Transparent
+            .height(210.dp)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            mesh.glowPrimary.copy(alpha = if (isDark) 0.34f else 0.40f),
+                            mesh.glowSecondary.copy(alpha = if (isDark) 0.14f else 0.20f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.84f, h * 0.14f),
+                        radius = w * 0.68f
+                    ),
+                    radius = w * 0.68f,
+                    center = Offset(w * 0.84f, h * 0.14f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            mesh.glowSecondary.copy(alpha = if (isDark) 0.22f else 0.32f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.18f, h * 0.08f),
+                        radius = w * 0.52f
+                    ),
+                    radius = w * 0.52f,
+                    center = Offset(w * 0.18f, h * 0.08f)
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.48f to Color.Transparent,
+                            1.0f to cs.background
+                        )
                     )
                 )
-            )
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val blob = Path().apply {
-                moveTo(w * 0.62f, -h * 0.14f)
-                cubicTo(
-                    w * 0.44f, h * 0.14f,
-                    w * 0.48f, h * 0.64f,
-                    w * 0.76f, h * 0.82f
-                )
-                cubicTo(
-                    w * 0.94f, h * 0.94f,
-                    w * 1.12f, h * 0.78f,
-                    w * 1.12f, h * 0.36f
-                )
-                lineTo(w * 1.12f, -h * 0.14f)
-                close()
             }
-            drawPath(path = blob, color = blobColor)
-        }
-    }
+    )
 }
 
 /**
@@ -592,10 +595,11 @@ fun ExpressiveBentoCard(
                                 text = badgePillText,
                                 fontFamily = SplineSansMonoFamily,
                                 fontSize = 11.sp,
+                                lineHeight = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.pillText,
                                 maxLines = 1,
-                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -617,6 +621,7 @@ fun ExpressiveBentoCard(
                         letterSpacing = (-0.2).sp,
                         color = palette.onContainer,
                         minVisualSizeDp = 10.dp,
+                        maxLinesWhenWrapped = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!subtitle.isNullOrBlank()) {
@@ -661,11 +666,14 @@ fun FreshActionCard(
     testTag: String? = null,
     bottomContent: (@Composable ColumnScope.(BentoPalette) -> Unit)? = null
 ) {
+    val cs = MaterialTheme.colorScheme
     val palette = rememberBentoPalette(tone)
+    val mesh = rememberMeshGlowPalette(tone)
+    val isDark = cs.background.luminance() < 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.985f else 1f,
+        targetValue = if (isPressed && onClick != null) 0.982f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
@@ -673,7 +681,7 @@ fun FreshActionCard(
         label = "fresh_card_press_scale"
     )
     val cardShape = RoundedCornerShape(24.dp)
-    val badgeShape = if (circularIconBadge) CircleShape else RoundedCornerShape(14.dp)
+    val badgeShape = RoundedCornerShape(14.dp)
 
     Surface(
         modifier = modifier
@@ -696,21 +704,34 @@ fun FreshActionCard(
             )
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         shape = cardShape,
-        color = palette.container,
-        border = BorderStroke(1.dp, palette.border)
+        color = cs.surfaceContainerLowest,
+        shadowElevation = 0.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isDark) cs.outlineVariant.copy(alpha = 0.65f) else Color(0xFFE1E8F0)
+        )
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle oversized icon watermark bleeding smoothly into bottom-right
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.watermark,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(92.dp)
-                    .offset(x = 14.dp, y = 18.dp)
-            )
-
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                mesh.glowPrimary.copy(alpha = if (isDark) 0.38f else 0.48f),
+                                mesh.glowSecondary.copy(alpha = if (isDark) 0.16f else 0.24f),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.90f, h * 0.18f),
+                            radius = w * 0.55f
+                        ),
+                        radius = w * 0.55f,
+                        center = Offset(w * 0.90f, h * 0.18f)
+                    )
+                }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -720,18 +741,23 @@ fun FreshActionCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Surface(
                         shape = badgeShape,
-                        color = palette.badgeBg,
+                        color = if (isDark) mesh.iconContainerLight else cs.surfaceContainerLowest,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = mesh.iconTint.copy(alpha = if (isDark) 0.25f else 0.22f)
+                        ),
                         modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = palette.badgeIcon,
+                                tint = mesh.iconTint,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -749,8 +775,9 @@ fun FreshActionCard(
                                 text = title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = palette.onContainer,
+                                color = cs.onSurface,
                                 minVisualSizeDp = 10.dp,
+                                maxLinesWhenWrapped = 2,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (showStatusDot) {
@@ -765,7 +792,7 @@ fun FreshActionCard(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.subtitle,
+                            color = cs.onSurfaceVariant,
                             maxLines = 2,
                             softWrap = true,
                             overflow = TextOverflow.Ellipsis,
@@ -776,13 +803,13 @@ fun FreshActionCard(
                     if (!trailingBadgeText.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = palette.pillBg
+                            color = mesh.pillBg
                         ) {
                             AutoFitText(
                                 text = trailingBadgeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = palette.pillText,
+                                color = mesh.pillText,
                                 minVisualSizeDp = 7.5.dp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
@@ -793,7 +820,7 @@ fun FreshActionCard(
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = palette.onContainer.copy(alpha = 0.65f),
+                            tint = cs.onSurface.copy(alpha = 0.65f),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -837,6 +864,7 @@ fun FreshMonoBadge(
             text = text,
             fontFamily = SplineSansMonoFamily,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (accented) {
                 MaterialTheme.colorScheme.primary
@@ -864,6 +892,7 @@ fun FreshSectionLabel(
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         minVisualSizeDp = 8.dp,
+        maxLinesWhenWrapped = 2,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
@@ -871,7 +900,7 @@ fun FreshSectionLabel(
 }
 
 /**
- * Shared Fresh & Clean elevated crisp container card (24.dp rounded, surfaceContainerLowest, 1.dp hairline border).
+ * Shared Fresh & Clean elevated crisp container card (26.dp rounded, surfaceContainerLowest, 1.dp hairline border).
  */
 @Composable
 fun FreshCardSurface(
@@ -880,16 +909,17 @@ fun FreshCardSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
     val shape = RoundedCornerShape(cornerRadius)
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = cs.surfaceContainerLowest,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.65f else 0.52f)
+            color = if (isDark) cs.outlineVariant.copy(alpha = 0.72f) else Color(0xFFE1E8F0)
         ),
-        shadowElevation = if (isDark) 0.dp else 1.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -943,7 +973,7 @@ fun FreshSubScreenHeader(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 ),
-                shadowElevation = 1.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -968,6 +998,7 @@ fun FreshSubScreenHeader(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 minVisualSizeDp = 11.dp,
+                maxLinesWhenWrapped = 2,
                 modifier = Modifier.fillMaxWidth()
             )
             if (!subtitle.isNullOrBlank()) {
@@ -1015,149 +1046,203 @@ fun ExpressiveEmptyStateCard(
     badgeLabel: String? = null,
     actions: @Composable ColumnScope.(BentoPalette) -> Unit = {}
 ) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
     val palette = rememberBentoPalette(tone)
-    val cardShape = RoundedCornerShape(28.dp)
+    val leftPalette = rememberBentoPalette(BentoTone.WARM_PEACH)
+    val rightPalette = rememberBentoPalette(BentoTone.ICE_CYAN)
+    val frameBorder = if (isDark) cs.surfaceContainerHighest else Color.White
+
     val infiniteTransition = rememberInfiniteTransition(label = "empty_state_float")
     val floatOffsetDp by infiniteTransition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
+        initialValue = -2.5f,
+        targetValue = 2.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "empty_icon_bob"
     )
-    val haloScale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "empty_halo_pulse"
+
+    val skyAtmo = rememberAtmosphereColors(
+        if (tone == BentoTone.WARM_PEACH) AtmosphereMood.WARM_SUNSET else AtmosphereMood.COOL_SKY
     )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = cardShape,
-        color = palette.container,
-        border = BorderStroke(1.dp, palette.border)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Soft dual organic backdrops matching Material 3 Expressive aesthetic
-            OrganicShapeBackdrop(
-                shape = BentoOrganicShape.SQUIRCLE_BLOB,
-                color = palette.watermark.copy(alpha = palette.watermark.alpha * 1.15f),
+        // Signature Fanned 3-Card Stack over soft atmospheric cloud aura
+        Box(
+            modifier = Modifier
+                .width(248.dp)
+                .height(182.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            skyAtmo.skyMid.copy(alpha = if (isDark) 0.22f else 0.28f),
+                            skyAtmo.horizonGlow.copy(alpha = if (isDark) 0.10f else 0.20f),
+                            Color.Transparent
+                        ),
+                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.52f),
+                        radius = w * 0.52f
+                    ),
+                    radius = w * 0.52f,
+                    center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.52f)
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = leftPalette.container,
+                border = BorderStroke(3.dp, frameBorder),
+                shadowElevation = 0.dp,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(164.dp)
-                    .offset(x = 38.dp, y = 38.dp)
-            )
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.watermark,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(132.dp)
-                    .offset(x = 22.dp, y = 24.dp)
-            )
-            OrganicShapeBackdrop(
-                shape = organicShape,
-                color = palette.watermark.copy(alpha = palette.watermark.alpha * 0.85f),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .size(124.dp)
-                    .offset(x = (-36).dp, y = (-32).dp)
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .size(width = 102.dp, height = 132.dp)
+                    .offset(x = (-52).dp, y = (-4).dp)
+                    .graphicsLayer { rotationZ = -11f }
+                    .zIndex(1f)
             ) {
-                // Animated floating hero medallion with soft pulsing organic halo
                 Box(
-                    modifier = Modifier.size(92.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(leftPalette.badgeBg, leftPalette.container)
+                            )
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    OrganicShapeBackdrop(
-                        shape = organicShape,
-                        color = palette.badgeBg.copy(alpha = 0.42f),
-                        modifier = Modifier
-                            .size(88.dp)
-                            .graphicsLayer {
-                                scaleX = haloScale
-                                scaleY = haloScale
-                            }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = leftPalette.badgeIcon.copy(alpha = 0.45f),
+                        modifier = Modifier.size(30.dp)
                     )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = rightPalette.container,
+                border = BorderStroke(3.dp, frameBorder),
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .size(width = 102.dp, height = 132.dp)
+                    .offset(x = 52.dp, y = (-3).dp)
+                    .graphicsLayer { rotationZ = 10f }
+                    .zIndex(2f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(rightPalette.badgeBg, rightPalette.container)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = rightPalette.badgeIcon.copy(alpha = 0.45f),
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.primary,
+                border = BorderStroke(3.5.dp, frameBorder),
+                modifier = Modifier
+                    .size(width = 118.dp, height = 150.dp)
+                    .offset(y = 8.dp + floatOffsetDp.dp)
+                    .zIndex(3f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(cs.primary, cs.primary.copy(alpha = 0.80f))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Surface(
                         shape = CircleShape,
-                        color = palette.badgeBg,
-                        shadowElevation = 3.dp,
-                        border = BorderStroke(1.dp, palette.border),
-                        modifier = Modifier
-                            .size(70.dp)
-                            .offset(y = floatOffsetDp.dp)
+                        color = cs.onPrimary.copy(alpha = 0.18f),
+                        modifier = Modifier.size(56.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = palette.badgeIcon,
-                                modifier = Modifier.size(32.dp)
+                                tint = cs.onPrimary,
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                     }
                 }
-
-                if (!badgeLabel.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.badgeBg,
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        AutoFitText(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.onContainer,
-                            minVisualSizeDp = 8.dp,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                AutoFitText(
-                    text = title,
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 22.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.onContainer,
-                    textAlign = TextAlign.Center,
-                    minVisualSizeDp = 11.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.subtitle,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                actions(palette)
             }
         }
+
+        if (!badgeLabel.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = palette.badgeBg,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                AutoFitText(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.onContainer,
+                    minVisualSizeDp = 8.dp,
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        AutoFitText(
+            text = title,
+            fontFamily = BoldHeadingFontFamily,
+            fontSize = 21.sp,
+            lineHeight = 27.sp,
+            fontWeight = FontWeight.Bold,
+            color = cs.onBackground,
+            textAlign = TextAlign.Center,
+            minVisualSizeDp = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp
+            ),
+            color = cs.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 300.dp)
+        )
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        actions(palette)
     }
 }
 

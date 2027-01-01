@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,11 +44,13 @@ import com.example.data.model.AppSettings
 import com.example.ui.components.BentoTone
 import com.example.ui.components.ExpressiveAmbientHeaderBackdrop
 import com.example.ui.components.FreshActionCard
+import com.example.ui.components.IridescentStatusPill
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.rememberAdaptiveMetrics
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
-import com.example.ui.theme.FazaCrimsonContainer
+import com.example.ui.theme.BoldHeadingFontFamily
+import com.example.ui.theme.FazaCrimson
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,26 +88,47 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Fresh & Clean Screen Header
+            // Clean AI-inspired Screen Header
             item(key = "settings_title") {
-                Column(
+                val versionLabel = BuildConfig.VERSION_NAME.trim().let { version ->
+                    when {
+                        version.isEmpty() -> "v${BuildConfig.VERSION_CODE}"
+                        version.startsWith("v", ignoreCase = true) -> version
+                        else -> "v$version"
+                    }
+                }
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_screen_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_screen_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        softWrap = true,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_screen_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = BoldHeadingFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_screen_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            softWrap = true,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!metrics.isNarrowPhone) {
+                        IridescentStatusPill(
+                            label = versionLabel,
+                            modifier = Modifier.testTag("settings_version_pill"),
+                            onClick = onOpenAbout
+                        )
+                    }
                 }
             }
 
@@ -134,7 +159,7 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.settings_section_appearance_playback),
                             style = MaterialTheme.typography.labelSmall,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontFamily = BoldHeadingFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp)
@@ -149,7 +174,7 @@ fun SettingsScreen(
                             circularIconBadge = false,
                             onClick = onOpenLookAndFeel,
                             testTag = "settings_group_appearance"
-                        ) { palette ->
+                        ) { _ ->
                             FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -158,9 +183,9 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 val swatchEntries = listOf(
-                                    Triple(AccentPreset.FAZA_CRIMSON, FazaCrimsonContainer, "FAZA Crimson"),
-                                    Triple(AccentPreset.ELECTRIC_INDIGO, AccentIndigo, "Cobalt Blue"),
-                                    Triple(AccentPreset.EMERALD_PULSE, AccentEmerald, "Emerald Green")
+                                    Triple(AccentPreset.ELECTRIC_INDIGO, AccentIndigo, "Electric Indigo"),
+                                    Triple(AccentPreset.FAZA_CRIMSON, FazaCrimson, "FAZA Crimson"),
+                                    Triple(AccentPreset.EMERALD_PULSE, AccentEmerald, "Emerald Pulse")
                                 )
                                 swatchEntries.forEach { (preset, swatchColor, _) ->
                                     val isActiveSwatch = settings.accentPreset == preset
@@ -170,11 +195,11 @@ fun SettingsScreen(
                                             .then(
                                                 if (isActiveSwatch) {
                                                     Modifier
-                                                        .border(2.dp, palette.onContainer, CircleShape)
+                                                        .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                                         .padding(3.dp)
                                                 } else {
                                                     Modifier
-                                                        .border(2.dp, palette.badgeBg, CircleShape)
+                                                        .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                                 }
                                             )
                                             .clip(CircleShape)

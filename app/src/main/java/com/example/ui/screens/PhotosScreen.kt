@@ -519,7 +519,7 @@ fun PhotosScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = palette.card,
                         unfocusedContainerColor = palette.card,
-                        focusedBorderColor = palette.navActivePill,
+                        focusedBorderColor = palette.accentLink,
                         unfocusedBorderColor = palette.border,
                         focusedTextColor = palette.inkPrimary,
                         unfocusedTextColor = palette.inkPrimary
